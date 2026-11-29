@@ -44,7 +44,7 @@ Copy `.env.example` to `.env.local` in the repository root and configure the fol
 | `NEON_AUTH_COOKIE_SECRET` | Yes | Random secret (minimum 32 characters). Generate with `openssl rand -base64 32`. |
 | `APP_URL` | No | Public application URL used for password reset & auth callback redirects (defaults to current request origin). |
 
-Make sure **Neon Auth** is enabled on your Neon branch and your local URL (e.g. `http://localhost:5000` / `https://localhost:7000`) is added to **Trusted Origins**, then apply the database schema:
+Make sure **Neon Auth** is enabled on your Neon branch and your local URL (`http://localhost:5165` / `https://localhost:7243`) is added to **Trusted Origins**, then apply the database schema:
 
 ```bash
 source .env.local && psql "$DATABASE_URL" -f db/schema.sql
@@ -63,7 +63,7 @@ Or without watch mode:
 dotnet run --project devex/devex.csproj
 ```
 
-### Migrated API Endpoints
+### API Endpoints
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
