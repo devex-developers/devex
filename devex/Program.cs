@@ -1,29 +1,79 @@
+using System.Text.Json;
+using devex.Middleware;
+using devex.Services;
+using Microsoft.AspNetCore.HttpOverrides;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-builder.Services.AddControllersWithViews();
+// Load .env / .env.local for local development (never overrides host env vars).
+DotEnvLoader.LoadIfPresent(builder.Environment.ContentRootPath);
+
+// Bind to $PORT when running inside a container platform such as Vercel.
+var port = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrWhiteSpace(port))
+{
+    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+}
+
+// Add MVC controllers with views and camelCase JSON responses matching the API contract.
+builder.Services
+    .AddControllersWithViews()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+    });
+
+// Dedicated HttpClient for Neon Auth with automatic cookie container disabled
+// so cookies are explicitly forwarded per-request without cross-user leakage.
+builder.Services.AddHttpClient("NeonAuth")
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+    {
+        UseCookies = false,
+        AllowAutoRedirect = false
+    });
+
+builder.Services.AddSingleton<NeonDatabase>();
+builder.Services.AddScoped<DeveloperProfileService>();
+builder.Services.AddScoped<NeonAuthService>();
+builder.Services.AddScoped<AuthSessionService>();
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+app.UseForwardedHeaders();
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
 
-app.UseHttpsRedirection();
+// Only redirect HTTP -> HTTPS locally when not behind a container reverse proxy terminating TLS.
+if (string.IsNullOrWhiteSpace(port))
+{
+    app.UseHttpsRedirection();
+}
+
 app.UseRouting();
+
+// Protects /dashboard, /simulations, /profile, /admin, /content (ported from Next.js proxy.ts).
+app.UseMiddleware<ProtectedRoutesMiddleware>();
 
 app.UseAuthorization();
 
 app.MapStaticAssets();
 
+app.MapGet("/api/health", () => Results.Ok(new { status = "ok", service = "devex" }));
+
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
-
 
 app.Run();
