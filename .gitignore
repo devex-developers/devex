@@ -24,3 +24,5 @@ Thumbs.db
 # Logs & misc
 *.log
 Library/
+.local/
+.nuget/
