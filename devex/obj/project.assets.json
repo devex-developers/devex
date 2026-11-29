@@ -13,11 +13,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "/Users/izeaharquillano/Documents/git/academic/devex/devex/devex/devex.csproj",
+      "projectUniqueName": "/Users/izeaharquillano/Documents/git/academic/devex/devex/devex.csproj",
       "projectName": "devex",
-      "projectPath": "/Users/izeaharquillano/Documents/git/academic/devex/devex/devex/devex.csproj",
+      "projectPath": "/Users/izeaharquillano/Documents/git/academic/devex/devex/devex.csproj",
       "packagesPath": "/Users/izeaharquillano/.nuget/packages/",
-      "outputPath": "/Users/izeaharquillano/Documents/git/academic/devex/devex/devex/obj/",
+      "outputPath": "/Users/izeaharquillano/Documents/git/academic/devex/devex/obj/",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "/Users/izeaharquillano/.nuget/NuGet/NuGet.Config"
