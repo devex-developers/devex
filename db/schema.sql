@@ -19,6 +19,22 @@ BEGIN
       'junior_developer'
     );
   END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'difficulty_level') THEN
+    CREATE TYPE public.difficulty_level AS ENUM (
+      'beginner',
+      'intermediate',
+      'advanced'
+    );
+  END IF
+
+  
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'scenario_source') THEN
+    CREATE TYPE public.scenario_source AS ENUM (
+      'built_in',
+      'community'
+    );
+  END IF
 END
 $$;
 
@@ -42,6 +58,7 @@ CREATE TABLE IF NOT EXISTS public.developer_profiles (
   )
 );
 
+
 CREATE INDEX IF NOT EXISTS idx_developer_profiles_role
   ON public.developer_profiles (role);
 
@@ -59,5 +76,37 @@ $$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS trg_developer_profiles_updated_at ON public.developer_profiles;
 CREATE TRIGGER trg_developer_profiles_updated_at
   BEFORE UPDATE ON public.developer_profiles
+  FOR EACH ROW
+  EXECUTE FUNCTION public.set_updated_at();
+
+CREATE TABLE IF NOT EXISTS public.scenarios (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  code TEXT UNIQUE NOT NULL,
+  title TEXT NOT NULL,
+  role_track TEXT NOT NULL,
+  difficulty_level public.difficulty_level NOT NULL,
+  source_type public.scenario_source NOT NULL DEFAULT 'built_in',
+  xp_reward INTEGER NOT NULL,
+  estimated_minutes INTEGER NOT NULL,
+  required_skills TEXT[] NOT NULL,
+  company_context JSONB NOT NULL,
+  team_context JSONB NOT NULL,
+  project_brief JSONB NOT NULL,
+  starter_files JSONB NOT NULL DEFAULT '[]'::jsonb,
+  is_published BOOLEAN NOT NULL DEFAULT TRUE,
+  created_by UUID REFERENCES neon_auth."user"(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_scenarios_required_skills
+  ON public.scenarios USING GIN (required_skills);
+
+CREATE INDEX IF NOT EXISTS idx_scenarios_difficulty_published
+  ON public.scenarios (difficulty_level, is_published);
+
+DROP TRIGGER IF EXISTS trg_scenarios_updated_at ON public.scenarios;
+CREATE TRIGGER trg_scenarios_updated_at
+  BEFORE UPDATE ON public.scenarios
   FOR EACH ROW
   EXECUTE FUNCTION public.set_updated_at();
