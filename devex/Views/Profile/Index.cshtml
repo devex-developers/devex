@@ -1,0 +1,132 @@
+@model devex.Models.AuthenticatedContext
+@{
+    ViewData["Title"] = "Profile";
+    ViewData["Nav"] = "profile";
+    Layout = "_AppLayout";
+
+    var p = Model.Profile;
+    var initials = string.Concat(
+        p.DisplayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
+    var joined = DateTimeOffset.TryParse(p.CreatedAt, out var created) ? created.ToString("MMM yyyy") : null;
+    var roleLabel = p.Role switch
+    {
+        "content_creator" => "Content creator",
+        "admin" => "Admin",
+        _ => "Learner"
+    };
+    var levels = new (string Value, string Label)[]
+    {
+        ("student", "Student"),
+        ("fresh_graduate", "Fresh graduate"),
+        ("career_shifter", "Career shifter"),
+        ("junior_developer", "Junior developer")
+    };
+}
+
+<header class="dx-page-head">
+    <h1 class="dx-h1">Your profile</h1>
+    <p class="dx-muted">Manage how you appear in your simulated teams.</p>
+</header>
+
+<div class="dx-grid">
+    <section class="dx-panel">
+        <div class="dx-who">
+            <div class="dx-avatar" aria-hidden="true">@initials</div>
+            <div class="dx-who-text">
+                <h2>@p.DisplayName</h2>
+                <p class="dx-muted">@roleLabel@(joined is null ? "" : " · Joined " + joined)</p>
+            </div>
+        </div>
+
+        <form id="profile-form" novalidate>
+            <div class="dx-row dx-field">
+                <div>
+                    <label class="dx-lbl" for="p-name">Display name</label>
+                    <input class="dx-in" id="p-name" name="displayName" value="@p.DisplayName" required />
+                    <p class="dx-field-error" data-error-for="displayName"></p>
+                </div>
+                <div>
+                    <label class="dx-lbl" for="p-user">Username</label>
+                    <input class="dx-in" id="p-user" name="username" value="@p.Username" placeholder="optional" />
+                    <p class="dx-field-error" data-error-for="username"></p>
+                </div>
+            </div>
+            <div class="dx-field">
+                <label class="dx-lbl" for="p-email">Email address</label>
+                <input class="dx-in" id="p-email" value="@Model.User.Email" readonly aria-describedby="p-email-note" />
+                <p class="dx-hint" id="p-email-note">Your email is managed by your sign-in account.</p>
+            </div>
+            <div class="dx-field">
+                <label class="dx-lbl" for="p-bio">Bio</label>
+                <textarea class="dx-in dx-textarea" id="p-bio" name="bio" maxlength="500">@p.Bio</textarea>
+                <p class="dx-field-error" data-error-for="bio"></p>
+            </div>
+            <div class="dx-row dx-field">
+                <div>
+                    <label class="dx-lbl" for="p-level">I am a</label>
+                    <select class="dx-in" id="p-level" name="experienceLevel">
+                        @foreach (var l in levels)
+                        {
+                            <option value="@l.Value" selected="@(l.Value == p.ExperienceLevel)">@l.Label</option>
+                        }
+                    </select>
+                    <p class="dx-field-error" data-error-for="experienceLevel"></p>
+                </div>
+                <div>
+                    <label class="dx-lbl" for="p-school">School or organization</label>
+                    <input class="dx-in" id="p-school" name="schoolOrOrganization" value="@p.SchoolOrOrganization" />
+                    <p class="dx-field-error" data-error-for="schoolOrOrganization"></p>
+                </div>
+            </div>
+            <div class="dx-row dx-field">
+                <div>
+                    <label class="dx-lbl" for="p-gh">GitHub URL</label>
+                    <input class="dx-in" id="p-gh" name="githubUrl" type="url" value="@p.GithubUrl" placeholder="https://github.com/username" />
+                    <p class="dx-field-error" data-error-for="githubUrl"></p>
+                </div>
+                <div>
+                    <label class="dx-lbl" for="p-pf">Portfolio URL</label>
+                    <input class="dx-in" id="p-pf" name="portfolioUrl" type="url" value="@p.PortfolioUrl" placeholder="https://" />
+                    <p class="dx-field-error" data-error-for="portfolioUrl"></p>
+                </div>
+            </div>
+            <div class="dx-field">
+                <span class="dx-lbl" id="skills-label">Skills</span>
+                <div class="dx-chips" data-skills aria-labelledby="skills-label">
+                    @foreach (var s in p.Skills)
+                    {
+                        <span class="dx-chip" data-skill="@s">@s<button type="button" aria-label="Remove @s">&times;</button></span>
+                    }
+                </div>
+                <div class="dx-skill-add">
+                    <input class="dx-in" id="skill-input" maxlength="40" placeholder="Add a skill, e.g. C#" aria-label="Add a skill" />
+                    <button type="button" class="dx-btn-outline" data-add-skill>Add</button>
+                </div>
+                <p class="dx-field-error" data-error-for="skills"></p>
+            </div>
+            <p class="dx-form-error" role="alert" data-form-error></p>
+            <p class="dx-form-ok" role="status" data-form-ok></p>
+            <div class="dx-actions">
+                <button type="button" class="dx-btn-outline" data-reset-form>Cancel</button>
+                <button type="submit" class="dx-btn dx-btn--inline">Save changes</button>
+            </div>
+        </form>
+    </section>
+
+    <div class="dx-col">
+        <section class="dx-panel">
+            <h2 class="dx-h2">Learning progress</h2>
+            <p class="dx-muted">Your completed simulations and skill scores will show up here after you finish your first one.</p>
+        </section>
+        <section class="dx-panel">
+            <h2 class="dx-h2">Security</h2>
+            <p class="dx-muted">We can email a link to reset your password.</p>
+            <p class="dx-form-ok" role="status" data-security-ok></p>
+            <button type="button" class="dx-btn-outline" data-send-reset="@Model.User.Email">Email reset link</button>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/profile.js" asp-append-version="true"></script>
+}

@@ -1,0 +1,80 @@
+// Shared helpers for DevEx UI pages. Talks to the existing /api/* controllers.
+(function () {
+  async function api(method, url, body) {
+    const res = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      credentials: 'same-origin'
+    });
+    let data = null;
+    try { data = await res.json(); } catch { /* empty body */ }
+    return { ok: res.ok, status: res.status, data };
+  }
+
+  function clearErrors(form) {
+    form.querySelectorAll('[data-error-for]').forEach(e => { e.textContent = ''; });
+    form.querySelectorAll('[aria-invalid]').forEach(i => i.removeAttribute('aria-invalid'));
+    const err = form.querySelector('[data-form-error]'); if (err) err.textContent = '';
+    const ok = form.querySelector('[data-form-ok]'); if (ok) ok.textContent = '';
+  }
+
+  // Maps { error, details: { fields: { name: [msgs] } } } onto the form.
+  function showErrors(form, res) {
+    const fields = (res.data && res.data.details && res.data.details.fields) || {};
+    const unmatched = [];
+    Object.entries(fields).forEach(([name, msgs]) => {
+      const slot = form.querySelector('[data-error-for="' + name + '"]');
+      if (slot) {
+        slot.textContent = msgs.join(' ');
+        const input = form.querySelector('[name="' + name + '"]');
+        if (input) input.setAttribute('aria-invalid', 'true');
+      } else {
+        unmatched.push(...msgs);
+      }
+    });
+    const box = form.querySelector('[data-form-error]');
+    if (box) {
+      box.textContent = unmatched.length
+        ? unmatched.join(' ')
+        : (Object.keys(fields).length ? 'Please fix the highlighted fields.'
+          : ((res.data && res.data.error) || 'Something went wrong. Please try again.'));
+    }
+  }
+
+  function setBusy(btn, busy, busyLabel) {
+    if (!btn) return;
+    if (busy) { btn.dataset.label = btn.textContent; btn.textContent = busyLabel; btn.disabled = true; }
+    else { btn.textContent = btn.dataset.label || btn.textContent; btn.disabled = false; }
+  }
+
+  // Only allow same-site relative paths after login.
+  function safeReturnUrl() {
+    const r = new URLSearchParams(location.search).get('returnUrl');
+    return r && r.startsWith('/') && !r.startsWith('//') ? r : '/dashboard';
+  }
+
+  function bindPasswordToggles(root) {
+    (root || document).querySelectorAll('[data-toggle-password]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const input = document.getElementById(btn.dataset.togglePassword);
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        btn.textContent = show ? 'Hide' : 'Show';
+        btn.setAttribute('aria-pressed', String(show));
+      });
+    });
+  }
+
+  function bindLogout() {
+    document.querySelectorAll('[data-logout]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        await api('POST', '/api/auth/logout');
+        location.assign('/auth/sign-in');
+      });
+    });
+  }
+
+  window.dx = { api, clearErrors, showErrors, setBusy, safeReturnUrl, bindPasswordToggles, bindLogout };
+  document.addEventListener('DOMContentLoaded', () => { bindPasswordToggles(); bindLogout(); });
+})();

@@ -1,0 +1,50 @@
+@{
+    var token = ViewData["Token"] as string;
+    var hasToken = !string.IsNullOrWhiteSpace(token);
+    ViewData["Title"] = hasToken ? "Set a new password" : "Reset password";
+    Layout = "_AuthLayout";
+}
+
+<div class="dx-card dx-card--single">
+    <section class="dx-single">
+        @if (hasToken)
+        {
+            <h1 class="dx-h1">Set a new password</h1>
+            <p class="dx-muted dx-sub">Choose a new password for your account.</p>
+            <form id="reset-confirm-form" novalidate data-token="@token">
+                <div class="dx-field">
+                    <label class="dx-lbl" for="new-pw">New password</label>
+                    <div class="dx-pw">
+                        <input class="dx-in" id="new-pw" name="newPassword" type="password" autocomplete="new-password" required />
+                        <button class="dx-eye" type="button" data-toggle-password="new-pw" aria-pressed="false">Show</button>
+                    </div>
+                    <p class="dx-hint">8+ characters with upper and lower case letters and a number.</p>
+                    <p class="dx-field-error" data-error-for="newPassword"></p>
+                </div>
+                <p class="dx-form-error" role="alert" data-form-error></p>
+                <p class="dx-form-ok" role="status" data-form-ok></p>
+                <button class="dx-btn" type="submit">Update password</button>
+            </form>
+        }
+        else
+        {
+            <h1 class="dx-h1">Reset your password</h1>
+            <p class="dx-muted dx-sub">Enter your email and we will send you a reset link.</p>
+            <form id="reset-request-form" novalidate>
+                <div class="dx-field">
+                    <label class="dx-lbl" for="rr-email">Email address</label>
+                    <input class="dx-in" id="rr-email" name="email" type="email" autocomplete="email" required />
+                    <p class="dx-field-error" data-error-for="email"></p>
+                </div>
+                <p class="dx-form-error" role="alert" data-form-error></p>
+                <p class="dx-form-ok" role="status" data-form-ok></p>
+                <button class="dx-btn" type="submit">Send reset link</button>
+            </form>
+        }
+        <p class="dx-muted dx-center" style="margin-top:20px"><a class="dx-link" href="/auth/sign-in">Back to log in</a></p>
+    </section>
+</div>
+
+@section Scripts {
+    <script src="~/js/auth.js" asp-append-version="true"></script>
+}
