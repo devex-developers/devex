@@ -1,0 +1,224 @@
+using devex.Data.Entities;
+using Microsoft.EntityFrameworkCore;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Infrastructure;
+
+namespace devex.Data;
+
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+{
+    public DbSet<DeveloperProfileEntity> DeveloperProfiles => Set<DeveloperProfileEntity>();
+    public DbSet<ScenarioEntity> Scenarios => Set<ScenarioEntity>();
+
+    /// <summary>
+    /// Shared Npgsql EF Core options configuration (used by both runtime DI and design-time factory).
+    /// </summary>
+    public static void ConfigureNpgsql(NpgsqlDbContextOptionsBuilder npgsql)
+    {
+        npgsql.MapEnum<UserRole>("user_role", "public");
+        npgsql.MapEnum<ExperienceLevel>("experience_level", "public");
+        npgsql.MapEnum<DifficultyLevel>("difficulty_level", "public");
+        npgsql.MapEnum<ScenarioSource>("scenario_source", "public");
+    }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<NeonAuthUser>(entity =>
+        {
+            entity.ToTable("user", "neon_auth", t => t.ExcludeFromMigrations());
+            entity.HasKey(u => u.Id);
+            entity.Property(u => u.Id).HasColumnName("id");
+        });
+
+        modelBuilder.Entity<DeveloperProfileEntity>(entity =>
+        {
+            entity.ToTable("developer_profiles", "public", t =>
+            {
+                t.HasCheckConstraint(
+                    "developer_profiles_username_format",
+                    "username IS NULL OR username ~ '^[a-zA-Z0-9_-]{3,30}$'");
+            });
+
+            entity.HasKey(e => e.UserId);
+
+            entity.Property(e => e.UserId)
+                .HasColumnName("user_id")
+                .ValueGeneratedNever();
+
+            entity.Property(e => e.Role)
+                .HasColumnName("role")
+                .HasDefaultValue(UserRole.Learner);
+
+            entity.Property(e => e.DisplayName)
+                .HasColumnName("display_name")
+                .HasColumnType("text")
+                .IsRequired();
+
+            entity.Property(e => e.Username)
+                .HasColumnName("username")
+                .HasColumnType("text");
+
+            entity.Property(e => e.Bio)
+                .HasColumnName("bio")
+                .HasColumnType("text");
+
+            entity.Property(e => e.ExperienceLevel)
+                .HasColumnName("experience_level")
+                .HasDefaultValue(ExperienceLevel.Student);
+
+            entity.Property(e => e.SchoolOrOrganization)
+                .HasColumnName("school_or_organization")
+                .HasColumnType("text");
+
+            entity.Property(e => e.GithubUrl)
+                .HasColumnName("github_url")
+                .HasColumnType("text");
+
+            entity.Property(e => e.PortfolioUrl)
+                .HasColumnName("portfolio_url")
+                .HasColumnType("text");
+
+            entity.Property(e => e.Skills)
+                .HasColumnName("skills")
+                .HasColumnType("text[]")
+                .HasDefaultValueSql("ARRAY['C#', '.NET']::text[]");
+
+            entity.Property(e => e.IsActive)
+                .HasColumnName("is_active")
+                .HasDefaultValue(true);
+
+            entity.Property(e => e.DeactivatedAt)
+                .HasColumnName("deactivated_at")
+                .HasColumnType("timestamp with time zone");
+
+            entity.Property(e => e.CreatedAt)
+                .HasColumnName("created_at")
+                .HasColumnType("timestamp with time zone")
+                .HasDefaultValueSql("NOW()");
+
+            entity.Property(e => e.UpdatedAt)
+                .HasColumnName("updated_at")
+                .HasColumnType("timestamp with time zone")
+                .HasDefaultValueSql("NOW()");
+
+            entity.HasIndex(e => e.Username)
+                .IsUnique()
+                .HasDatabaseName("developer_profiles_username_key");
+
+            entity.HasIndex(e => e.Role)
+                .HasDatabaseName("idx_developer_profiles_role");
+
+            entity.HasIndex(e => e.IsActive)
+                .HasDatabaseName("idx_developer_profiles_is_active");
+
+            entity.HasOne(e => e.AuthUser)
+                .WithOne()
+                .HasForeignKey<DeveloperProfileEntity>(e => e.UserId)
+                .HasConstraintName("developer_profiles_user_id_fkey")
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ScenarioEntity>(entity =>
+        {
+            entity.ToTable("scenarios", "public");
+
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Id)
+                .HasColumnName("id")
+                .HasDefaultValueSql("gen_random_uuid()");
+
+            entity.Property(e => e.Code)
+                .HasColumnName("code")
+                .HasColumnType("text")
+                .IsRequired();
+
+            entity.Property(e => e.Title)
+                .HasColumnName("title")
+                .HasColumnType("text")
+                .IsRequired();
+
+            entity.Property(e => e.RoleTrack)
+                .HasColumnName("role_track")
+                .HasColumnType("text")
+                .IsRequired();
+
+            entity.Property(e => e.DifficultyLevel)
+                .HasColumnName("difficulty_level")
+                .IsRequired();
+
+            entity.Property(e => e.SourceType)
+                .HasColumnName("source_type")
+                .HasDefaultValue(ScenarioSource.BuiltIn);
+
+            entity.Property(e => e.XpReward)
+                .HasColumnName("xp_reward")
+                .IsRequired();
+
+            entity.Property(e => e.EstimatedMinutes)
+                .HasColumnName("estimated_minutes")
+                .IsRequired();
+
+            entity.Property(e => e.RequiredSkills)
+                .HasColumnName("required_skills")
+                .HasColumnType("text[]")
+                .IsRequired();
+
+            entity.Property(e => e.CompanyContext)
+                .HasColumnName("company_context")
+                .HasColumnType("jsonb")
+                .IsRequired();
+
+            entity.Property(e => e.TeamContext)
+                .HasColumnName("team_context")
+                .HasColumnType("jsonb")
+                .IsRequired();
+
+            entity.Property(e => e.ProjectBrief)
+                .HasColumnName("project_brief")
+                .HasColumnType("jsonb")
+                .IsRequired();
+
+            entity.Property(e => e.StarterFiles)
+                .HasColumnName("starter_files")
+                .HasColumnType("jsonb")
+                .HasDefaultValueSql("'[]'::jsonb")
+                .IsRequired();
+
+            entity.Property(e => e.IsPublished)
+                .HasColumnName("is_published")
+                .HasDefaultValue(true);
+
+            entity.Property(e => e.CreatedBy)
+                .HasColumnName("created_by");
+
+            entity.Property(e => e.CreatedAt)
+                .HasColumnName("created_at")
+                .HasColumnType("timestamp with time zone")
+                .HasDefaultValueSql("NOW()");
+
+            entity.Property(e => e.UpdatedAt)
+                .HasColumnName("updated_at")
+                .HasColumnType("timestamp with time zone")
+                .HasDefaultValueSql("NOW()");
+
+            entity.HasIndex(e => e.Code)
+                .IsUnique()
+                .HasDatabaseName("scenarios_code_key");
+
+            entity.HasIndex(e => e.RequiredSkills)
+                .HasMethod("gin")
+                .HasDatabaseName("idx_scenarios_required_skills");
+
+            entity.HasIndex(e => new { e.DifficultyLevel, e.IsPublished })
+                .HasDatabaseName("idx_scenarios_difficulty_published");
+
+            entity.HasOne(e => e.Creator)
+                .WithMany()
+                .HasForeignKey(e => e.CreatedBy)
+                .HasConstraintName("scenarios_created_by_fkey")
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+    }
+}
