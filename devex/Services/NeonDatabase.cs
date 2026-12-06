@@ -76,7 +76,50 @@ public sealed class NeonDatabase : IDisposable
             builder.SslMode = parsedSsl;
         }
 
+        var channelBinding = query["channel_binding"];
+        if (!string.IsNullOrWhiteSpace(channelBinding) &&
+            Enum.TryParse<ChannelBinding>(channelBinding.Replace("-", ""), ignoreCase: true, out var parsedChannelBinding))
+        {
+            builder.ChannelBinding = parsedChannelBinding;
+        }
+
         return builder.ConnectionString;
+    }
+
+    public static string ResolveRuntimeConnectionString(IConfiguration configuration)
+    {
+        var raw =
+            Environment.GetEnvironmentVariable("DATABASE_URL_POOLED")
+            ?? configuration["DATABASE_URL_POOLED"]
+            ?? Environment.GetEnvironmentVariable("DATABASE_URL")
+            ?? configuration["DATABASE_URL"]
+            ?? configuration.GetConnectionString("DefaultConnection");
+
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            throw new InvalidOperationException(
+                "Database connection string is not configured. Set DATABASE_URL_POOLED or DATABASE_URL in your environment.");
+        }
+
+        return NormalizeConnectionString(raw.Trim());
+    }
+
+    public static string ResolveMigrationConnectionString(IConfiguration? configuration = null)
+    {
+        var raw =
+            Environment.GetEnvironmentVariable("DATABASE_URL")
+            ?? configuration?["DATABASE_URL"]
+            ?? Environment.GetEnvironmentVariable("DATABASE_URL_POOLED")
+            ?? configuration?["DATABASE_URL_POOLED"]
+            ?? configuration?.GetConnectionString("DefaultConnection");
+
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            throw new InvalidOperationException(
+                "Database connection string is not configured. Set DATABASE_URL (direct/unpooled Neon URL) in your environment.");
+        }
+
+        return NormalizeConnectionString(raw.Trim());
     }
 
     public void Dispose()

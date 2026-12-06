@@ -1,14 +1,15 @@
+using devex.Data;
+using devex.Data.Entities;
 using devex.Models;
-using Npgsql;
-using NpgsqlTypes;
+using Microsoft.EntityFrameworkCore;
 
 namespace devex.Services;
 
 public sealed class DeveloperProfileService
 {
-    private readonly NeonDatabase _db;
+    private readonly AppDbContext _db;
 
-    public DeveloperProfileService(NeonDatabase db)
+    public DeveloperProfileService(AppDbContext db)
     {
         _db = db;
     }
@@ -18,34 +19,17 @@ public sealed class DeveloperProfileService
         string? excludeUserId = null,
         CancellationToken ct = default)
     {
-        await using var conn = await _db.GetDataSource().OpenConnectionAsync(ct);
-        await using var cmd = conn.CreateCommand();
+        var normalized = username.ToLowerInvariant();
+        var query = _db.DeveloperProfiles
+            .AsNoTracking()
+            .Where(p => p.Username != null && p.Username.ToLower() == normalized);
 
-        if (!string.IsNullOrWhiteSpace(excludeUserId))
+        if (!string.IsNullOrWhiteSpace(excludeUserId) && Guid.TryParse(excludeUserId, out var excludedGuid))
         {
-            cmd.CommandText = """
-                SELECT 1
-                FROM public.developer_profiles
-                WHERE LOWER(username) = LOWER(@username)
-                  AND user_id <> @excludeUserId::uuid
-                LIMIT 1
-                """;
-            cmd.Parameters.AddWithValue("username", username);
-            cmd.Parameters.AddWithValue("excludeUserId", excludeUserId);
-        }
-        else
-        {
-            cmd.CommandText = """
-                SELECT 1
-                FROM public.developer_profiles
-                WHERE LOWER(username) = LOWER(@username)
-                LIMIT 1
-                """;
-            cmd.Parameters.AddWithValue("username", username);
+            query = query.Where(p => p.UserId != excludedGuid);
         }
 
-        var result = await cmd.ExecuteScalarAsync(ct);
-        return result is null;
+        return !await query.AnyAsync(ct);
     }
 
     /// <summary>
@@ -56,106 +40,60 @@ public sealed class DeveloperProfileService
         CreateDeveloperProfileInput input,
         CancellationToken ct = default)
     {
-        var skills = input.Skills is { Count: > 0 }
-            ? input.Skills.ToArray()
-            : ["C#", ".NET"];
-
-        await using var conn = await _db.GetDataSource().OpenConnectionAsync(ct);
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            INSERT INTO public.developer_profiles (
-              user_id,
-              role,
-              display_name,
-              username,
-              bio,
-              experience_level,
-              school_or_organization,
-              github_url,
-              portfolio_url,
-              skills
-            )
-            VALUES (
-              @userId::uuid,
-              'learner'::public.user_role,
-              @displayName,
-              @username,
-              @bio,
-              @experienceLevel::public.experience_level,
-              @schoolOrOrg,
-              @githubUrl,
-              @portfolioUrl,
-              @skills
-            )
-            ON CONFLICT (user_id) DO UPDATE SET
-              display_name = EXCLUDED.display_name,
-              updated_at = NOW()
-            RETURNING
-              user_id::text,
-              role::text,
-              display_name,
-              username,
-              bio,
-              experience_level::text,
-              school_or_organization,
-              github_url,
-              portfolio_url,
-              skills,
-              is_active,
-              deactivated_at,
-              created_at,
-              updated_at
-            """;
-
-        cmd.Parameters.AddWithValue("userId", input.UserId);
-        cmd.Parameters.AddWithValue("displayName", input.DisplayName);
-        cmd.Parameters.AddWithValue("username", (object?)input.Username ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("bio", (object?)input.Bio ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("experienceLevel", input.ExperienceLevel ?? ExperienceLevels.Student);
-        cmd.Parameters.AddWithValue("schoolOrOrg", (object?)input.SchoolOrOrganization ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("githubUrl", (object?)input.GithubUrl ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("portfolioUrl", (object?)input.PortfolioUrl ?? DBNull.Value);
-        cmd.Parameters.Add(new NpgsqlParameter("skills", NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = skills });
-
-        await using var reader = await cmd.ExecuteReaderAsync(ct);
-        if (!await reader.ReadAsync(ct))
+        if (!Guid.TryParse(input.UserId, out var userId))
         {
-            throw new InvalidOperationException("Failed to create developer profile.");
+            throw new ArgumentException("Invalid user ID format.", nameof(input));
         }
 
-        return MapProfileRow(reader);
+        var now = DateTimeOffset.UtcNow;
+        var existing = await _db.DeveloperProfiles.FirstOrDefaultAsync(p => p.UserId == userId, ct);
+
+        if (existing is not null)
+        {
+            existing.DisplayName = input.DisplayName;
+            existing.UpdatedAt = now;
+            await _db.SaveChangesAsync(ct);
+            return MapToDto(existing);
+        }
+
+        var skills = input.Skills is { Count: > 0 }
+            ? new List<string>(input.Skills)
+            : ["C#", ".NET"];
+
+        var entity = new DeveloperProfileEntity
+        {
+            UserId = userId,
+            Role = UserRole.Learner,
+            DisplayName = input.DisplayName,
+            Username = input.Username,
+            Bio = input.Bio,
+            ExperienceLevel = PostgresEnumMappings.ParseExperienceLevel(input.ExperienceLevel),
+            SchoolOrOrganization = input.SchoolOrOrganization,
+            GithubUrl = input.GithubUrl,
+            PortfolioUrl = input.PortfolioUrl,
+            Skills = skills,
+            IsActive = true,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        _db.DeveloperProfiles.Add(entity);
+        await _db.SaveChangesAsync(ct);
+        return MapToDto(entity);
     }
 
     public async Task<DeveloperProfile?> GetDeveloperProfileAsync(
         string userId,
         CancellationToken ct = default)
     {
-        await using var conn = await _db.GetDataSource().OpenConnectionAsync(ct);
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            SELECT
-              user_id::text,
-              role::text,
-              display_name,
-              username,
-              bio,
-              experience_level::text,
-              school_or_organization,
-              github_url,
-              portfolio_url,
-              skills,
-              is_active,
-              deactivated_at,
-              created_at,
-              updated_at
-            FROM public.developer_profiles
-            WHERE user_id = @userId::uuid
-            LIMIT 1
-            """;
-        cmd.Parameters.AddWithValue("userId", userId);
+        if (!Guid.TryParse(userId, out var guid))
+            return null;
 
-        await using var reader = await cmd.ExecuteReaderAsync(ct);
-        return await reader.ReadAsync(ct) ? MapProfileRow(reader) : null;
+        var entity = await _db.DeveloperProfiles
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.UserId == guid, ct);
+
+        return entity is null ? null : MapToDto(entity);
     }
 
     public async Task<DeveloperProfile?> UpdateDeveloperProfileAsync(
@@ -163,96 +101,60 @@ public sealed class DeveloperProfileService
         UpdateDeveloperProfileInput updates,
         CancellationToken ct = default)
     {
-        var existing = await GetDeveloperProfileAsync(userId, ct);
-        if (existing is null)
+        if (!Guid.TryParse(userId, out var guid))
             return null;
 
-        var nextDisplayName = updates.HasDisplayName ? updates.DisplayName! : existing.DisplayName;
-        var nextUsername = updates.HasUsername ? updates.Username : existing.Username;
-        var nextBio = updates.HasBio ? updates.Bio : existing.Bio;
-        var nextExperienceLevel = updates.HasExperienceLevel ? updates.ExperienceLevel! : existing.ExperienceLevel;
-        var nextSchoolOrOrg = updates.HasSchoolOrOrganization ? updates.SchoolOrOrganization : existing.SchoolOrOrganization;
-        var nextGithubUrl = updates.HasGithubUrl ? updates.GithubUrl : existing.GithubUrl;
-        var nextPortfolioUrl = updates.HasPortfolioUrl ? updates.PortfolioUrl : existing.PortfolioUrl;
-        var nextSkills = updates.HasSkills && updates.Skills is not null
-            ? updates.Skills.ToArray()
-            : existing.Skills.ToArray();
+        var entity = await _db.DeveloperProfiles
+            .FirstOrDefaultAsync(p => p.UserId == guid, ct);
 
-        await using var conn = await _db.GetDataSource().OpenConnectionAsync(ct);
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            UPDATE public.developer_profiles
-            SET
-              display_name = @displayName,
-              username = @username,
-              bio = @bio,
-              experience_level = @experienceLevel::public.experience_level,
-              school_or_organization = @schoolOrOrg,
-              github_url = @githubUrl,
-              portfolio_url = @portfolioUrl,
-              skills = @skills,
-              updated_at = NOW()
-            WHERE user_id = @userId::uuid
-            RETURNING
-              user_id::text,
-              role::text,
-              display_name,
-              username,
-              bio,
-              experience_level::text,
-              school_or_organization,
-              github_url,
-              portfolio_url,
-              skills,
-              is_active,
-              deactivated_at,
-              created_at,
-              updated_at
-            """;
+        if (entity is null)
+            return null;
 
-        cmd.Parameters.AddWithValue("userId", userId);
-        cmd.Parameters.AddWithValue("displayName", nextDisplayName);
-        cmd.Parameters.AddWithValue("username", (object?)nextUsername ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("bio", (object?)nextBio ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("experienceLevel", nextExperienceLevel);
-        cmd.Parameters.AddWithValue("schoolOrOrg", (object?)nextSchoolOrOrg ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("githubUrl", (object?)nextGithubUrl ?? DBNull.Value);
-        cmd.Parameters.AddWithValue("portfolioUrl", (object?)nextPortfolioUrl ?? DBNull.Value);
-        cmd.Parameters.Add(new NpgsqlParameter("skills", NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = nextSkills });
+        if (updates.HasDisplayName && updates.DisplayName is not null)
+            entity.DisplayName = updates.DisplayName;
 
-        await using var reader = await cmd.ExecuteReaderAsync(ct);
-        return await reader.ReadAsync(ct) ? MapProfileRow(reader) : null;
+        if (updates.HasUsername)
+            entity.Username = updates.Username;
+
+        if (updates.HasBio)
+            entity.Bio = updates.Bio;
+
+        if (updates.HasExperienceLevel && updates.ExperienceLevel is not null)
+            entity.ExperienceLevel = PostgresEnumMappings.ParseExperienceLevel(updates.ExperienceLevel);
+
+        if (updates.HasSchoolOrOrganization)
+            entity.SchoolOrOrganization = updates.SchoolOrOrganization;
+
+        if (updates.HasGithubUrl)
+            entity.GithubUrl = updates.GithubUrl;
+
+        if (updates.HasPortfolioUrl)
+            entity.PortfolioUrl = updates.PortfolioUrl;
+
+        if (updates.HasSkills && updates.Skills is not null)
+            entity.Skills = [.. updates.Skills];
+
+        entity.UpdatedAt = DateTimeOffset.UtcNow;
+
+        await _db.SaveChangesAsync(ct);
+        return MapToDto(entity);
     }
 
-    private static DeveloperProfile MapProfileRow(NpgsqlDataReader reader)
+    private static DeveloperProfile MapToDto(DeveloperProfileEntity entity) => new()
     {
-        var skills = reader.IsDBNull(9)
-            ? new List<string>()
-            : new List<string>(reader.GetFieldValue<string[]>(9));
-
-        string? deactivatedAt = reader.IsDBNull(11)
-            ? null
-            : reader.GetFieldValue<DateTimeOffset>(11).ToUniversalTime().ToString("O");
-
-        var createdAt = reader.GetFieldValue<DateTimeOffset>(12).ToUniversalTime().ToString("O");
-        var updatedAt = reader.GetFieldValue<DateTimeOffset>(13).ToUniversalTime().ToString("O");
-
-        return new DeveloperProfile
-        {
-            UserId = reader.GetString(0),
-            Role = reader.GetString(1),
-            DisplayName = reader.GetString(2),
-            Username = reader.IsDBNull(3) ? null : reader.GetString(3),
-            Bio = reader.IsDBNull(4) ? null : reader.GetString(4),
-            ExperienceLevel = reader.GetString(5),
-            SchoolOrOrganization = reader.IsDBNull(6) ? null : reader.GetString(6),
-            GithubUrl = reader.IsDBNull(7) ? null : reader.GetString(7),
-            PortfolioUrl = reader.IsDBNull(8) ? null : reader.GetString(8),
-            Skills = skills,
-            IsActive = reader.GetBoolean(10),
-            DeactivatedAt = deactivatedAt,
-            CreatedAt = createdAt,
-            UpdatedAt = updatedAt
-        };
-    }
+        UserId = entity.UserId.ToString(),
+        Role = entity.Role.ToDbString(),
+        DisplayName = entity.DisplayName,
+        Username = entity.Username,
+        Bio = entity.Bio,
+        ExperienceLevel = entity.ExperienceLevel.ToDbString(),
+        SchoolOrOrganization = entity.SchoolOrOrganization,
+        GithubUrl = entity.GithubUrl,
+        PortfolioUrl = entity.PortfolioUrl,
+        Skills = [.. entity.Skills],
+        IsActive = entity.IsActive,
+        DeactivatedAt = entity.DeactivatedAt?.ToUniversalTime().ToString("O"),
+        CreatedAt = entity.CreatedAt.ToUniversalTime().ToString("O"),
+        UpdatedAt = entity.UpdatedAt.ToUniversalTime().ToString("O")
+    };
 }
