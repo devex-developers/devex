@@ -140,6 +140,28 @@ public sealed class DeveloperProfileService
         return MapToDto(entity);
     }
 
+    /// <summary>
+    /// Purges the user's developer profile and Neon Auth user record from PostgreSQL (FR-04).
+    /// Deleting from neon_auth."user" cascades to sessions, accounts, and developer_profiles.
+    /// </summary>
+    public async Task<bool> DeleteDeveloperProfileAsync(
+        string userId,
+        CancellationToken ct = default)
+    {
+        if (!Guid.TryParse(userId, out var guid))
+            return false;
+
+        var deletedProfiles = await _db.DeveloperProfiles
+            .Where(p => p.UserId == guid)
+            .ExecuteDeleteAsync(ct);
+
+        var deletedAuthUsers = await _db.Set<NeonAuthUser>()
+            .Where(u => u.Id == guid)
+            .ExecuteDeleteAsync(ct);
+
+        return deletedProfiles > 0 || deletedAuthUsers > 0;
+    }
+
     private static DeveloperProfile MapToDto(DeveloperProfileEntity entity) => new()
     {
         UserId = entity.UserId.ToString(),

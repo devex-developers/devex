@@ -186,6 +186,24 @@ public sealed class NeonAuthService
             ct);
     }
 
+    public async Task<NeonAuthResult<JsonElement>> DeleteUserAsync(
+        HttpContext httpContext,
+        string? password = null,
+        CancellationToken ct = default)
+    {
+        object payload = string.IsNullOrWhiteSpace(password)
+            ? new { }
+            : new { password };
+
+        return await SendJsonAsync<JsonElement>(
+            httpContext,
+            HttpMethod.Post,
+            "delete-user",
+            payload,
+            relayCookies: true,
+            ct);
+    }
+
     /// <summary>
     /// Catch-all Neon Auth proxy (equivalent to Next.js `/api/auth/[...path]`).
     /// </summary>
@@ -357,6 +375,9 @@ public sealed class NeonAuthService
         if (!upstreamResponse.Headers.TryGetValues("Set-Cookie", out var setCookies))
             return;
 
+        var host = httpContext.Request.Host.Host;
+        var isLocalhost = string.Equals(host, "localhost", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(host, "127.0.0.1", StringComparison.OrdinalIgnoreCase);
         var isHttps = httpContext.Request.IsHttps ||
             string.Equals(httpContext.Request.Headers["X-Forwarded-Proto"].FirstOrDefault(), "https", StringComparison.OrdinalIgnoreCase);
 
@@ -364,12 +385,16 @@ public sealed class NeonAuthService
         {
             // Strip upstream Domain=... so the cookie is scoped to our app's host.
             var parts = rawCookie.Split(';', StringSplitOptions.TrimEntries);
+            var isSecurePrefixCookie = parts.Length > 0 &&
+                (parts[0].StartsWith("__Secure-", StringComparison.OrdinalIgnoreCase) ||
+                 parts[0].StartsWith("__Host-", StringComparison.OrdinalIgnoreCase));
             var filtered = new List<string>(parts.Length);
             foreach (var part in parts)
             {
                 if (part.StartsWith("Domain=", StringComparison.OrdinalIgnoreCase))
                     continue;
-                if (!isHttps && part.Equals("Secure", StringComparison.OrdinalIgnoreCase))
+                // Browsers treat localhost as a trustworthy origin and reject __Secure-/__Host- cookies if Secure is stripped.
+                if (!isHttps && !(isLocalhost && isSecurePrefixCookie) && part.Equals("Secure", StringComparison.OrdinalIgnoreCase))
                     continue;
                 filtered.Add(part);
             }

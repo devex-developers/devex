@@ -137,4 +137,83 @@ public sealed class ProfileApiController : ControllerBase
             }
         }
     }
+
+    /// <summary>
+    /// DELETE /api/profile
+    /// FR-04: Permanently deletes the authenticated user's account and associated personal data.
+    /// </summary>
+    [HttpDelete]
+    public async Task<IActionResult> DeleteAccount(CancellationToken ct)
+    {
+        var auth = HttpContext.GetDevExAuth()!;
+        string? password = null;
+
+        if (Request.ContentLength is > 0)
+        {
+            try
+            {
+                using var doc = await JsonDocument.ParseAsync(Request.Body, cancellationToken: ct);
+                if (doc.RootElement.ValueKind == JsonValueKind.Object &&
+                    doc.RootElement.TryGetProperty("password", out var pwEl) &&
+                    pwEl.ValueKind == JsonValueKind.String)
+                {
+                    password = pwEl.GetString();
+                }
+            }
+            catch (JsonException)
+            {
+                return JsonError("Invalid JSON request body.", StatusCodes.Status400BadRequest);
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            return JsonError("Current password is required to delete your account.", StatusCodes.Status400BadRequest);
+        }
+
+        try
+        {
+            var origin = _neonAuth.ResolveOrigin(Request);
+            var verifyResult = await _neonAuth.SignInEmailAsync(
+                HttpContext,
+                auth.User.Email,
+                password,
+                rememberMe: false,
+                $"{origin}/profile",
+                ct);
+
+            if (!verifyResult.IsSuccess)
+            {
+                return JsonError("Incorrect password. Account deletion cancelled.", StatusCodes.Status401Unauthorized);
+            }
+
+            try
+            {
+                await _neonAuth.SignOutAsync(HttpContext, ct);
+            }
+            catch (Exception signOutEx)
+            {
+                _logger.LogWarning(signOutEx, "[DELETE /api/profile] Best-effort sign-out failed for user {UserId}", auth.User.Id);
+            }
+
+            var deleted = await _profileService.DeleteDeveloperProfileAsync(auth.User.Id, ct);
+            if (!deleted)
+            {
+                return JsonError("Account record not found.", StatusCodes.Status404NotFound);
+            }
+
+            return new JsonResult(new
+            {
+                message = "Your account and personal data have been permanently deleted."
+            })
+            {
+                StatusCode = StatusCodes.Status200OK
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "[DELETE /api/profile] Unexpected error for user {UserId}", auth.User.Id);
+            return JsonError("Unable to delete account right now.", StatusCodes.Status500InternalServerError);
+        }
+    }
 }
