@@ -1,7 +1,9 @@
 using System.Text.Json;
+using devex.Data;
 using devex.Middleware;
 using devex.Services;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -32,7 +34,12 @@ builder.Services.AddHttpClient("NeonAuth")
         AllowAutoRedirect = false
     });
 
-builder.Services.AddSingleton<NeonDatabase>();
+builder.Services.AddDbContext<AppDbContext>((sp, options) =>
+{
+    var config = sp.GetRequiredService<IConfiguration>();
+    var connectionString = NeonDatabase.ResolveRuntimeConnectionString(config);
+    options.UseNpgsql(connectionString, AppDbContext.ConfigureNpgsql);
+});
 builder.Services.AddScoped<DeveloperProfileService>();
 builder.Services.AddScoped<NeonAuthService>();
 builder.Services.AddScoped<AuthSessionService>();

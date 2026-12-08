@@ -1,0 +1,107 @@
+@{
+    var mode = (string)(ViewData["Mode"] ?? "register");
+    ViewData["Title"] = mode == "login" ? "Log in" : "Create account";
+    Layout = "_AuthLayout";
+}
+
+<div class="dx-card" data-auth-card data-mode="@mode">
+
+    <!-- Register -->
+    <section class="dx-pane dx-pane--reg" aria-labelledby="reg-title">
+        <h1 id="reg-title" class="dx-h1">Create your account</h1>
+        <p class="dx-muted dx-sub">Start your first simulated project in C# and .NET.</p>
+        <form id="register-form" novalidate>
+            <div class="dx-row dx-field">
+                <div>
+                    <label class="dx-lbl" for="reg-first">First name</label>
+                    <input class="dx-in" id="reg-first" name="firstName" autocomplete="given-name" required />
+                    <p class="dx-field-error" data-error-for="firstName"></p>
+                </div>
+                <div>
+                    <label class="dx-lbl" for="reg-last">Last name</label>
+                    <input class="dx-in" id="reg-last" name="lastName" autocomplete="family-name" required />
+                    <p class="dx-field-error" data-error-for="lastName"></p>
+                </div>
+            </div>
+            <div class="dx-field">
+                <label class="dx-lbl" for="reg-email">Email address</label>
+                <input class="dx-in" id="reg-email" name="email" type="email" autocomplete="email" placeholder="you&#64;email.com" required />
+                <p class="dx-field-error" data-error-for="email"></p>
+            </div>
+            <div class="dx-field">
+                <label class="dx-lbl" for="reg-exp">I am a</label>
+                <select class="dx-in" id="reg-exp" name="experienceLevel">
+                    <option value="student">Student</option>
+                    <option value="fresh_graduate">Fresh graduate</option>
+                    <option value="career_shifter">Career shifter</option>
+                    <option value="junior_developer">Junior developer</option>
+                </select>
+            </div>
+            <div class="dx-field">
+                <label class="dx-lbl" for="reg-pw">Password</label>
+                <div class="dx-pw">
+                    <input class="dx-in" id="reg-pw" name="password" type="password" autocomplete="new-password" required />
+                    <button class="dx-eye" type="button" data-toggle-password="reg-pw" aria-pressed="false">Show</button>
+                </div>
+                <div class="dx-seg" data-strength aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                <p class="dx-hint" data-strength-hint>Use 8+ characters with upper and lower case letters and a number.</p>
+                <p class="dx-field-error" data-error-for="password"></p>
+            </div>
+            <p class="dx-form-error" role="alert" data-form-error></p>
+            <button class="dx-btn" type="submit">Create account</button>
+            <p class="dx-hint dx-center">By continuing you agree to our <a href="/Home/Privacy">Privacy Policy</a>.</p>
+            <p class="dx-muted dx-center dx-switch">Already have an account? <button type="button" class="dx-link" data-switch="login">Log in</button></p>
+        </form>
+    </section>
+
+    <!-- Login -->
+    <section class="dx-pane dx-pane--login" aria-labelledby="login-title">
+        <h1 id="login-title" class="dx-h1">Welcome back</h1>
+        <p class="dx-muted dx-sub">Log in to continue your simulation.</p>
+        <form id="login-form" novalidate>
+            <div class="dx-field">
+                <label class="dx-lbl" for="login-email">Email address</label>
+                <input class="dx-in" id="login-email" name="email" type="email" autocomplete="email" required />
+                <p class="dx-field-error" data-error-for="email"></p>
+            </div>
+            <div class="dx-field">
+                <div class="dx-lbl-row">
+                    <label class="dx-lbl" for="login-pw">Password</label>
+                    <a class="dx-link" href="/auth/forgot-password">Forgot password?</a>
+                </div>
+                <div class="dx-pw">
+                    <input class="dx-in" id="login-pw" name="password" type="password" autocomplete="current-password" required />
+                    <button class="dx-eye" type="button" data-toggle-password="login-pw" aria-pressed="false">Show</button>
+                </div>
+                <p class="dx-field-error" data-error-for="password"></p>
+            </div>
+            <label class="dx-check"><input type="checkbox" name="rememberMe" checked />Keep me logged in</label>
+            <p class="dx-form-error" role="alert" data-form-error></p>
+            <button class="dx-btn" type="submit">Log in</button>
+            <p class="dx-muted dx-center dx-switch">New to DevEx? <button type="button" class="dx-link" data-switch="register">Create an account</button></p>
+        </form>
+    </section>
+
+    <!-- Sliding panel -->
+    <div class="dx-overlay" data-overlay>
+        <div class="dx-ov dx-ov--reg">
+            <h2>Already practicing?</h2>
+            <p>Log in to pick up your simulation where you left off.</p>
+            <button type="button" class="dx-ghost" data-switch="login">Log in</button>
+        </div>
+        <div class="dx-ov dx-ov--login">
+            <h2>New to DevEx?</h2>
+            <p>Practice the job before you have the job. Create an account to start.</p>
+            <button type="button" class="dx-ghost" data-switch="register">Create account</button>
+        </div>
+        <div class="dx-testcard" aria-hidden="true">
+            <div class="dx-mono dx-testcard-title">Task 3 · Fix the cart total</div>
+            <div class="dx-mono"><b class="dx-pass">PASS</b> Total_EmptyCart_ReturnsZero</div>
+            <div class="dx-mono"><b class="dx-fail">FAIL</b> Total_WithQuantity_ReturnsSum</div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/auth.js" asp-append-version="true"></script>
+}

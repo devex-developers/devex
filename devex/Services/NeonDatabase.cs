@@ -4,50 +4,12 @@ using Npgsql;
 namespace devex.Services;
 
 /// <summary>
-/// Lazily-initialized Neon PostgreSQL data source.
-/// Prefers DATABASE_URL_POOLED for serverless/container handlers, falling back to DATABASE_URL.
+/// Helpers for resolving and normalizing Neon PostgreSQL connection strings.
+/// Prefers DATABASE_URL_POOLED for runtime queries and direct DATABASE_URL for EF Core migrations.
 /// Supports standard PostgreSQL URIs (postgresql://...) as well as key-value connection strings.
 /// </summary>
-public sealed class NeonDatabase : IDisposable
+public static class NeonDatabase
 {
-    private readonly IConfiguration _configuration;
-    private readonly object _lock = new();
-    private NpgsqlDataSource? _dataSource;
-
-    public NeonDatabase(IConfiguration configuration)
-    {
-        _configuration = configuration;
-    }
-
-    public NpgsqlDataSource GetDataSource()
-    {
-        if (_dataSource is not null)
-            return _dataSource;
-
-        lock (_lock)
-        {
-            if (_dataSource is not null)
-                return _dataSource;
-
-            var rawConnectionString =
-                Environment.GetEnvironmentVariable("DATABASE_URL_POOLED")
-                ?? _configuration["DATABASE_URL_POOLED"]
-                ?? Environment.GetEnvironmentVariable("DATABASE_URL")
-                ?? _configuration["DATABASE_URL"]
-                ?? _configuration.GetConnectionString("DefaultConnection");
-
-            if (string.IsNullOrWhiteSpace(rawConnectionString))
-            {
-                throw new InvalidOperationException(
-                    "Database connection string is not configured. Set DATABASE_URL_POOLED or DATABASE_URL in your environment.");
-            }
-
-            var npgsqlConnStr = NormalizeConnectionString(rawConnectionString.Trim());
-            _dataSource = NpgsqlDataSource.Create(npgsqlConnStr);
-            return _dataSource;
-        }
-    }
-
     public static string NormalizeConnectionString(string raw)
     {
         if (!raw.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) &&
@@ -76,11 +38,49 @@ public sealed class NeonDatabase : IDisposable
             builder.SslMode = parsedSsl;
         }
 
+        var channelBinding = query["channel_binding"];
+        if (!string.IsNullOrWhiteSpace(channelBinding) &&
+            Enum.TryParse<ChannelBinding>(channelBinding.Replace("-", ""), ignoreCase: true, out var parsedChannelBinding))
+        {
+            builder.ChannelBinding = parsedChannelBinding;
+        }
+
         return builder.ConnectionString;
     }
 
-    public void Dispose()
+    public static string ResolveRuntimeConnectionString(IConfiguration configuration)
     {
-        _dataSource?.Dispose();
+        var raw =
+            Environment.GetEnvironmentVariable("DATABASE_URL_POOLED")
+            ?? configuration["DATABASE_URL_POOLED"]
+            ?? Environment.GetEnvironmentVariable("DATABASE_URL")
+            ?? configuration["DATABASE_URL"]
+            ?? configuration.GetConnectionString("DefaultConnection");
+
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            throw new InvalidOperationException(
+                "Database connection string is not configured. Set DATABASE_URL_POOLED or DATABASE_URL in your environment.");
+        }
+
+        return NormalizeConnectionString(raw.Trim());
+    }
+
+    public static string ResolveMigrationConnectionString(IConfiguration? configuration = null)
+    {
+        var raw =
+            Environment.GetEnvironmentVariable("DATABASE_URL")
+            ?? configuration?["DATABASE_URL"]
+            ?? Environment.GetEnvironmentVariable("DATABASE_URL_POOLED")
+            ?? configuration?["DATABASE_URL_POOLED"]
+            ?? configuration?.GetConnectionString("DefaultConnection");
+
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            throw new InvalidOperationException(
+                "Database connection string is not configured. Set DATABASE_URL (direct/unpooled Neon URL) in your environment.");
+        }
+
+        return NormalizeConnectionString(raw.Trim());
     }
 }
