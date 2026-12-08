@@ -36,7 +36,10 @@
 .dx-btn:disabled{opacity:.6;cursor:progress}
 .dx-btn--inline{width:auto;padding:0 28px;height:44px}
 .dx-btn-outline{height:44px;padding:0 20px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);font:inherit;font-weight:600;font-size:14px;cursor:pointer}
-.dx-btn:focus-visible,.dx-btn-outline:focus-visible,.dx-ghost:focus-visible,.dx-link:focus-visible,.dx-eye:focus-visible{outline:3px solid #9DBDF5;outline-offset:2px}
+.dx-btn-danger{height:44px;padding:0 20px;border:0;border-radius:999px;background:var(--err);color:#fff;font:inherit;font-weight:600;font-size:14px;cursor:pointer}
+.dx-btn-danger:disabled{opacity:.6;cursor:progress}
+.dx-btn-danger-outline{height:44px;padding:0 20px;border:1px solid var(--err);border-radius:999px;background:#fff;color:var(--err);font:inherit;font-weight:600;font-size:14px;cursor:pointer}
+.dx-btn:focus-visible,.dx-btn-outline:focus-visible,.dx-btn-danger:focus-visible,.dx-btn-danger-outline:focus-visible,.dx-ghost:focus-visible,.dx-link:focus-visible,.dx-eye:focus-visible{outline:3px solid #9DBDF5;outline-offset:2px}
 .dx-pw{position:relative}
 .dx-eye{position:absolute;right:8px;top:5px;height:36px;border:0;background:none;font:inherit;font-weight:600;font-size:13px;color:var(--blue);cursor:pointer}
 .dx-check{display:flex;gap:10px;align-items:center;font-size:14px;margin:4px 0 18px}

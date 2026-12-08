@@ -124,6 +124,22 @@
             <p class="dx-form-ok" role="status" data-security-ok></p>
             <button type="button" class="dx-btn-outline" data-send-reset="@Model.User.Email">Email reset link</button>
         </section>
+        <section class="dx-panel">
+            <h2 class="dx-h2">Delete account</h2>
+            <p class="dx-muted">Permanently delete your account and all associated personal data. This cannot be undone.</p>
+            <button type="button" class="dx-btn-danger-outline" data-open-delete>Delete my account</button>
+            <form id="delete-account-form" hidden novalidate style="margin-top:16px">
+                <div class="dx-field">
+                    <label class="dx-lbl" for="delete-password">Enter your current password to confirm</label>
+                    <input class="dx-in" id="delete-password" name="password" type="password" autocomplete="current-password" placeholder="Current password" required />
+                </div>
+                <p class="dx-form-error" role="alert" data-delete-error></p>
+                <div class="dx-actions">
+                    <button type="button" class="dx-btn-outline" data-cancel-delete>Cancel</button>
+                    <button type="submit" class="dx-btn-danger" data-confirm-delete>Permanently delete</button>
+                </div>
+            </form>
+        </section>
     </div>
 </div>
 

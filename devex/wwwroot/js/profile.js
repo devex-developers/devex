@@ -69,4 +69,49 @@
     setBusy(resetBtn, false);
     out.textContent = res.ok ? 'Reset link sent. Check your email.' : ((res.data && res.data.error) || 'Could not send the link.');
   });
+
+  const openDeleteBtn = document.querySelector('[data-open-delete]');
+  const deleteForm = document.getElementById('delete-account-form');
+  const cancelDeleteBtn = document.querySelector('[data-cancel-delete]');
+  if (openDeleteBtn && deleteForm) {
+    const passwordInput = document.getElementById('delete-password');
+    const deleteError = deleteForm.querySelector('[data-delete-error]');
+    const confirmDeleteBtn = deleteForm.querySelector('[data-confirm-delete]');
+
+    openDeleteBtn.addEventListener('click', () => {
+      openDeleteBtn.hidden = true;
+      deleteForm.hidden = false;
+      deleteError.textContent = '';
+      passwordInput.focus();
+    });
+
+    cancelDeleteBtn.addEventListener('click', () => {
+      deleteForm.reset();
+      deleteError.textContent = '';
+      deleteForm.hidden = true;
+      openDeleteBtn.hidden = false;
+    });
+
+    deleteForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      deleteError.textContent = '';
+
+      const password = passwordInput.value;
+      if (!password) {
+        deleteError.textContent = 'Please enter your current password.';
+        passwordInput.focus();
+        return;
+      }
+
+      setBusy(confirmDeleteBtn, true, 'Deleting…');
+      const res = await api('DELETE', '/api/profile', { password });
+      setBusy(confirmDeleteBtn, false);
+
+      if (res.ok) {
+        location.href = '/auth/sign-in';
+      } else {
+        deleteError.textContent = (res.data && res.data.error) || 'Unable to delete account.';
+      }
+    });
+  }
 })();
