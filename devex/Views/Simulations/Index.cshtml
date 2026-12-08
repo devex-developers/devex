@@ -1,0 +1,294 @@
+@model devex.Models.SimulationsCatalogViewModel
+@{
+    ViewData["Title"] = "Simulations";
+    ViewData["Nav"] = "simulations";
+    Layout = "_AppLayout";
+
+    var scenarios = Model.Catalog.Scenarios;
+    var totalXp = scenarios.Sum(s => s.XpReward);
+    var initials = string.Concat(
+        Model.PlayerName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
+    if (string.IsNullOrEmpty(initials)) initials = "DX";
+
+    var difficulties = new (string Value, string Label, int Stars)[]
+    {
+        ("", "All", 0),
+        ("beginner", "Beginner", 1),
+        ("intermediate", "Intermediate", 2),
+        ("advanced", "Advanced", 3)
+    };
+}
+
+<header class="dx-quest-hero">
+    <div class="dx-pixel-strip" aria-hidden="true"></div>
+    <div class="dx-hero-sparkles" aria-hidden="true">
+        <span class="dx-sparkle s1">✦</span>
+        <span class="dx-sparkle s2">✦</span>
+        <span class="dx-sparkle s3">✦</span>
+        <span class="dx-sparkle s4">✦</span>
+    </div>
+    <div class="dx-quest-hero-inner">
+        <div class="dx-quest-hero-main">
+            <span class="dx-quest-eyebrow">⚔️ Quest Board</span>
+            <h1 class="dx-h1">Simulations</h1>
+            <p class="dx-quest-sub">Accept real-world engineering quests, team up with simulated squads, and level up your developer skills for XP.</p>
+            <div class="dx-hero-actions">
+                <button type="button" class="dx-hero-btn dx-hero-btn--primary" id="hero-random-quest">
+                    <span aria-hidden="true">🎲</span> Random Quest
+                </button>
+                <button type="button" class="dx-hero-btn dx-hero-btn--ghost" id="hero-active-toggle" aria-pressed="false">
+                    <span aria-hidden="true">★</span> Active Quests (<span id="hero-active-num">0</span>)
+                </button>
+            </div>
+        </div>
+
+        <div class="dx-player-card" aria-label="Player status">
+            <div class="dx-player-top">
+                <a href="/profile" class="dx-player-avatar-wrap" title="View your profile">
+                    <div class="dx-player-avatar">@initials</div>
+                    <span class="dx-avatar-lvl" id="hud-avatar-lvl">1</span>
+                </a>
+                <div class="dx-player-meta">
+                    <div class="dx-player-name-row">
+                        <a href="/profile" class="dx-player-name">@Model.PlayerName</a>
+                        <span class="dx-player-lvl" id="hud-player-lvl">LVL 1</span>
+                    </div>
+                    <span class="dx-player-role">@Model.PlayerRole · Apprentice</span>
+                    <div class="dx-xp-bar-wrap" title="Experience progress from active quests">
+                        <div class="dx-xp-bar" aria-hidden="true"><i id="hud-xp-fill" style="width: 12%"></i></div>
+                        <span class="dx-xp-bar-lbl" id="hud-xp-label">0 XP</span>
+                    </div>
+                </div>
+            </div>
+            <div class="dx-player-bounty">
+                <button type="button" class="dx-hud-link" id="hud-show-all" title="Show all quests">
+                    <strong id="catalog-count" role="status" aria-live="polite">@scenarios.Count / @Model.Catalog.TotalCount</strong> Quests
+                </button>
+                <button type="button" class="dx-hud-active-btn" id="catalog-active-count" aria-pressed="false" title="Filter to active quests">★ 0 Active</button>
+                <span class="dx-hud-xp" id="catalog-xp">★ +@totalXp XP Bounty</span>
+            </div>
+        </div>
+    </div>
+</header>
+
+<section class="dx-catalog-toolbar" aria-label="Search and filter scenarios">
+    <form id="catalog-filters" class="dx-toolbar-form" method="get" action="/simulations">
+        <div class="dx-search-wrap">
+            <svg class="dx-search-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.75" />
+                <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+            </svg>
+            <input
+                class="dx-in dx-search-in"
+                id="catalog-search"
+                name="q"
+                type="search"
+                value="@Model.Query"
+                placeholder="Search quests, companies, squads, or skills..."
+                aria-label="Search scenarios"
+                autocomplete="off" />
+        </div>
+
+        <div class="dx-seg-tabs" role="group" aria-label="Filter by difficulty">
+            @foreach (var d in difficulties)
+            {
+                var isActive = d.Value == Model.Difficulty;
+                <button
+                    type="button"
+                    class="dx-seg-tab @(isActive ? "is-active" : "")"
+                    data-difficulty-tab="@d.Value"
+                    aria-pressed="@(isActive ? "true" : "false")">
+                    @if (d.Stars > 0)
+                    {
+                        <span class="dx-tab-stars" aria-hidden="true">@(new string('✦', d.Stars))</span>
+                    }
+                    @d.Label
+                </button>
+            }
+            <input type="hidden" id="catalog-difficulty" name="difficulty" value="@Model.Difficulty" />
+        </div>
+
+        <div class="dx-multi" id="catalog-skills">
+            @{
+                var skillLabel = Model.SelectedSkills.Count switch
+                {
+                    0 => "All skills",
+                    1 => Model.SelectedSkills[0],
+                    _ => $"{Model.SelectedSkills.Count} skills"
+                };
+            }
+            <button type="button" class="dx-in dx-multi-btn" id="catalog-skills-btn" aria-expanded="false" aria-haspopup="true">
+                <span class="dx-multi-label" id="catalog-skills-label">@skillLabel</span>
+                <svg class="dx-multi-caret" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+            </button>
+            <div class="dx-multi-menu" id="catalog-skills-menu" role="group" aria-label="Filter by skills" hidden>
+                <div class="dx-multi-head">
+                    <span>Skills</span>
+                    <button type="button" class="dx-link dx-multi-reset" id="catalog-skills-reset" @(Model.SelectedSkills.Count == 0 ? "hidden" : null)>Uncheck all</button>
+                </div>
+                <div class="dx-multi-list">
+                    @foreach (var skill in Model.Catalog.AvailableSkills)
+                    {
+                        var isChecked = Model.SelectedSkills.Any(x => string.Equals(x, skill, StringComparison.OrdinalIgnoreCase));
+                        <label class="dx-multi-opt">
+                            <input type="checkbox" name="skill" value="@skill" @(isChecked ? "checked" : null) />
+                            <span>@skill</span>
+                        </label>
+                    }
+                </div>
+            </div>
+        </div>
+    </form>
+    <div class="dx-toolbar-meta">
+        <p class="dx-form-error" id="catalog-error" role="alert"></p>
+        <button type="button" id="catalog-clear" class="dx-link dx-clear-link" @(string.IsNullOrEmpty(Model.Query) && string.IsNullOrEmpty(Model.Difficulty) && Model.SelectedSkills.Count == 0 ? "hidden" : null)>Clear all filters</button>
+    </div>
+</section>
+
+<div class="dx-carousel" id="quest-carousel" aria-roledescription="carousel" aria-label="Quest catalog">
+    <div class="dx-carousel-head" @(scenarios.Count == 0 ? "hidden" : null)>
+        <div class="dx-carousel-head-left">
+            <h2 class="dx-carousel-title">⚔️ Quest Deck</h2>
+            <span class="dx-carousel-range" id="carousel-range" aria-live="polite"></span>
+        </div>
+        <span class="dx-carousel-hint" id="carousel-hint">Use ← → keys or swipe</span>
+    </div>
+    <div class="dx-carousel-viewport" id="carousel-viewport">
+        <div id="catalog-grid" class="dx-catalog-carousel" tabindex="0" aria-label="Quest cards">
+        @{ var cardIndex = 0; }
+        @foreach (var s in scenarios)
+        {
+            var diffLabel = s.DifficultyLevel switch
+            {
+                "intermediate" => "Intermediate",
+                "advanced" => "Advanced",
+                _ => "Beginner"
+            };
+            var diffPips = s.DifficultyLevel switch
+            {
+                "intermediate" => 2,
+                "advanced" => 3,
+                _ => 1
+            };
+            var tierLabel = diffPips switch
+            {
+                2 => "II",
+                3 => "III",
+                _ => "I"
+            };
+            var sourceLabel = s.SourceType == "community" ? "Community" : "Built-in";
+            <article class="dx-scenario-card dx-scenario-card--@s.DifficultyLevel" data-code="@s.Code" data-xp="@s.XpReward" style="--card-i:@(cardIndex++)">
+                <div class="dx-quest-rail" aria-hidden="true">
+                    <span class="dx-quest-box" title="@diffLabel">@(new string('✦', diffPips))</span>
+                    <span class="dx-rail-tier">TIER @tierLabel</span>
+                </div>
+                <div class="dx-quest-content">
+                    <div class="dx-card-top">
+                        <div class="dx-card-badges">
+                            <span class="dx-badge dx-badge--@s.DifficultyLevel">
+                                <span class="dx-pips" aria-hidden="true">
+                                    @for (var pip = 1; pip <= 3; pip++)
+                                    {
+                                        <i class="@(pip <= diffPips ? "on" : "")"></i>
+                                    }
+                                </span>@diffLabel
+                            </span>
+                            <span class="dx-time-pill">⏱ @s.EstimatedMinutes min</span>
+                            <span class="dx-pinned-badge" data-pinned-badge="@s.Code" hidden>★ Active</span>
+                        </div>
+                        <span class="dx-xp-pill">★ +@s.XpReward XP</span>
+                    </div>
+
+                    <div class="dx-card-head">
+                        <h2 class="dx-card-title">@s.Title</h2>
+                        <p class="dx-role-track">@s.RoleTrack</p>
+                        @if (!string.IsNullOrWhiteSpace(s.Overview))
+                        {
+                            <p class="dx-scenario-overview">@s.Overview</p>
+                        }
+                    </div>
+
+                    <div class="dx-context-strip">
+                        <div class="dx-context-row">
+                            <span class="dx-context-k">🏢 Company</span>
+                            <span class="dx-context-v">
+                                <strong>@s.CompanyContext.Name</strong>
+                                <span class="dx-dot">·</span>
+                                <span>@s.CompanyContext.Industry</span>
+                            </span>
+                        </div>
+                        <div class="dx-context-row">
+                            <span class="dx-context-k">🛡️ Squad</span>
+                            <span class="dx-context-v">
+                                <strong>@s.TeamContext.SquadName</strong>
+                                <span class="dx-dot">·</span>
+                                <span class="dx-mono dx-ticket-pill">@s.TeamContext.TicketId</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="dx-chips dx-chips--compact">
+                        @foreach (var skill in s.RequiredSkills)
+                        {
+                            var isSelectedSkill = Model.SelectedSkills.Any(x => string.Equals(x, skill, StringComparison.OrdinalIgnoreCase));
+                            <button type="button" class="dx-tag @(isSelectedSkill ? "is-active" : "")" data-filter-skill="@skill" title="Toggle @skill">@skill</button>
+                        }
+                    </div>
+
+                    <div class="dx-card-foot">
+                        <span class="dx-source-pill">@sourceLabel</span>
+                        <button type="button" class="dx-btn dx-btn--sm dx-btn-mission" data-view-brief="@s.Code">Accept quest <span class="dx-arrow" aria-hidden="true">→</span></button>
+                    </div>
+                </div>
+            </article>
+        }
+        </div>
+    </div>
+
+    <div class="dx-carousel-nav" id="carousel-nav" @(scenarios.Count <= 1 ? "hidden" : null)>
+        <button type="button" class="dx-carousel-btn" id="carousel-prev" aria-label="Previous quests">
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="dx-carousel-dots" id="carousel-dots" role="tablist" aria-label="Quest pages"></div>
+        <span class="dx-carousel-page dx-mono" id="carousel-page" aria-live="polite"></span>
+        <button type="button" class="dx-carousel-btn" id="carousel-next" aria-label="Next quests">
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+    </div>
+</div>
+
+<section id="catalog-empty" class="dx-panel dx-catalog-empty" @(scenarios.Count > 0 ? "hidden" : null)>
+    <h2 class="dx-h2">No matching quests</h2>
+    <p class="dx-muted">Try adjusting your search query, difficulty tier, or skill filter.</p>
+    <button type="button" id="catalog-empty-reset" class="dx-btn-outline">Reset filters</button>
+</section>
+
+<dialog id="brief-dialog" class="dx-dialog" aria-labelledby="brief-title">
+    <div class="dx-dialog-head">
+        <div>
+            <div class="dx-card-badges" id="brief-badges"></div>
+            <h2 class="dx-h2" id="brief-title">Quest brief</h2>
+            <p class="dx-muted" id="brief-subtitle"></p>
+        </div>
+        <button type="button" class="dx-btn-outline" id="brief-close" aria-label="Close brief">Close</button>
+    </div>
+    <div id="brief-body" class="dx-dialog-body"></div>
+    <div class="dx-dialog-foot">
+        <span class="dx-dialog-reward" id="brief-reward"></span>
+        <button type="button" class="dx-btn dx-btn--sm dx-btn-mission" id="brief-accept-btn">Accept &amp; Pin Quest</button>
+    </div>
+</dialog>
+
+<div class="dx-quest-toast" id="quest-toast" role="status" aria-live="polite" hidden>
+    <span class="dx-toast-icon" aria-hidden="true">⚔️</span>
+    <div>
+        <strong id="quest-toast-title">Quest Accepted!</strong>
+        <p id="quest-toast-msg">Pinned to your active quests.</p>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/simulations.js" asp-append-version="true"></script>
+}
