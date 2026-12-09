@@ -660,14 +660,22 @@
     });
   }
 
-  gridEl.addEventListener('keydown', e => {
-    if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      gridEl.scrollBy({ left: getCarouselStep(), behavior: 'smooth' });
-    } else if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      gridEl.scrollBy({ left: -getCarouselStep(), behavior: 'smooth' });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (dialog && dialog.open) return;
+    if (skillsMenu && !skillsMenu.hidden) return;
+    if (carouselNav && carouselNav.hidden) return;
+    const target = e.target;
+    if (target instanceof Element) {
+      if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (carouselDots && carouselDots.contains(target)) return;
     }
+    e.preventDefault();
+    gridEl.scrollBy({
+      left: e.key === 'ArrowRight' ? getCarouselStep() : -getCarouselStep(),
+      behavior: 'smooth'
+    });
   });
 
   if (carouselDots) {
