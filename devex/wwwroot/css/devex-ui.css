@@ -142,7 +142,7 @@
 @media (max-width:560px){.dx-features{grid-template-columns:1fr}}
 
 /* scenario catalog (/simulations) */
-@keyframes dx-card-enter{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes dx-card-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @keyframes dx-dialog-pop{from{opacity:0}to{opacity:1}}
 @keyframes dx-xp-shine{0%{transform:translateX(-120%)}100%{transform:translateX(220%)}}
 @keyframes dx-float{0%,100%{transform:translateY(0) scale(1);opacity:.35}50%{transform:translateY(-6px) scale(1.15);opacity:.85}}
@@ -240,7 +240,7 @@
 .dx-carousel-viewport::before{left:0;background:linear-gradient(90deg,var(--bg) 0%,rgba(243,245,249,0) 100%)}
 .dx-carousel-viewport::after{right:0;background:linear-gradient(270deg,var(--bg) 0%,rgba(243,245,249,0) 100%)}
 .dx-carousel-viewport.has-prev::before,.dx-carousel-viewport.has-next::after{opacity:1}
-.dx-catalog-carousel{display:flex;gap:24px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding:8px 4px 16px;scrollbar-width:none;-ms-overflow-style:none;transition:opacity .15s}
+.dx-catalog-carousel{display:flex;gap:24px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:4px;scroll-behavior:smooth;padding:8px 4px 16px;scrollbar-width:none;-ms-overflow-style:none;transition:opacity .15s}
 .dx-catalog-carousel.is-loading{opacity:.55;pointer-events:none}
 .dx-catalog-carousel::-webkit-scrollbar{display:none}
 .dx-scenario-card{flex:0 0 calc((100% - 24px) / 2);scroll-snap-align:start;position:relative;overflow:hidden;background:#fff;border:1px solid #D8DFEC;border-bottom:3px solid #C8D2E3;border-radius:20px;display:flex;align-items:stretch;box-shadow:0 3px 12px rgba(20,40,100,.05);animation:dx-card-enter .38s cubic-bezier(.2,.7,.3,1) both;animation-delay:calc(var(--card-i,0) * 45ms);transition:border-color .2s,box-shadow .2s,transform .2s}

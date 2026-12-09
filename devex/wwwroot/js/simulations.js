@@ -335,7 +335,7 @@
   }
 
   function getCarouselStep() {
-    const first = gridEl.querySelector('.dx-scenario-card');
+    const first = gridEl.querySelector('.dx-scenario-card:not([hidden])');
     if (!first) return gridEl.clientWidth;
     const gap = parseFloat(getComputedStyle(gridEl).gap) || 24;
     const perView = window.innerWidth <= 1020 ? 1 : 2;
