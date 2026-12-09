@@ -17,7 +17,7 @@
                 <nav class="dx-nav" aria-label="Main">
                     @{ var active = (string?)ViewData["Nav"]; }
                     <a class="dx-nav-link @(active == "dashboard" ? "is-active" : "")" href="/dashboard">Dashboard</a>
-                    <a class="dx-nav-link @(active == "simulations" ? "is-active" : "")" href="/simulations">Simulations</a>
+                    <a class="dx-nav-link @(active == "simulations" ? "is-active" : "")" href="/simulations" aria-current="@(active == "simulations" ? "page" : null)">Simulations</a>
                     <a class="dx-nav-link @(active == "profile" ? "is-active" : "")" href="/profile" aria-current="@(active == "profile" ? "page" : null)">Profile</a>
                 </nav>
             </div>

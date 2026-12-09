@@ -1,0 +1,96 @@
+using devex.Filters;
+using devex.Services;
+using Microsoft.AspNetCore.Mvc;
+
+namespace devex.Controllers;
+
+[Route("api/scenarios")]
+[RequireAuth]
+public sealed class ScenariosApiController : ControllerBase
+{
+    private readonly ScenarioService _scenarioService;
+    private readonly ILogger<ScenariosApiController> _logger;
+
+    public ScenariosApiController(
+        ScenarioService scenarioService,
+        ILogger<ScenariosApiController> logger)
+    {
+        _scenarioService = scenarioService;
+        _logger = logger;
+    }
+
+    private static IActionResult JsonError(string message, int statusCode, object? details = null)
+    {
+        object payload = details is not null
+            ? new { error = message, details }
+            : new { error = message };
+
+        return new JsonResult(payload) { StatusCode = statusCode };
+    }
+
+    /// <summary>
+    /// GET /api/scenarios
+    /// FR-05, FR-08: Lists published scenarios with optional search query, difficulty, skill/topic, and roleTrack filters.
+    /// </summary>
+    [HttpGet]
+    public async Task<IActionResult> ListScenarios(
+        [FromQuery(Name = "q")] string? query,
+        [FromQuery] string? difficulty,
+        [FromQuery] string[]? skill,
+        [FromQuery] string? roleTrack,
+        CancellationToken ct)
+    {
+        if (!ScenarioService.TryParseDifficultyFilter(difficulty, out var parsedDifficulty))
+        {
+            return JsonError("Invalid filter parameters.", StatusCodes.Status400BadRequest, new
+            {
+                fields = new Dictionary<string, string[]>
+                {
+                    ["difficulty"] = ["Difficulty must be one of: beginner, intermediate, advanced."]
+                }
+            });
+        }
+
+        try
+        {
+            var selectedSkills = ScenarioService.NormalizeSkillFilters(skill);
+            var result = await _scenarioService.ListPublishedScenariosAsync(
+                query,
+                parsedDifficulty,
+                selectedSkills,
+                roleTrack,
+                ct);
+
+            return new JsonResult(result) { StatusCode = StatusCodes.Status200OK };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to list scenarios.");
+            return JsonError("Failed to load scenario catalog.", StatusCodes.Status500InternalServerError);
+        }
+    }
+
+    /// <summary>
+    /// GET /api/scenarios/{idOrCode}
+    /// Returns full details for a single published scenario by UUID or scenario code.
+    /// </summary>
+    [HttpGet("{idOrCode}")]
+    public async Task<IActionResult> GetScenario(string idOrCode, CancellationToken ct)
+    {
+        try
+        {
+            var scenario = await _scenarioService.GetPublishedScenarioAsync(idOrCode, ct);
+            if (scenario is null)
+            {
+                return JsonError("Scenario not found.", StatusCodes.Status404NotFound);
+            }
+
+            return new JsonResult(new { scenario }) { StatusCode = StatusCodes.Status200OK };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to load scenario {IdOrCode}.", idOrCode);
+            return JsonError("Failed to load scenario details.", StatusCodes.Status500InternalServerError);
+        }
+    }
+}
