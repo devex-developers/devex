@@ -16,7 +16,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: #F4F6FA;
+  background: #1E1E1E;
 }
 
 /* Workspace container */
@@ -26,6 +26,7 @@
   height: 100%;
   min-height: 0;
   position: relative;
+  background: #1E1E1E;
 }
 
 /* Slim, low-distraction 48px Command Topbar */
@@ -274,8 +275,7 @@
   min-height: 0;
   overflow: hidden;
   transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-              min-width 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-              opacity 0.18s ease;
+              min-width 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dx-ws-workbench.is-resizing .dx-ws-left,
@@ -287,7 +287,6 @@
 .dx-ws-workbench.is-left-collapsed .dx-ws-left {
   width: 0 !important;
   min-width: 0 !important;
-  opacity: 0;
   pointer-events: none;
 }
 
