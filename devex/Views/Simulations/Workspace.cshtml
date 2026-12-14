@@ -39,20 +39,11 @@
     <!-- Compact 48px Command Topbar -->
     <header class="dx-ws-topbar">
         <div class="dx-ws-top-left">
-            <a class="dx-ws-brand" href="/simulations" title="DevEx — Back to Simulations">
+            <a class="dx-ws-brand" href="/simulations" title="Back to Simulations">
                 <span class="dx-mark dx-ws-brand-mark">{}</span>
             </a>
 
             <div class="dx-ws-divider dx-ws-divider--brand" aria-hidden="true"></div>
-
-            <a class="dx-ws-crumb-back" href="/simulations" title="Back to Quest Board">
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-                <span>Quests</span>
-            </a>
-
-            <span class="dx-ws-crumb-sep" aria-hidden="true">/</span>
 
             <span class="dx-mono dx-ws-ticket">@Model.Scenario.TeamContext.TicketId</span>
             <h1 class="dx-ws-title" title="@Model.Scenario.Title">@Model.Scenario.Title</h1>
@@ -253,6 +244,17 @@
                     </div>
                     <div class="dx-ws-console-right">
                         <span class="dx-ws-console-meta" id="ws-console-meta">Ready</span>
+                        <button type="button" class="dx-ws-console-btn" id="ws-console-copy" title="Copy console output" aria-label="Copy console output">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <rect x="5" y="5" width="8.5" height="8.5" rx="1.6" stroke="currentColor" stroke-width="1.4" />
+                                <path d="M11 5V3.6A1.6 1.6 0 0 0 9.4 2H3.6A1.6 1.6 0 0 0 2 3.6V9.4A1.6 1.6 0 0 0 3.6 11H5" stroke="currentColor" stroke-width="1.4" />
+                            </svg>
+                        </button>
+                        <button type="button" class="dx-ws-console-btn" id="ws-console-clear" title="Clear console output" aria-label="Clear console output">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <path d="M3 4.5H13M6 4.5V3A1 1 0 0 1 7 2H9A1 1 0 0 1 10 3V4.5M5 4.5L5.6 13A1.2 1.2 0 0 0 6.8 14H9.2A1.2 1.2 0 0 0 10.4 13L11 4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                        </button>
                         <button type="button" class="dx-ws-console-toggle" id="ws-console-toggle" title="Collapse/Expand console (Ctrl/Cmd + J)" aria-label="Toggle console">▾</button>
                     </div>
                 </div>

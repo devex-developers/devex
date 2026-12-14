@@ -26,6 +26,8 @@
   const briefExpandBtn = document.getElementById('ws-brief-expand');
   const zenToggleBtn = document.getElementById('ws-zen-toggle');
   const consoleToggleBtn = document.getElementById('ws-console-toggle');
+  const consoleCopyBtn = document.getElementById('ws-console-copy');
+  const consoleClearBtn = document.getElementById('ws-console-clear');
 
   const fileTabsEl = document.getElementById('ws-file-tabs');
   const readonlyBannerEl = document.getElementById('ws-readonly-banner');
@@ -877,6 +879,27 @@
   if (consoleToggleBtn) {
     consoleToggleBtn.addEventListener('click', () => {
       setConsoleCollapsed(!consolePanelEl.classList.contains('is-collapsed'));
+    });
+  }
+
+  if (consoleCopyBtn && stdoutPre) {
+    consoleCopyBtn.addEventListener('click', async () => {
+      const text = stdoutPre.textContent || '';
+      if (!text.trim()) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast('Console output copied');
+      } catch {
+        showToast('Unable to copy to clipboard');
+      }
+    });
+  }
+
+  if (consoleClearBtn && stdoutPre) {
+    consoleClearBtn.addEventListener('click', () => {
+      stdoutPre.className = 'dx-ws-pre dx-mono';
+      stdoutPre.textContent = '';
+      if (consoleMetaEl) consoleMetaEl.textContent = 'Cleared';
     });
   }
 
