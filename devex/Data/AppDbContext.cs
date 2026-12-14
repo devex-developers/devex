@@ -270,6 +270,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 .HasColumnName("completed_at")
                 .HasColumnType("timestamp with time zone");
 
+            entity.Property(e => e.DroppedAt)
+                .HasColumnName("dropped_at")
+                .HasColumnType("timestamp with time zone");
+
             entity.Property(e => e.ElapsedSeconds)
                 .HasColumnName("elapsed_seconds")
                 .HasDefaultValue(0);

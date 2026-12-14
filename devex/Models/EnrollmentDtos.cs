@@ -7,6 +7,7 @@ public sealed record ScenarioEnrollmentSummaryDto(
     DateTimeOffset? PausedAt,
     DateTimeOffset? ResumedAt,
     DateTimeOffset? CompletedAt,
+    DateTimeOffset? DroppedAt,
     int ElapsedSeconds,
     int PauseCount,
     DateTimeOffset UpdatedAt);
@@ -26,6 +27,7 @@ public sealed record EnrollmentDetailDto(
     DateTimeOffset? PausedAt,
     DateTimeOffset? ResumedAt,
     DateTimeOffset? CompletedAt,
+    DateTimeOffset? DroppedAt,
     int ElapsedSeconds,
     int PauseCount,
     DateTimeOffset CreatedAt,
@@ -36,6 +38,7 @@ public sealed record EnrollmentListResponse(
     int ActiveCount,
     int PausedCount,
     int CompletedCount,
+    int DroppedCount,
     int TotalCount);
 
 public sealed record EnrollmentActionResult(

@@ -46,6 +46,7 @@
   const briefStateBanner = document.getElementById('brief-state-banner');
   const briefBody = document.getElementById('brief-body');
   const briefReward = document.getElementById('brief-reward');
+  const briefDropBtn = document.getElementById('brief-drop-btn');
   const briefPrimaryBtn = document.getElementById('brief-primary-btn');
   const briefClose = document.getElementById('brief-close');
   const toastEl = document.getElementById('quest-toast');
@@ -144,6 +145,12 @@
         className: 'dx-enrollment-badge dx-enrollment-badge--completed'
       };
     }
+    if (enrollment.status === 'dropped') {
+      return {
+        label: '✕ Dropped',
+        className: 'dx-enrollment-badge dx-enrollment-badge--dropped'
+      };
+    }
     return null;
   }
 
@@ -236,7 +243,7 @@
 
     if (Array.isArray(scenarios)) {
       const enrolledXp = scenarios
-        .filter(s => s.enrollment && s.enrollment.status)
+        .filter(s => s.enrollment && s.enrollment.status && s.enrollment.status !== 'dropped')
         .reduce((sum, s) => sum + (s.xpReward || 0), 0);
       const level = 1 + Math.floor(enrolledXp / 500);
       const levelProgress = enrolledXp === 0 ? 12 : Math.max(12, Math.round(((enrolledXp % 500) / 500) * 100) || 100);
@@ -355,7 +362,9 @@
         ? 'Brief '
         : status === 'completed'
           ? 'Review '
-          : 'Accept quest ';
+          : status === 'dropped'
+            ? 'Re-enroll '
+            : 'Accept quest ';
     viewBtn.appendChild(document.createTextNode(ctaLabel));
     const arrow = el('span', 'dx-arrow', '→');
     arrow.setAttribute('aria-hidden', 'true');
@@ -520,7 +529,9 @@
         ? (enrollment.resumedAt ? 'Simulation Resumed & Active' : 'Simulation Active')
         : status === 'paused'
           ? 'Simulation Paused'
-          : 'Simulation Completed';
+          : status === 'dropped'
+            ? 'Simulation Dropped'
+            : 'Simulation Completed';
 
       briefStateBanner.appendChild(el('strong', null, stateTitle));
 
@@ -535,6 +546,10 @@
       } else if (status === 'paused') {
         if (enrollment.pausedAt) {
           staticPrefix.push(`Paused ${formatTimestamp(enrollment.pausedAt)}`);
+        }
+      } else if (status === 'dropped') {
+        if (enrollment.droppedAt) {
+          staticPrefix.push(`Dropped ${formatTimestamp(enrollment.droppedAt)}`);
         }
       } else if (status === 'completed') {
         if (enrollment.completedAt) {
@@ -582,6 +597,12 @@
 
     briefPrimaryBtn.classList.remove('is-enrolled-active', 'is-enrolled-paused');
 
+    if (briefDropBtn) {
+      const canDrop = canEnroll && (status === 'active' || status === 'paused');
+      briefDropBtn.hidden = !canDrop;
+      briefDropBtn.disabled = !canDrop;
+    }
+
     if (!canEnroll) {
       briefPrimaryBtn.textContent = 'Learners Only';
       briefPrimaryBtn.disabled = true;
@@ -603,6 +624,10 @@
       briefPrimaryBtn.textContent = '✓ Completed';
       briefPrimaryBtn.disabled = true;
       briefPrimaryBtn.dataset.action = '';
+    } else if (status === 'dropped') {
+      briefPrimaryBtn.textContent = 'Re-enroll & Start Quest →';
+      briefPrimaryBtn.disabled = false;
+      briefPrimaryBtn.dataset.action = 'enroll';
     } else {
       briefPrimaryBtn.textContent = 'Enroll & Start Quest →';
       briefPrimaryBtn.disabled = false;
@@ -619,7 +644,9 @@
       ? 'Pausing...'
       : action === 'resume'
         ? 'Resuming...'
-        : 'Starting...';
+        : action === 'drop'
+          ? 'Dropping...'
+          : 'Starting...';
 
     if (triggerBtn) window.dx.setBusy(triggerBtn, true, busyLabel);
 
@@ -631,6 +658,8 @@
         res = await window.dx.api('POST', `/api/enrollments/${encodeURIComponent(code)}/pause`);
       } else if (action === 'resume') {
         res = await window.dx.api('POST', `/api/enrollments/${encodeURIComponent(code)}/resume`);
+      } else if (action === 'drop') {
+        res = await window.dx.api('POST', `/api/enrollments/${encodeURIComponent(code)}/drop`);
       }
     } finally {
       mutationInFlight = false;
@@ -661,6 +690,8 @@
       showQuestToast('Simulation Paused', `${updated.scenarioTitle} paused. Resume anytime.`, '⏸');
     } else if (action === 'resume') {
       showQuestToast('Simulation Resumed!', `${updated.scenarioTitle} is active again.`, '▶');
+    } else if (action === 'drop') {
+      showQuestToast('Simulation Dropped', `${updated.scenarioTitle} dropped. You can re-enroll anytime.`, '✕');
     }
 
     await fetchCatalog();
@@ -675,6 +706,7 @@
     briefSubtitle.textContent = '';
     if (briefReward) briefReward.textContent = '';
     if (briefStateBanner) briefStateBanner.hidden = true;
+    if (briefDropBtn) briefDropBtn.hidden = true;
     if (briefPrimaryBtn) {
       briefPrimaryBtn.disabled = true;
       briefPrimaryBtn.textContent = 'Loading...';
@@ -890,6 +922,13 @@
       openBrief(briefBtn.dataset.viewBrief);
     }
   });
+
+  if (briefDropBtn) {
+    briefDropBtn.addEventListener('click', () => {
+      if (!currentModalScenario) return;
+      runEnrollmentTransition('drop', currentModalScenario.code, briefDropBtn);
+    });
+  }
 
   if (briefPrimaryBtn) {
     briefPrimaryBtn.addEventListener('click', () => {

@@ -18,7 +18,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214122656_AddSimulationEnrollments";
+    public override string LastMigrationId => "20261214130718_AddEnrollmentDroppedState";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -28,7 +28,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "public", "difficulty_level", new[] { "advanced", "beginner", "intermediate" });
-        NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "public", "enrollment_status", new[] { "active", "completed", "paused" });
+        NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "public", "enrollment_status", new[] { "active", "completed", "dropped", "paused" });
         NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "public", "experience_level", new[] { "career_shifter", "fresh_graduate", "junior_developer", "student" });
         NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "public", "scenario_source", new[] { "built_in", "community" });
         NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "public", "user_role", new[] { "admin", "content_creator", "learner" });
@@ -265,6 +265,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at")
                     .HasDefaultValueSql("NOW()");
+
+                b.Property<DateTimeOffset?>("DroppedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("dropped_at");
 
                 b.Property<int>("ElapsedSeconds")
                     .ValueGeneratedOnAdd()

@@ -40,7 +40,8 @@ BEGIN
     CREATE TYPE public.enrollment_status AS ENUM (
       'active',
       'paused',
-      'completed'
+      'completed',
+      'dropped'
     );
   END IF;
 END
@@ -128,6 +129,7 @@ CREATE TABLE IF NOT EXISTS public.simulation_enrollments (
   paused_at TIMESTAMPTZ,
   resumed_at TIMESTAMPTZ,
   completed_at TIMESTAMPTZ,
+  dropped_at TIMESTAMPTZ,
   elapsed_seconds INTEGER NOT NULL DEFAULT 0,
   pause_count INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

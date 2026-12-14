@@ -6,7 +6,7 @@
 
     var scenarios = Model.Catalog.Scenarios;
     var totalXp = scenarios.Sum(s => s.XpReward);
-    var enrolledXp = scenarios.Where(s => s.Enrollment is not null).Sum(s => s.XpReward);
+    var enrolledXp = scenarios.Where(s => s.Enrollment is not null && s.Enrollment.Status != "dropped").Sum(s => s.XpReward);
     var playerLevel = 1 + (enrolledXp / 500);
     var levelProgress = enrolledXp == 0 ? 12 : Math.Max(12, (int)Math.Round(((enrolledXp % 500) / 500.0) * 100));
     var initials = string.Concat(
@@ -197,6 +197,7 @@
                 "active" => "is-enrolled-active",
                 "paused" => "is-enrolled-paused",
                 "completed" => "is-enrolled-completed",
+                "dropped" => "is-enrolled-dropped",
                 _ => string.Empty
             };
             var badgeText = enrollmentStatus switch
@@ -205,12 +206,14 @@
                 "active" => "★ Active",
                 "paused" => "⏸ Paused",
                 "completed" => "✓ Completed",
+                "dropped" => "✕ Dropped",
                 _ => string.Empty
             };
             var badgeClass = enrollmentStatus switch
             {
                 "paused" => "dx-enrollment-badge dx-enrollment-badge--paused",
                 "completed" => "dx-enrollment-badge dx-enrollment-badge--completed",
+                "dropped" => "dx-enrollment-badge dx-enrollment-badge--dropped",
                 _ => "dx-enrollment-badge dx-enrollment-badge--active"
             };
             <article class="dx-scenario-card dx-scenario-card--@s.DifficultyLevel @cardStateClass" data-code="@s.Code" data-xp="@s.XpReward" data-enrollment-status="@enrollmentStatus" data-resumed="@(isResumed ? "true" : "false")" style="--card-i:@(cardIndex++)">
@@ -291,6 +294,7 @@
                                     "active" => "View brief ",
                                     "paused" => "Brief ",
                                     "completed" => "Review ",
+                                    "dropped" => "Re-enroll ",
                                     _ => "Accept quest "
                                 })<span class="dx-arrow" aria-hidden="true">→</span>
                             </button>
@@ -334,6 +338,7 @@
     <div class="dx-dialog-foot">
         <span class="dx-dialog-reward" id="brief-reward"></span>
         <div class="dx-dialog-actions" id="brief-actions">
+            <button type="button" class="dx-btn-outline dx-btn--sm dx-btn-state-drop" id="brief-drop-btn" hidden>✕ Drop</button>
             <button type="button" class="dx-btn dx-btn--sm dx-btn-mission" id="brief-primary-btn">Enroll &amp; Start Quest →</button>
         </div>
     </div>

@@ -49,7 +49,7 @@ public sealed class EnrollmentsApiController : ControllerBase
             {
                 fields = new Dictionary<string, string[]>
                 {
-                    ["status"] = ["Status must be one of: active, paused, completed."]
+                    ["status"] = ["Status must be one of: active, paused, completed, dropped."]
                 }
             });
         }
@@ -207,6 +207,31 @@ public sealed class EnrollmentsApiController : ControllerBase
         {
             _logger.LogError(ex, "Failed to resume enrollment {IdOrCode} for user {UserId}.", idOrCode, userId);
             return JsonError("Unable to resume simulation right now.", StatusCodes.Status500InternalServerError);
+        }
+    }
+
+    /// <summary>
+    /// POST /api/enrollments/{idOrCode}/drop
+    /// Transitions an active or paused simulation enrollment to the dropped state.
+    /// </summary>
+    [HttpPost("{idOrCode}/drop")]
+    [RequireAuth(UserRoles.Learner)]
+    public async Task<IActionResult> Drop(string idOrCode, CancellationToken ct)
+    {
+        if (!TryGetUserGuid(HttpContext, out var userId))
+        {
+            return JsonError("Invalid authenticated user identifier.", StatusCodes.Status401Unauthorized);
+        }
+
+        try
+        {
+            var result = await _enrollmentService.DropAsync(userId, idOrCode, ct);
+            return ToActionResult(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to drop enrollment {IdOrCode} for user {UserId}.", idOrCode, userId);
+            return JsonError("Unable to drop simulation right now.", StatusCodes.Status500InternalServerError);
         }
     }
 

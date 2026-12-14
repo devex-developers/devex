@@ -32,7 +32,8 @@ public enum EnrollmentStatus
 {
     Active,
     Paused,
-    Completed
+    Completed,
+    Dropped
 }
 
 public static class PostgresEnumMappings
@@ -97,6 +98,7 @@ public static class PostgresEnumMappings
     {
         "paused" => EnrollmentStatus.Paused,
         "completed" => EnrollmentStatus.Completed,
+        "dropped" => EnrollmentStatus.Dropped,
         _ => EnrollmentStatus.Active
     };
 
@@ -104,6 +106,7 @@ public static class PostgresEnumMappings
     {
         EnrollmentStatus.Paused => "paused",
         EnrollmentStatus.Completed => "completed",
+        EnrollmentStatus.Dropped => "dropped",
         _ => "active"
     };
 }

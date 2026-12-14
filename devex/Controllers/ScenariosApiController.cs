@@ -58,7 +58,7 @@ public sealed class ScenariosApiController : ControllerBase
             {
                 fields = new Dictionary<string, string[]>
                 {
-                    ["status"] = ["Status must be one of: active, paused, completed."]
+                    ["status"] = ["Status must be one of: active, paused, completed, dropped."]
                 }
             });
         }

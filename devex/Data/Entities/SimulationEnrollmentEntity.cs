@@ -10,6 +10,7 @@ public sealed class SimulationEnrollmentEntity
     public DateTimeOffset? PausedAt { get; set; }
     public DateTimeOffset? ResumedAt { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
+    public DateTimeOffset? DroppedAt { get; set; }
     public int ElapsedSeconds { get; set; }
     public int PauseCount { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
