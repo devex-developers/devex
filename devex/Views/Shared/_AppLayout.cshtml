@@ -11,14 +11,14 @@
 </head>
 <body class="dx-body">
     @{ var isFullBleed = ViewData["FullBleed"] is true; }
-    <div class="dx-app @(isFullBleed ? "dx-app--workspace" : "")" id="dx-app-shell">
+    <div class="dx-app @(isFullBleed ? "dx-app--workspace is-side-collapsed" : "")" id="dx-app-shell">
         <aside class="dx-side" id="dx-app-sidebar">
             <div class="dx-side-top">
                 <div class="dx-side-head">
                     <a class="dx-logo dx-side-logo" href="/" title="DevEx Home">
                         <span class="dx-mark">{}</span><span class="dx-logo-text">DevEx</span>
                     </a>
-                    <button type="button" class="dx-side-toggle" id="dx-side-toggle" title="Collapse sidebar (Ctrl/Cmd + B)" aria-label="Toggle sidebar" aria-expanded="true">
+                    <button type="button" class="dx-side-toggle" id="dx-side-toggle" title="@(isFullBleed ? "Expand sidebar (Ctrl/Cmd + B)" : "Collapse sidebar (Ctrl/Cmd + B)")" aria-label="Toggle sidebar" aria-expanded="@(isFullBleed ? "false" : "true")">
                         <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                             <path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
                         </svg>
@@ -26,7 +26,7 @@
                 </div>
                 <nav class="dx-nav" aria-label="Main">
                     @{ var active = (string?)ViewData["Nav"]; }
-                    <a class="dx-nav-link @(active == "dashboard" ? "is-active" : "")" href="/dashboard" title="Dashboard" aria-current="@(active == "dashboard" ? "page" : null)">
+                    <a class="dx-nav-link @(active == "dashboard" ? "is-active" : "")" href="/dashboard" data-tooltip="Dashboard" aria-current="@(active == "dashboard" ? "page" : null)">
                         <svg class="dx-nav-ico" width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                             <rect x="2.5" y="2.5" width="6.2" height="6.2" rx="1.6" stroke="currentColor" stroke-width="1.6" />
                             <rect x="11.3" y="2.5" width="6.2" height="6.2" rx="1.6" stroke="currentColor" stroke-width="1.6" />
@@ -35,13 +35,13 @@
                         </svg>
                         <span class="dx-nav-text">Dashboard</span>
                     </a>
-                    <a class="dx-nav-link @(active == "simulations" ? "is-active" : "")" href="/simulations" title="Simulations" aria-current="@(active == "simulations" ? "page" : null)">
+                    <a class="dx-nav-link @(active == "simulations" ? "is-active" : "")" href="/simulations" data-tooltip="Simulations" aria-current="@(active == "simulations" ? "page" : null)">
                         <svg class="dx-nav-ico" width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                             <path d="M7 6L3 10L7 14M13 6L17 10L13 14M11.2 4.5L8.8 15.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
                         </svg>
                         <span class="dx-nav-text">Simulations</span>
                     </a>
-                    <a class="dx-nav-link @(active == "profile" ? "is-active" : "")" href="/profile" title="Profile" aria-current="@(active == "profile" ? "page" : null)">
+                    <a class="dx-nav-link @(active == "profile" ? "is-active" : "")" href="/profile" data-tooltip="Profile" aria-current="@(active == "profile" ? "page" : null)">
                         <svg class="dx-nav-ico" width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                             <circle cx="10" cy="6.5" r="3.2" stroke="currentColor" stroke-width="1.6" />
                             <path d="M4 16.5C4.6 13.7 7 12 10 12C13 12 15.4 13.7 16 16.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
@@ -50,7 +50,7 @@
                     </a>
                 </nav>
             </div>
-            <button type="button" class="dx-btn-outline dx-logout-btn" data-logout title="Log out" aria-label="Log out">
+            <button type="button" class="dx-btn-outline dx-logout-btn" data-logout data-tooltip="Log out" aria-label="Log out">
                 <svg class="dx-nav-ico" width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                     <path d="M8 3.5H5.5A2 2 0 0 0 3.5 5.5V14.5A2 2 0 0 0 5.5 16.5H8M13 13.5L16.5 10L13 6.5M16.5 10H8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>

@@ -189,6 +189,10 @@
                 <div class="dx-ws-test-summary" id="ws-test-summary">
                     Press <strong>Test</strong> (<span class="dx-mono">⇧⌘↵</span>) to run all @Model.Tests.Count predefined unit tests.
                 </div>
+                <div class="dx-ws-test-filters" id="ws-test-filter-bar" role="group" aria-label="Filter tests" hidden>
+                    <button type="button" class="dx-ws-filter-pill is-active" data-test-filter="all" aria-pressed="true">All</button>
+                    <button type="button" class="dx-ws-filter-pill" data-test-filter="failed" aria-pressed="false">Failed only (<span id="ws-failed-filter-num">0</span>)</button>
+                </div>
                 <div class="dx-ws-test-list" id="ws-test-list">
                     @foreach (var test in Model.Tests)
                     {
@@ -271,6 +275,8 @@
             <!-- Quiet VS Code-style Status Bar -->
             <footer class="dx-ws-statusbar" aria-label="Editor status">
                 <div class="dx-ws-status-left">
+                    <span id="ws-file-path" class="dx-mono"></span>
+                    <span class="dx-ws-status-sep">·</span>
                     <span id="ws-cursor-pos" class="dx-mono">Ln 1, Col 1</span>
                     <span class="dx-ws-status-sep">·</span>
                     <span>C# (.NET 11)</span>
@@ -285,6 +291,19 @@
             </footer>
         </div>
     </div>
+
+    <dialog class="dx-ws-modal" id="ws-reset-dialog" aria-labelledby="ws-reset-title">
+        <div class="dx-ws-modal-head">
+            <h2 id="ws-reset-title">Reset starter code?</h2>
+        </div>
+        <p class="dx-ws-modal-body">
+            This will discard your local edits in all editable files for <strong>@Model.Scenario.Code</strong> and restore the original starter code with defects.
+        </p>
+        <div class="dx-ws-modal-actions">
+            <button type="button" class="dx-ws-modal-btn dx-ws-modal-btn--cancel" id="ws-reset-cancel">Cancel</button>
+            <button type="button" class="dx-ws-modal-btn dx-ws-modal-btn--danger" id="ws-reset-confirm">Reset files</button>
+        </div>
+    </dialog>
 
     <div class="dx-ws-toast" id="ws-toast" role="status" aria-live="polite" hidden></div>
 </section>

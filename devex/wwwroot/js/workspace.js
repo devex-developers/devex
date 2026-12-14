@@ -15,6 +15,7 @@
   const storageKey = `devex:ws:${userId}:${scenarioCode}`;
   const prefsKey = `devex:ws:prefs:v2:${userId}`;
 
+  const workspaceRootEl = document.getElementById('workspace-root');
   const appShellEl = document.getElementById('dx-app-shell');
   const workbenchEl = document.getElementById('ws-workbench');
   const consolePanelEl = document.getElementById('ws-console-panel');
@@ -27,6 +28,7 @@
 
   const fileTabsEl = document.getElementById('ws-file-tabs');
   const readonlyBannerEl = document.getElementById('ws-readonly-banner');
+  const filePathEl = document.getElementById('ws-file-path');
   const saveStateEl = document.getElementById('ws-save-state');
   const cursorPosEl = document.getElementById('ws-cursor-pos');
   const editorLoadingEl = document.getElementById('ws-editor-loading');
@@ -34,6 +36,10 @@
   const fallbackEditorEl = document.getElementById('fallback-editor');
   const editorStageEl = document.getElementById('ws-editor-stage');
   const toastEl = document.getElementById('ws-toast');
+
+  const resetDialog = document.getElementById('ws-reset-dialog');
+  const resetCancelBtn = document.getElementById('ws-reset-cancel');
+  const resetConfirmBtn = document.getElementById('ws-reset-confirm');
 
   const runBtn = document.getElementById('ws-run-btn');
   const testBtn = document.getElementById('ws-test-btn');
@@ -49,6 +55,9 @@
   const testBadgeEl = document.getElementById('ws-test-badge');
   const testProgressFillEl = document.getElementById('ws-test-progress-fill');
   const testSummaryEl = document.getElementById('ws-test-summary');
+  const testFilterBarEl = document.getElementById('ws-test-filter-bar');
+  const failedFilterNumEl = document.getElementById('ws-failed-filter-num');
+  const testFilterBtns = Array.from(document.querySelectorAll('[data-test-filter]'));
   const testListEl = document.getElementById('ws-test-list');
 
   const consoleTabs = Array.from(document.querySelectorAll('[data-console-tab]'));
@@ -73,9 +82,43 @@
   let fontSize = 13.5;
   let wordWrap = false;
   let darkTheme = true;
+  let activeTestFilter = 'all';
   let saveTimer = null;
   let toastTimer = null;
   let executionInFlight = false;
+
+  function applyEditorTheme() {
+    if (workspaceRootEl) {
+      workspaceRootEl.classList.toggle('is-editor-light', !darkTheme);
+    }
+    if (themeToggleBtn) {
+      themeToggleBtn.textContent = darkTheme ? '☀' : '☾';
+      themeToggleBtn.title = darkTheme ? 'Switch to light editor theme' : 'Switch to dark editor theme';
+    }
+    if (monacoApi) {
+      monacoApi.editor.setTheme(darkTheme ? 'vs-dark' : 'vs');
+    }
+    if (fallbackEditorEl) {
+      fallbackEditorEl.style.background = darkTheme ? '#1E1E1E' : '#FFFFFF';
+      fallbackEditorEl.style.color = darkTheme ? '#E6EDF3' : '#0B1220';
+    }
+  }
+
+  function applyTestFilter() {
+    if (!testListEl) return;
+    testFilterBtns.forEach(btn => {
+      const isActive = btn.dataset.testFilter === activeTestFilter;
+      btn.classList.toggle('is-active', isActive);
+      btn.setAttribute('aria-pressed', String(isActive));
+    });
+    Array.from(testListEl.children).forEach(item => {
+      if (activeTestFilter === 'failed') {
+        item.hidden = !item.classList.contains('is-fail');
+      } else {
+        item.hidden = false;
+      }
+    });
+  }
 
   function loadPrefs() {
     try {
@@ -231,6 +274,10 @@
       wordWrap = p.wordWrap;
       if (wrapToggleBtn) wrapToggleBtn.setAttribute('aria-pressed', String(wordWrap));
     }
+    if (typeof p.darkTheme === 'boolean') {
+      darkTheme = p.darkTheme;
+    }
+    applyEditorTheme();
   }
 
   function loadSavedDrafts() {
@@ -328,6 +375,7 @@
     activePath = path;
 
     if (readonlyBannerEl) readonlyBannerEl.hidden = !meta.isReadOnly;
+    if (filePathEl) filePathEl.textContent = path;
 
     if (editor && monacoModels.has(path)) {
       editor.setModel(monacoModels.get(path));
@@ -456,6 +504,9 @@
     if (testBtn) {
       testBtn.disabled = busy;
       testBtn.classList.toggle('is-loading', busy && isTestRun);
+    }
+    if (testListEl) {
+      testListEl.classList.toggle('is-running', busy && isTestRun);
     }
     if (consoleMetaEl && label) consoleMetaEl.textContent = label;
   }
@@ -613,6 +664,14 @@
       });
     }
 
+    const failedCount = Math.max(0, total - passed);
+    if (testFilterBarEl) {
+      testFilterBarEl.hidden = failedCount === 0;
+      if (failedFilterNumEl) failedFilterNumEl.textContent = String(failedCount);
+      if (failedCount === 0) activeTestFilter = 'all';
+    }
+    applyTestFilter();
+
     const consoleLines = [];
     consoleLines.push(allPassed
       ? `PASS: ${passed}/${total} unit tests passed.`
@@ -725,7 +784,7 @@
         editor = monaco.editor.create(monacoHostEl, {
           model: activePath ? monacoModels.get(activePath) : null,
           language: 'csharp',
-          theme: 'vs-dark',
+          theme: darkTheme ? 'vs-dark' : 'vs',
           automaticLayout: true,
           fontSize,
           wordWrap: wordWrap ? 'on' : 'off',
@@ -808,25 +867,53 @@
       executeAction(`/api/workspace/${encodeURIComponent(scenarioCode)}/test`, true));
   }
 
+  function performReset() {
+    fileState.forEach((meta, path) => {
+      if (meta.isReadOnly) return;
+      const original = starterMap.get(path) || '';
+      meta.content = original;
+      if (monacoModels.has(path)) monacoModels.get(path).setValue(original);
+    });
+    try { localStorage.removeItem(storageKey); } catch { /* ignore */ }
+    if (usingFallback && fallbackEditorEl && activePath) {
+      fallbackEditorEl.value = fileState.get(activePath).content;
+    }
+    clearDiagnostics();
+    if (saveStateEl) saveStateEl.textContent = 'Reset to starter';
+    renderFileTabs();
+    showToast('Starter code restored');
+  }
+
   if (resetBtn) {
     resetBtn.addEventListener('click', () => {
-      if (!window.confirm('Reset all editable files back to the original starter code?')) return;
-      fileState.forEach((meta, path) => {
-        if (meta.isReadOnly) return;
-        const original = starterMap.get(path) || '';
-        meta.content = original;
-        if (monacoModels.has(path)) monacoModels.get(path).setValue(original);
-      });
-      try { localStorage.removeItem(storageKey); } catch { /* ignore */ }
-      if (usingFallback && fallbackEditorEl && activePath) {
-        fallbackEditorEl.value = fileState.get(activePath).content;
+      if (resetDialog && typeof resetDialog.showModal === 'function') {
+        resetDialog.showModal();
+      } else if (window.confirm('Reset all editable files back to the original starter code?')) {
+        performReset();
       }
-      clearDiagnostics();
-      if (saveStateEl) saveStateEl.textContent = 'Reset to starter';
-      renderFileTabs();
-      showToast('Starter code restored');
     });
   }
+
+  if (resetCancelBtn && resetDialog) {
+    resetCancelBtn.addEventListener('click', () => resetDialog.close());
+    resetDialog.addEventListener('click', e => {
+      if (e.target === resetDialog) resetDialog.close();
+    });
+  }
+
+  if (resetConfirmBtn && resetDialog) {
+    resetConfirmBtn.addEventListener('click', () => {
+      resetDialog.close();
+      performReset();
+    });
+  }
+
+  testFilterBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeTestFilter = btn.dataset.testFilter || 'all';
+      applyTestFilter();
+    });
+  });
 
   if (fontDecBtn) {
     fontDecBtn.addEventListener('click', () => {
@@ -859,12 +946,8 @@
   if (themeToggleBtn) {
     themeToggleBtn.addEventListener('click', () => {
       darkTheme = !darkTheme;
-      themeToggleBtn.textContent = darkTheme ? '☀' : '☾';
-      if (monacoApi) monacoApi.editor.setTheme(darkTheme ? 'vs-dark' : 'vs');
-      if (fallbackEditorEl) {
-        fallbackEditorEl.style.background = darkTheme ? '#1E1E1E' : '#FFFFFF';
-        fallbackEditorEl.style.color = darkTheme ? '#E6EDF3' : '#0B1220';
-      }
+      savePrefs({ darkTheme });
+      applyEditorTheme();
     });
   }
 

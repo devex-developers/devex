@@ -82,7 +82,8 @@
     const toggle = document.getElementById('dx-side-toggle');
     if (!shell || !toggle) return;
 
-    const key = 'devex:ui:sideCollapsed';
+    const isWorkspace = shell.classList.contains('dx-app--workspace');
+    const key = isWorkspace ? 'devex:ui:wsSideCollapsed' : 'devex:ui:sideCollapsed';
     const apply = collapsed => {
       shell.classList.toggle('is-side-collapsed', collapsed);
       toggle.setAttribute('aria-expanded', String(!collapsed));
@@ -95,11 +96,12 @@
     setSideCollapsedImpl = apply;
 
     try {
-      if (localStorage.getItem(key) === '1') {
-        shell.classList.add('is-side-collapsed');
-        toggle.setAttribute('aria-expanded', 'false');
-        toggle.title = 'Expand sidebar (Ctrl/Cmd + B)';
-      }
+      const saved = localStorage.getItem(key);
+      // Workspace defaults to minimized icon-rail; other pages default to expanded.
+      const initialCollapsed = saved !== null ? saved === '1' : isWorkspace;
+      shell.classList.toggle('is-side-collapsed', initialCollapsed);
+      toggle.setAttribute('aria-expanded', String(!initialCollapsed));
+      toggle.title = initialCollapsed ? 'Expand sidebar (Ctrl/Cmd + B)' : 'Collapse sidebar (Ctrl/Cmd + B)';
     } catch { /* ignore */ }
 
     toggle.addEventListener('click', () => apply(!shell.classList.contains('is-side-collapsed')));
