@@ -75,6 +75,53 @@
     });
   }
 
-  window.dx = { api, clearErrors, showErrors, setBusy, safeReturnUrl, bindPasswordToggles, bindLogout };
-  document.addEventListener('DOMContentLoaded', () => { bindPasswordToggles(); bindLogout(); });
+  let setSideCollapsedImpl = () => {};
+
+  function bindSidebar() {
+    const shell = document.getElementById('dx-app-shell');
+    const toggle = document.getElementById('dx-side-toggle');
+    if (!shell || !toggle) return;
+
+    const key = 'devex:ui:sideCollapsed';
+    const apply = collapsed => {
+      shell.classList.toggle('is-side-collapsed', collapsed);
+      toggle.setAttribute('aria-expanded', String(!collapsed));
+      toggle.title = collapsed ? 'Expand sidebar (Ctrl/Cmd + B)' : 'Collapse sidebar (Ctrl/Cmd + B)';
+      try { localStorage.setItem(key, collapsed ? '1' : '0'); } catch { /* ignore */ }
+      // Let carousels/editors recalculate layout after sidebar width transition
+      setTimeout(() => window.dispatchEvent(new Event('resize')), 240);
+    };
+
+    setSideCollapsedImpl = apply;
+
+    try {
+      if (localStorage.getItem(key) === '1') {
+        shell.classList.add('is-side-collapsed');
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.title = 'Expand sidebar (Ctrl/Cmd + B)';
+      }
+    } catch { /* ignore */ }
+
+    toggle.addEventListener('click', () => apply(!shell.classList.contains('is-side-collapsed')));
+
+    document.addEventListener('keydown', e => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'b') return;
+      const t = e.target;
+      if (t instanceof Element && t.closest('input, textarea, select, [contenteditable="true"]')) return;
+      e.preventDefault();
+      apply(!shell.classList.contains('is-side-collapsed'));
+    });
+  }
+
+  window.dx = {
+    api,
+    clearErrors,
+    showErrors,
+    setBusy,
+    safeReturnUrl,
+    bindPasswordToggles,
+    bindLogout,
+    setSideCollapsed: collapsed => setSideCollapsedImpl(collapsed)
+  };
+  document.addEventListener('DOMContentLoaded', () => { bindPasswordToggles(); bindLogout(); bindSidebar(); });
 })();

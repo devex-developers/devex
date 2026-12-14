@@ -21,9 +21,7 @@
   const vSplitterEl = document.getElementById('ws-v-splitter');
   const hSplitterEl = document.getElementById('ws-h-splitter');
 
-  const navToggleBtn = document.getElementById('ws-nav-toggle');
-  const briefReopenBtn = document.getElementById('ws-brief-reopen');
-  const leftCollapseBtn = document.getElementById('ws-left-collapse');
+  const briefToggleBtn = document.getElementById('ws-brief-toggle');
   const zenToggleBtn = document.getElementById('ws-zen-toggle');
   const consoleToggleBtn = document.getElementById('ws-console-toggle');
 
@@ -114,20 +112,11 @@
     }
   }
 
-  // Collapsible Navigation Sidebar, Brief Drawer, Console & Focus Mode
-  function setNavOpen(open) {
-    if (!appShellEl) return;
-    appShellEl.classList.toggle('is-nav-collapsed', !open);
-    if (navToggleBtn) navToggleBtn.setAttribute('aria-expanded', String(open));
-    savePrefs({ navOpen: open });
-    updateZenButtonState();
-    relayoutEditor();
-  }
-
+  // Collapsible Brief/Tests Drawer, Console & Focus Mode
   function setLeftPaneOpen(open) {
     if (!workbenchEl) return;
     workbenchEl.classList.toggle('is-left-collapsed', !open);
-    if (briefReopenBtn) briefReopenBtn.hidden = open;
+    if (briefToggleBtn) briefToggleBtn.setAttribute('aria-pressed', String(open));
     savePrefs({ leftOpen: open });
     updateZenButtonState();
     relayoutEditor();
@@ -142,19 +131,20 @@
 
   function updateZenButtonState() {
     if (!zenToggleBtn || !appShellEl || !workbenchEl) return;
-    const isZen = appShellEl.classList.contains('is-nav-collapsed')
+    const isZen = appShellEl.classList.contains('is-side-collapsed')
       && workbenchEl.classList.contains('is-left-collapsed');
     zenToggleBtn.setAttribute('aria-pressed', String(isZen));
   }
 
   function toggleZenMode() {
     if (!appShellEl || !workbenchEl) return;
-    const isCurrentlyZen = appShellEl.classList.contains('is-nav-collapsed')
+    const isCurrentlyZen = appShellEl.classList.contains('is-side-collapsed')
       && workbenchEl.classList.contains('is-left-collapsed');
     if (isCurrentlyZen) {
+      if (window.dx && window.dx.setSideCollapsed) window.dx.setSideCollapsed(false);
       setLeftPaneOpen(true);
     } else {
-      setNavOpen(false);
+      if (window.dx && window.dx.setSideCollapsed) window.dx.setSideCollapsed(true);
       setLeftPaneOpen(false);
     }
   }
@@ -228,7 +218,6 @@
 
   function applySavedPrefs() {
     const p = loadPrefs();
-    if (typeof p.navOpen === 'boolean') setNavOpen(p.navOpen);
     if (typeof p.leftOpen === 'boolean') setLeftPaneOpen(p.leftOpen);
     if (typeof p.consoleCollapsed === 'boolean') setConsoleCollapsed(p.consoleCollapsed);
     if (typeof p.leftWidth === 'string' && workbenchEl) {
@@ -787,18 +776,10 @@
   }
 
   // Controls
-  if (navToggleBtn) {
-    navToggleBtn.addEventListener('click', () => {
-      setNavOpen(appShellEl.classList.contains('is-nav-collapsed'));
+  if (briefToggleBtn) {
+    briefToggleBtn.addEventListener('click', () => {
+      setLeftPaneOpen(workbenchEl.classList.contains('is-left-collapsed'));
     });
-  }
-
-  if (briefReopenBtn) {
-    briefReopenBtn.addEventListener('click', () => setLeftPaneOpen(true));
-  }
-
-  if (leftCollapseBtn) {
-    leftCollapseBtn.addEventListener('click', () => setLeftPaneOpen(false));
   }
 
   if (zenToggleBtn) {
@@ -891,12 +872,6 @@
   document.addEventListener('keydown', e => {
     if (!(e.ctrlKey || e.metaKey)) return;
     const key = e.key.toLowerCase();
-
-    if (key === 'b') {
-      e.preventDefault();
-      setNavOpen(appShellEl.classList.contains('is-nav-collapsed'));
-      return;
-    }
 
     if (e.key === '\\') {
       e.preventDefault();

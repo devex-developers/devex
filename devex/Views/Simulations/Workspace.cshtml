@@ -47,7 +47,7 @@
     <!-- Compact 48px Command Topbar -->
     <header class="dx-ws-topbar">
         <div class="dx-ws-top-left">
-            <button type="button" class="dx-ws-icon-btn" id="ws-nav-toggle" title="Toggle navigation sidebar (Ctrl/Cmd + B)" aria-label="Toggle navigation sidebar" aria-expanded="true">
+            <button type="button" class="dx-ws-icon-btn" id="ws-brief-toggle" title="Toggle Brief &amp; Tests panel (Ctrl/Cmd + \)" aria-label="Toggle Brief &amp; Tests panel" aria-pressed="true">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                     <rect x="1.5" y="2.5" width="13" height="11" rx="2" stroke="currentColor" stroke-width="1.4" />
                     <path d="M5.5 2.5V13.5" stroke="currentColor" stroke-width="1.4" />
@@ -114,7 +114,6 @@
                 <button type="button" class="dx-ws-tab" role="tab" aria-selected="false" data-left-tab="tests">
                     Tests <span class="dx-ws-count" id="ws-test-badge">0/@Model.Tests.Count</span>
                 </button>
-                <button type="button" class="dx-ws-pane-close" id="ws-left-collapse" title="Collapse panel (Ctrl/Cmd + \)" aria-label="Collapse brief panel">«</button>
             </div>
 
             <div class="dx-ws-pane-body" id="ws-pane-brief" role="tabpanel">
@@ -216,12 +215,7 @@
         <div class="dx-ws-right" id="ws-right-pane">
             <div class="dx-ws-editor-panel">
                 <div class="dx-ws-editor-bar">
-                    <div class="dx-ws-editor-left">
-                        <button type="button" class="dx-ws-reopen-brief" id="ws-brief-reopen" title="Show Brief &amp; Tests panel (Ctrl/Cmd + \)" hidden>
-                            <span aria-hidden="true">»</span> Show Brief
-                        </button>
-                        <div class="dx-ws-file-tabs" id="ws-file-tabs" role="tablist" aria-label="Scenario files"></div>
-                    </div>
+                    <div class="dx-ws-file-tabs" id="ws-file-tabs" role="tablist" aria-label="Scenario files"></div>
                     <div class="dx-ws-editor-tools">
                         <button type="button" class="dx-ws-tool-btn" id="ws-font-dec" title="Decrease font size">A-</button>
                         <button type="button" class="dx-ws-tool-btn" id="ws-font-inc" title="Increase font size">A+</button>

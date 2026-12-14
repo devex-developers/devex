@@ -3,30 +3,11 @@
   display: none !important;
 }
 
-/* Full-bleed edge-to-edge workspace shell + smooth collapsible app sidebar */
+/* Full-bleed edge-to-edge workspace shell */
 .dx-app--workspace {
   height: 100vh;
   overflow: hidden;
   background: #0F141F;
-}
-
-.dx-app--workspace .dx-side {
-  width: 224px;
-  transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-              padding 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-              border-color 0.2s ease,
-              opacity 0.18s ease;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.dx-app--workspace.is-nav-collapsed .dx-side {
-  width: 0;
-  padding-left: 0;
-  padding-right: 0;
-  border-right-width: 0;
-  opacity: 0;
-  pointer-events: none;
 }
 
 .dx-app--workspace .dx-main {
@@ -455,12 +436,15 @@
   font-size: 13px;
   color: #2C364D;
   line-height: 1.55;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .dx-ws-reqs {
   display: flex;
   flex-direction: column;
   gap: 9px;
+  min-width: 0;
 }
 
 .dx-ws-req-card {
@@ -469,6 +453,9 @@
   border-radius: 10px;
   padding: 10px 12px;
   background: #FAFBFD;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .dx-ws-req-head {
@@ -477,6 +464,7 @@
   gap: 7px;
   margin-bottom: 4px;
   font-size: 13px;
+  flex-wrap: wrap;
 }
 
 .dx-ws-req-id {
@@ -494,6 +482,8 @@
   font-size: 12.5px;
   color: #364158;
   line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .dx-ws-ac li + li {
@@ -632,51 +622,6 @@
   padding: 0 8px 0 4px;
   background: #161B24;
   border-bottom: 1px solid #252C3B;
-}
-
-.dx-ws-editor-left {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 100%;
-  min-width: 0;
-  flex: 1;
-}
-
-.dx-ws-reopen-brief {
-  border: 1px solid #4E8CFF;
-  background: #1A55C8;
-  color: #FFFFFF;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  height: 26px;
-  padding: 0 11px;
-  margin: 0 6px 0 4px;
-  border-radius: 7px;
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  box-shadow: 0 2px 8px rgba(26, 85, 200, 0.4);
-  animation: dx-ws-reopen-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-  transition: background 0.14s ease, transform 0.1s ease, box-shadow 0.14s ease;
-}
-
-.dx-ws-reopen-brief:hover {
-  background: #2563EB;
-  box-shadow: 0 3px 12px rgba(37, 99, 235, 0.55);
-}
-
-.dx-ws-reopen-brief:active {
-  transform: translateY(1px);
-}
-
-@keyframes dx-ws-reopen-in {
-  from { opacity: 0; transform: translateX(-6px); }
-  to { opacity: 1; transform: translateX(0); }
 }
 
 .dx-ws-file-tabs {
