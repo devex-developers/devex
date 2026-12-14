@@ -52,7 +52,8 @@ public sealed record ScenarioCatalogResponse(
     IReadOnlyList<string> AvailableRoleTracks,
     int ActiveEnrollmentCount = 0,
     int PausedEnrollmentCount = 0,
-    int CompletedEnrollmentCount = 0);
+    int CompletedEnrollmentCount = 0,
+    int EarnedXp = 0);
 
 public sealed record SimulationsCatalogViewModel(
     ScenarioCatalogResponse Catalog,

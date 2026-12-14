@@ -6,9 +6,9 @@
 
     var scenarios = Model.Catalog.Scenarios;
     var totalXp = scenarios.Sum(s => s.XpReward);
-    var enrolledXp = scenarios.Where(s => s.Enrollment is not null && s.Enrollment.Status != "dropped").Sum(s => s.XpReward);
-    var playerLevel = 1 + (enrolledXp / 500);
-    var levelProgress = (int)Math.Round(((enrolledXp % 500) / 500.0) * 100);
+    var earnedXp = Model.Catalog.EarnedXp;
+    var playerLevel = 1 + (earnedXp / 500);
+    var levelProgress = (int)Math.Round(((earnedXp % 500) / 500.0) * 100);
     var initials = string.Concat(
         Model.PlayerName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
     if (string.IsNullOrEmpty(initials)) initials = "DX";
@@ -63,9 +63,9 @@
                         <span class="dx-player-lvl" id="hud-player-lvl">LVL @playerLevel</span>
                     </div>
                     <span class="dx-player-role">@Model.PlayerRole · Apprentice</span>
-                    <div class="dx-xp-bar-wrap" title="Experience progress from enrolled quests">
+                    <div class="dx-xp-bar-wrap" title="Experience earned from completed quests">
                         <div class="dx-xp-bar" aria-hidden="true"><i id="hud-xp-fill" style="width: @(levelProgress)%"></i></div>
-                        <span class="dx-xp-bar-lbl" id="hud-xp-label">@enrolledXp XP</span>
+                        <span class="dx-xp-bar-lbl" id="hud-xp-label">@earnedXp XP</span>
                     </div>
                 </div>
             </div>

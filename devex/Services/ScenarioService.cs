@@ -94,6 +94,9 @@ public sealed class ScenarioService
         var activeCount = enrollmentsByScenario.Count(kv => publishedIds.Contains(kv.Key) && kv.Value.Status == "active");
         var pausedCount = enrollmentsByScenario.Count(kv => publishedIds.Contains(kv.Key) && kv.Value.Status == "paused");
         var completedCount = enrollmentsByScenario.Count(kv => publishedIds.Contains(kv.Key) && kv.Value.Status == "completed");
+        var earnedXp = allPublished
+            .Where(s => enrollmentsByScenario.TryGetValue(s.Id, out var e) && e.Status == "completed")
+            .Sum(s => s.XpReward);
 
         var availableSkills = allPublished
             .SelectMany(s => s.RequiredSkills)
@@ -152,7 +155,8 @@ public sealed class ScenarioService
             availableRoleTracks,
             activeCount,
             pausedCount,
-            completedCount);
+            completedCount,
+            earnedXp);
     }
 
     public async Task<ScenarioDetailDto?> GetPublishedScenarioAsync(

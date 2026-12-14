@@ -229,23 +229,19 @@
     history.replaceState(null, '', qs ? `/simulations?${qs}` : '/simulations');
   }
 
-  function updateEnrollmentHud(activeCount, pausedCount, scenarios) {
+  function updateEnrollmentHud(activeCount, pausedCount, earnedXp) {
     if (heroActiveNum) heroActiveNum.textContent = String(activeCount);
     if (heroPausedNum) heroPausedNum.textContent = String(pausedCount);
     if (activeCountEl) activeCountEl.textContent = `★ ${activeCount} Active`;
     if (pausedCountEl) pausedCountEl.textContent = `⏸ ${pausedCount} Paused`;
 
-    if (Array.isArray(scenarios)) {
-      const enrolledXp = scenarios
-        .filter(s => s.enrollment && s.enrollment.status && s.enrollment.status !== 'dropped')
-        .reduce((sum, s) => sum + (s.xpReward || 0), 0);
-      const level = 1 + Math.floor(enrolledXp / 500);
-      const levelProgress = Math.round(((enrolledXp % 500) / 500) * 100);
-      if (hudXpFill) hudXpFill.style.width = `${levelProgress}%`;
-      if (hudXpLabel) hudXpLabel.textContent = `${enrolledXp} XP`;
-      if (hudPlayerLvl) hudPlayerLvl.textContent = `LVL ${level}`;
-      if (hudAvatarLvl) hudAvatarLvl.textContent = String(level);
-    }
+    const xp = Math.max(0, Number(earnedXp) || 0);
+    const level = 1 + Math.floor(xp / 500);
+    const levelProgress = Math.round(((xp % 500) / 500) * 100);
+    if (hudXpFill) hudXpFill.style.width = `${levelProgress}%`;
+    if (hudXpLabel) hudXpLabel.textContent = `${xp} XP`;
+    if (hudPlayerLvl) hudPlayerLvl.textContent = `LVL ${level}`;
+    if (hudAvatarLvl) hudAvatarLvl.textContent = String(level);
   }
 
   function buildScenarioCard(s, index) {
@@ -403,11 +399,12 @@
     const totalCount = res.data.totalCount ?? scenarios.length;
     const activeCount = res.data.activeEnrollmentCount ?? 0;
     const pausedCount = res.data.pausedEnrollmentCount ?? 0;
+    const earnedXp = res.data.earnedXp ?? 0;
     const totalXp = scenarios.reduce((sum, s) => sum + (s.xpReward || 0), 0);
 
     gridEl.innerHTML = '';
     scenarios.forEach((s, idx) => gridEl.appendChild(buildScenarioCard(s, idx)));
-    updateEnrollmentHud(activeCount, pausedCount, scenarios);
+    updateEnrollmentHud(activeCount, pausedCount, earnedXp);
     gridEl.scrollTo({ left: 0, behavior: 'auto' });
     updateCarouselControls();
 
