@@ -83,7 +83,10 @@ public sealed class ScenarioService
 
             foreach (var enrollment in userEnrollments)
             {
-                enrollmentsByScenario[enrollment.ScenarioId] = EnrollmentService.MapSummary(enrollment);
+                if (enrollment.Status != EnrollmentStatus.Dropped || enrollmentStatus == EnrollmentStatus.Dropped)
+                {
+                    enrollmentsByScenario[enrollment.ScenarioId] = EnrollmentService.MapSummary(enrollment);
+                }
             }
         }
 
@@ -191,7 +194,7 @@ public sealed class ScenarioService
                 .AsNoTracking()
                 .FirstOrDefaultAsync(e => e.UserId == userId.Value && e.ScenarioId == entity.Id, ct);
 
-            if (enrollment is not null)
+            if (enrollment is not null && enrollment.Status != EnrollmentStatus.Dropped)
             {
                 enrollmentSummary = EnrollmentService.MapSummary(enrollment);
             }

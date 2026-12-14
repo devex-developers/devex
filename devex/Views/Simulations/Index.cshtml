@@ -197,7 +197,6 @@
                 "active" => "is-enrolled-active",
                 "paused" => "is-enrolled-paused",
                 "completed" => "is-enrolled-completed",
-                "dropped" => "is-enrolled-dropped",
                 _ => string.Empty
             };
             var badgeText = enrollmentStatus switch
@@ -206,14 +205,12 @@
                 "active" => "★ Active",
                 "paused" => "⏸ Paused",
                 "completed" => "✓ Completed",
-                "dropped" => "✕ Dropped",
                 _ => string.Empty
             };
             var badgeClass = enrollmentStatus switch
             {
                 "paused" => "dx-enrollment-badge dx-enrollment-badge--paused",
                 "completed" => "dx-enrollment-badge dx-enrollment-badge--completed",
-                "dropped" => "dx-enrollment-badge dx-enrollment-badge--dropped",
                 _ => "dx-enrollment-badge dx-enrollment-badge--active"
             };
             <article class="dx-scenario-card dx-scenario-card--@s.DifficultyLevel @cardStateClass" data-code="@s.Code" data-xp="@s.XpReward" data-enrollment-status="@enrollmentStatus" data-resumed="@(isResumed ? "true" : "false")" style="--card-i:@(cardIndex++)">
@@ -294,7 +291,6 @@
                                     "active" => "View brief ",
                                     "paused" => "Brief ",
                                     "completed" => "Review ",
-                                    "dropped" => "Re-enroll ",
                                     _ => "Accept quest "
                                 })<span class="dx-arrow" aria-hidden="true">→</span>
                             </button>

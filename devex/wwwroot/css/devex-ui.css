@@ -272,7 +272,6 @@
 .dx-pinned-badge,.dx-enrollment-badge--active{background:#E6F6EE;color:#0F7A4B;border:1px solid #A7F3D0}
 .dx-enrollment-badge--paused{background:#FEF3C7;color:#92400E;border:1px solid #FCD34D}
 .dx-enrollment-badge--completed{background:var(--blue-soft);color:#143F9A;border:1px solid #BDD2FA}
-.dx-enrollment-badge--dropped{background:#FCEAE8;color:#B42318;border:1px solid #F5C2BC}
 .dx-pinned-badge[hidden],.dx-enrollment-badge[hidden]{display:none}
 .dx-scenario-card--beginner .dx-quest-rail{background:#0F7A4B}
 .dx-scenario-card--intermediate .dx-quest-rail{background:#D97706}
@@ -350,7 +349,6 @@
 .dx-enrollment-banner--active{background:#ECFDF5;color:#065F46;border-bottom-color:#A7F3D0}
 .dx-enrollment-banner--paused{background:#FFFBEB;color:#92400E;border-bottom-color:#FDE68A}
 .dx-enrollment-banner--completed{background:#EFF6FF;color:#1E40AF;border-bottom-color:#BFDBFE}
-.dx-enrollment-banner--dropped{background:#FEF2F2;color:#991B1B;border-bottom-color:#FECACA}
 .dx-enrollment-banner--info{background:#F3F5F9;color:var(--muted)}
 .dx-enrollment-banner-meta{font-size:12px;opacity:.88}
 .dx-dialog-foot{flex-shrink:0;display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px 28px;border-top:1px solid #E1E6F0;background:#F7F9FC}

@@ -145,12 +145,6 @@
         className: 'dx-enrollment-badge dx-enrollment-badge--completed'
       };
     }
-    if (enrollment.status === 'dropped') {
-      return {
-        label: '✕ Dropped',
-        className: 'dx-enrollment-badge dx-enrollment-badge--dropped'
-      };
-    }
     return null;
   }
 
@@ -362,9 +356,7 @@
         ? 'Brief '
         : status === 'completed'
           ? 'Review '
-          : status === 'dropped'
-            ? 'Re-enroll '
-            : 'Accept quest ';
+          : 'Accept quest ';
     viewBtn.appendChild(document.createTextNode(ctaLabel));
     const arrow = el('span', 'dx-arrow', '→');
     arrow.setAttribute('aria-hidden', 'true');
@@ -529,9 +521,7 @@
         ? (enrollment.resumedAt ? 'Simulation Resumed & Active' : 'Simulation Active')
         : status === 'paused'
           ? 'Simulation Paused'
-          : status === 'dropped'
-            ? 'Simulation Dropped'
-            : 'Simulation Completed';
+          : 'Simulation Completed';
 
       briefStateBanner.appendChild(el('strong', null, stateTitle));
 
@@ -546,10 +536,6 @@
       } else if (status === 'paused') {
         if (enrollment.pausedAt) {
           staticPrefix.push(`Paused ${formatTimestamp(enrollment.pausedAt)}`);
-        }
-      } else if (status === 'dropped') {
-        if (enrollment.droppedAt) {
-          staticPrefix.push(`Dropped ${formatTimestamp(enrollment.droppedAt)}`);
         }
       } else if (status === 'completed') {
         if (enrollment.completedAt) {
@@ -624,10 +610,6 @@
       briefPrimaryBtn.textContent = '✓ Completed';
       briefPrimaryBtn.disabled = true;
       briefPrimaryBtn.dataset.action = '';
-    } else if (status === 'dropped') {
-      briefPrimaryBtn.textContent = 'Re-enroll & Start Quest →';
-      briefPrimaryBtn.disabled = false;
-      briefPrimaryBtn.dataset.action = 'enroll';
     } else {
       briefPrimaryBtn.textContent = 'Enroll & Start Quest →';
       briefPrimaryBtn.disabled = false;
@@ -680,7 +662,7 @@
 
     const updated = res.data.enrollment;
     if (currentModalScenario && currentModalScenario.code === code) {
-      currentModalScenario.enrollment = updated;
+      currentModalScenario.enrollment = action === 'drop' ? null : updated;
       renderDialogEnrollmentState(currentModalScenario);
     }
 
@@ -691,7 +673,7 @@
     } else if (action === 'resume') {
       showQuestToast('Simulation Resumed!', `${updated.scenarioTitle} is active again.`, '▶');
     } else if (action === 'drop') {
-      showQuestToast('Simulation Dropped', `${updated.scenarioTitle} dropped. You can re-enroll anytime.`, '✕');
+      showQuestToast('Simulation Dropped', `You dropped out of ${updated.scenarioTitle}.`, '✕');
     }
 
     await fetchCatalog();
