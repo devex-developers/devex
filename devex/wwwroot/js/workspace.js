@@ -295,13 +295,22 @@
     try {
       const drafts = {};
       fileState.forEach((meta, path) => {
-        if (!meta.isReadOnly) drafts[path] = meta.content;
+        if (!meta.isReadOnly) {
+          drafts[path] = meta.content;
+          meta.savedContent = meta.content;
+        }
       });
       localStorage.setItem(storageKey, JSON.stringify(drafts));
       if (saveStateEl) saveStateEl.textContent = 'Saved locally';
+      renderFileTabs();
     } catch {
       // ignore
     }
+  }
+
+  function saveNow() {
+    clearTimeout(saveTimer);
+    persistDrafts();
   }
 
   function scheduleSave() {
@@ -321,6 +330,7 @@
       fileState.set(f.virtualPath, {
         virtualPath: f.virtualPath,
         content: initialContent,
+        savedContent: initialContent,
         isReadOnly: Boolean(f.isReadOnly),
         isEntryPoint: Boolean(f.isEntryPoint)
       });
@@ -333,7 +343,7 @@
   function isFileModified(path) {
     const meta = fileState.get(path);
     if (!meta || meta.isReadOnly) return false;
-    return meta.content !== (starterMap.get(path) || '');
+    return meta.content !== meta.savedContent;
   }
 
   function renderFileTabs() {
@@ -362,7 +372,7 @@
       } else if (isFileModified(path)) {
         const dirty = document.createElement('span');
         dirty.className = 'dx-ws-file-dirty';
-        dirty.title = 'Modified from starter';
+        dirty.title = 'Unsaved changes';
         btn.appendChild(dirty);
       }
 
@@ -717,9 +727,21 @@
           e.preventDefault();
           const start = fallbackEditorEl.selectionStart;
           const end = fallbackEditorEl.selectionEnd;
-          fallbackEditorEl.value = fallbackEditorEl.value.substring(0, start) + '    ' + fallbackEditorEl.value.substring(end);
-          fallbackEditorEl.selectionStart = fallbackEditorEl.selectionEnd = start + 4;
-          fallbackEditorEl.dispatchEvent(new Event('input'));
+          if (e.shiftKey) {
+            const lineStart = fallbackEditorEl.value.lastIndexOf('\n', start - 1) + 1;
+            const prefix = fallbackEditorEl.value.slice(lineStart, lineStart + 4);
+            const spaces = prefix.match(/^ {1,4}/)?.[0].length || 0;
+            if (spaces > 0) {
+              fallbackEditorEl.value = fallbackEditorEl.value.slice(0, lineStart) + fallbackEditorEl.value.slice(lineStart + spaces);
+              fallbackEditorEl.selectionStart = Math.max(lineStart, start - spaces);
+              fallbackEditorEl.selectionEnd = Math.max(lineStart, end - spaces);
+              fallbackEditorEl.dispatchEvent(new Event('input'));
+            }
+          } else {
+            fallbackEditorEl.value = fallbackEditorEl.value.substring(0, start) + '    ' + fallbackEditorEl.value.substring(end);
+            fallbackEditorEl.selectionStart = fallbackEditorEl.selectionEnd = start + 4;
+            fallbackEditorEl.dispatchEvent(new Event('input'));
+          }
         }
       });
     }
@@ -810,6 +832,9 @@
           }
         });
 
+        editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
+          saveNow();
+        });
         editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
           executeAction(`/api/workspace/${encodeURIComponent(scenarioCode)}/run`, false);
         });
@@ -876,6 +901,7 @@
       if (meta.isReadOnly) return;
       const original = starterMap.get(path) || '';
       meta.content = original;
+      meta.savedContent = original;
       if (monacoModels.has(path)) monacoModels.get(path).setValue(original);
     });
     try { localStorage.removeItem(storageKey); } catch { /* ignore */ }
@@ -956,9 +982,17 @@
   }
 
   // Global IDE keyboard shortcuts
+  // (Standard editing shortcuts — Undo ⌘Z, Redo ⇧⌘Z/Ctrl+Y, Copy/Cut/Paste ⌘C/X/V,
+  //  Select All ⌘A, Find/Replace ⌘F/⌥⌘F, Comment ⌘/ — are natively handled by Monaco.)
   document.addEventListener('keydown', e => {
     if (!(e.ctrlKey || e.metaKey)) return;
     const key = e.key.toLowerCase();
+
+    if (key === 's') {
+      e.preventDefault();
+      saveNow();
+      return;
+    }
 
     if (e.key === '\\') {
       e.preventDefault();

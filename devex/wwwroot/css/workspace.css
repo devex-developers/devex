@@ -164,32 +164,6 @@
 .dx-ws-diff--intermediate { background: #FFF4DF; color: #9A5B00; }
 .dx-ws-diff--advanced { background: #FEECEB; color: #B42318; }
 
-.dx-ws-status-dot {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #566178;
-  background: #F4F6FA;
-  cursor: default;
-}
-
-.dx-ws-status-dot i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #12945B;
-  box-shadow: 0 0 0 2px rgba(18, 148, 91, 0.2);
-}
-
-.dx-ws-status-dot.is-docker i {
-  background: #1A55C8;
-  box-shadow: 0 0 0 2px rgba(26, 85, 200, 0.22);
-}
-
 .dx-ws-divider {
   width: 1px;
   height: 18px;
