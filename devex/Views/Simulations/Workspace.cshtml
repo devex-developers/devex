@@ -47,12 +47,11 @@
     <!-- Compact 48px Command Topbar -->
     <header class="dx-ws-topbar">
         <div class="dx-ws-top-left">
-            <button type="button" class="dx-ws-icon-btn" id="ws-brief-toggle" title="Toggle Brief &amp; Tests panel (Ctrl/Cmd + \)" aria-label="Toggle Brief &amp; Tests panel" aria-pressed="true">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <rect x="1.5" y="2.5" width="13" height="11" rx="2" stroke="currentColor" stroke-width="1.4" />
-                    <path d="M5.5 2.5V13.5" stroke="currentColor" stroke-width="1.4" />
-                </svg>
-            </button>
+            <a class="dx-ws-brand" href="/simulations" title="DevEx — Back to Simulations">
+                <span class="dx-mark dx-ws-brand-mark">{}</span>
+            </a>
+
+            <div class="dx-ws-divider dx-ws-divider--brand" aria-hidden="true"></div>
 
             <a class="dx-ws-crumb-back" href="/simulations" title="Back to Quest Board">
                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -76,7 +75,7 @@
 
             <div class="dx-ws-divider" aria-hidden="true"></div>
 
-            <button type="button" class="dx-ws-icon-btn" id="ws-zen-toggle" title="Toggle Focus Mode (hide side panels)" aria-label="Toggle Focus Mode" aria-pressed="false">
+            <button type="button" class="dx-ws-icon-btn" id="ws-zen-toggle" title="Toggle Focus Mode (hide Brief &amp; Console)" aria-label="Toggle Focus Mode" aria-pressed="false">
                 <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                     <path d="M6 2.5H2.5V6M10 2.5H13.5V6M13.5 10V13.5H10M2.5 10V13.5H6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
@@ -113,6 +112,11 @@
                 </button>
                 <button type="button" class="dx-ws-tab" role="tab" aria-selected="false" data-left-tab="tests">
                     Tests <span class="dx-ws-count" id="ws-test-badge">0/@Model.Tests.Count</span>
+                </button>
+                <button type="button" class="dx-ws-brief-collapse" id="ws-brief-collapse" title="Collapse Brief &amp; Tests panel (Ctrl/Cmd + \)" aria-label="Collapse Brief &amp; Tests panel">
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
                 </button>
             </div>
 
@@ -219,7 +223,14 @@
         <div class="dx-ws-right" id="ws-right-pane">
             <div class="dx-ws-editor-panel">
                 <div class="dx-ws-editor-bar">
-                    <div class="dx-ws-file-tabs" id="ws-file-tabs" role="tablist" aria-label="Scenario files"></div>
+                    <div class="dx-ws-editor-left">
+                        <button type="button" class="dx-ws-tab-toggle" id="ws-brief-expand" title="Expand Brief &amp; Tests panel (Ctrl/Cmd + \)" aria-label="Expand Brief &amp; Tests panel" hidden>
+                            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                        </button>
+                        <div class="dx-ws-file-tabs" id="ws-file-tabs" role="tablist" aria-label="Scenario files"></div>
+                    </div>
                     <div class="dx-ws-editor-tools">
                         <button type="button" class="dx-ws-tool-btn" id="ws-font-dec" title="Decrease font size">A-</button>
                         <button type="button" class="dx-ws-tool-btn" id="ws-font-inc" title="Increase font size">A+</button>
@@ -284,7 +295,6 @@
                     <span id="ws-save-state">Starter loaded</span>
                 </div>
                 <div class="dx-ws-status-right">
-                    <span>⌘B Nav</span>
                     <span>⌘\ Brief</span>
                     <span>⌘J Console</span>
                 </div>

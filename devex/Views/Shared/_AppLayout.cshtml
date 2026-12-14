@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - DevEx</title>
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" asp-append-version="true" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
@@ -11,14 +12,16 @@
 </head>
 <body class="dx-body">
     @{ var isFullBleed = ViewData["FullBleed"] is true; }
-    <div class="dx-app @(isFullBleed ? "dx-app--workspace is-side-collapsed" : "")" id="dx-app-shell">
+    <div class="dx-app @(isFullBleed ? "dx-app--workspace" : "")" id="dx-app-shell">
+        @if (!isFullBleed)
+        {
         <aside class="dx-side" id="dx-app-sidebar">
             <div class="dx-side-top">
                 <div class="dx-side-head">
                     <a class="dx-logo dx-side-logo" href="/" title="DevEx Home">
                         <span class="dx-mark">{}</span><span class="dx-logo-text">DevEx</span>
                     </a>
-                    <button type="button" class="dx-side-toggle" id="dx-side-toggle" title="@(isFullBleed ? "Expand sidebar (Ctrl/Cmd + B)" : "Collapse sidebar (Ctrl/Cmd + B)")" aria-label="Toggle sidebar" aria-expanded="@(isFullBleed ? "false" : "true")">
+                    <button type="button" class="dx-side-toggle" id="dx-side-toggle" title="Collapse sidebar (Ctrl/Cmd + B)" aria-label="Toggle sidebar" aria-expanded="true">
                         <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                             <path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
                         </svg>
@@ -57,6 +60,7 @@
                 <span class="dx-logout-text">Log out</span>
             </button>
         </aside>
+        }
         <main class="dx-main">
             @RenderBody()
         </main>
