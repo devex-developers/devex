@@ -8,7 +8,7 @@
     var totalXp = scenarios.Sum(s => s.XpReward);
     var enrolledXp = scenarios.Where(s => s.Enrollment is not null && s.Enrollment.Status != "dropped").Sum(s => s.XpReward);
     var playerLevel = 1 + (enrolledXp / 500);
-    var levelProgress = enrolledXp == 0 ? 12 : Math.Max(12, (int)Math.Round(((enrolledXp % 500) / 500.0) * 100));
+    var levelProgress = (int)Math.Round(((enrolledXp % 500) / 500.0) * 100);
     var initials = string.Concat(
         Model.PlayerName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
     if (string.IsNullOrEmpty(initials)) initials = "DX";

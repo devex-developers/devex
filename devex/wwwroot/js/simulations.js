@@ -246,7 +246,7 @@
         .filter(s => s.enrollment && s.enrollment.status && s.enrollment.status !== 'dropped')
         .reduce((sum, s) => sum + (s.xpReward || 0), 0);
       const level = 1 + Math.floor(enrolledXp / 500);
-      const levelProgress = enrolledXp === 0 ? 12 : Math.max(12, Math.round(((enrolledXp % 500) / 500) * 100) || 100);
+      const levelProgress = Math.round(((enrolledXp % 500) / 500) * 100);
       if (hudXpFill) hudXpFill.style.width = `${levelProgress}%`;
       if (hudXpLabel) hudXpLabel.textContent = `${enrolledXp} XP`;
       if (hudPlayerLvl) hudPlayerLvl.textContent = `LVL ${level}`;
