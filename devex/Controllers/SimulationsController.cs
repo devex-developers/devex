@@ -24,6 +24,7 @@ public sealed class SimulationsController : Controller
         [FromQuery(Name = "q")] string? query,
         [FromQuery] string? difficulty,
         [FromQuery] string[]? skill,
+        [FromQuery] string? status,
         CancellationToken ct)
     {
         var auth = HttpContext.GetDevExAuth();
@@ -36,12 +37,19 @@ public sealed class SimulationsController : Controller
             ? (parsedDifficulty?.ToString().ToLowerInvariant() ?? string.Empty)
             : string.Empty;
 
+        var normalizedStatus = EnrollmentService.TryParseStatusFilter(status, out var parsedStatus)
+            ? (parsedStatus?.ToString().ToLowerInvariant() ?? string.Empty)
+            : string.Empty;
+
         var selectedSkills = ScenarioService.NormalizeSkillFilters(skill);
+        Guid? userId = Guid.TryParse(auth.User.Id, out var parsedUserId) ? parsedUserId : null;
         var catalog = await _scenarioService.ListPublishedScenariosAsync(
             query,
             parsedDifficulty,
             selectedSkills,
             roleTrack: null,
+            userId: userId,
+            enrollmentStatus: parsedStatus,
             ct);
 
         var roleLabel = auth.Profile.Role switch
@@ -56,8 +64,10 @@ public sealed class SimulationsController : Controller
             query?.Trim() ?? string.Empty,
             normalizedDifficulty,
             selectedSkills,
+            normalizedStatus,
             auth.Profile.DisplayName,
-            roleLabel);
+            roleLabel,
+            string.Equals(auth.Profile.Role, UserRoles.Learner, StringComparison.Ordinal));
 
         return View(vm);
     }

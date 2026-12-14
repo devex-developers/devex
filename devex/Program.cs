@@ -44,6 +44,7 @@ builder.Services.AddScoped<DeveloperProfileService>();
 builder.Services.AddScoped<NeonAuthService>();
 builder.Services.AddScoped<AuthSessionService>();
 builder.Services.AddScoped<ScenarioService>();
+builder.Services.AddScoped<EnrollmentService>();
 
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {

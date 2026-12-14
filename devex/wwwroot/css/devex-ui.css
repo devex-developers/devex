@@ -170,6 +170,7 @@
 .dx-hero-btn--ghost{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.24);border-bottom:3px solid rgba(7,16,63,.5)}
 .dx-hero-btn--ghost:hover{background:rgba(255,255,255,.2)}
 .dx-hero-btn--ghost[aria-pressed="true"]{background:#0F7A4B;border-color:#34D399;border-bottom-color:#065F46;color:#fff}
+.dx-hero-btn--paused[aria-pressed="true"]{background:#B45309;border-color:#FBBF24;border-bottom-color:#78350F;color:#fff}
 
 .dx-player-card{min-width:308px;background:rgba(7,16,63,.52);border:1px solid rgba(255,255,255,.22);border-bottom:3px solid rgba(7,16,63,.65);backdrop-filter:blur(8px);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
 .dx-player-top{display:flex;align-items:center;gap:12px}
@@ -193,6 +194,9 @@
 .dx-hud-active-btn{font:inherit;font-weight:700;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);padding:2px 9px;border-radius:999px;font-size:11px;cursor:pointer;transition:background .15s,border-color .15s}
 .dx-hud-active-btn:hover{background:rgba(255,255,255,.24)}
 .dx-hud-active-btn[aria-pressed="true"]{background:#0F7A4B;border-color:#34D399;color:#fff}
+.dx-hud-paused-btn{font:inherit;font-weight:700;color:#FDE68A;background:rgba(245,158,11,.16);border:1px solid rgba(253,230,138,.28);padding:2px 9px;border-radius:999px;font-size:11px;cursor:pointer;transition:background .15s,border-color .15s}
+.dx-hud-paused-btn:hover{background:rgba(245,158,11,.28)}
+.dx-hud-paused-btn[aria-pressed="true"]{background:#B45309;border-color:#FBBF24;color:#fff}
 .dx-hud-xp{color:#FDE68A;font-weight:700}
 .dx-hero-btn:focus-visible,.dx-hud-active-btn:focus-visible,.dx-hud-link:focus-visible,.dx-player-avatar-wrap:focus-visible{outline:3px solid #FDE68A;outline-offset:2px;border-radius:10px}
 
@@ -245,7 +249,9 @@
 .dx-catalog-carousel::-webkit-scrollbar{display:none}
 .dx-scenario-card{flex:0 0 calc((100% - 24px) / 2);scroll-snap-align:start;position:relative;overflow:hidden;background:#fff;border:1px solid #D8DFEC;border-bottom:3px solid #C8D2E3;border-radius:20px;display:flex;align-items:stretch;box-shadow:0 3px 12px rgba(20,40,100,.05);animation:dx-card-enter .38s cubic-bezier(.2,.7,.3,1) both;animation-delay:calc(var(--card-i,0) * 45ms);transition:border-color .2s,box-shadow .2s,transform .2s}
 .dx-scenario-card[hidden]{display:none}
-.dx-scenario-card.is-pinned{border-color:#93B4F5;box-shadow:0 6px 20px rgba(26,85,200,.10)}
+.dx-scenario-card.is-pinned,.dx-scenario-card.is-enrolled-active{border-color:#93B4F5;box-shadow:0 6px 20px rgba(26,85,200,.10)}
+.dx-scenario-card.is-enrolled-paused{border-color:#FCD34D;box-shadow:0 6px 20px rgba(217,119,6,.10)}
+.dx-scenario-card.is-enrolled-completed{border-color:#6EE7B7;box-shadow:0 6px 20px rgba(15,122,75,.10)}
 .dx-carousel-nav{display:flex;justify-content:center;align-items:center;gap:12px;margin-top:8px}
 .dx-carousel-nav[hidden]{display:none}
 .dx-carousel-btn{width:38px;height:38px;border-radius:12px;border:1px solid #D5DCE8;border-bottom:3px solid #C8D2E3;background:#fff;color:var(--ink);cursor:pointer;display:grid;place-items:center;transition:background .15s,border-color .15s,color .15s,transform .1s}
@@ -262,8 +268,11 @@
 .dx-quest-box{width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.32);border-bottom:2px solid rgba(0,0,0,.18);display:grid;place-items:center;font-size:11px;letter-spacing:-1px;color:#fff;transition:transform .2s}
 .dx-rail-tier{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:9px;font-weight:700;letter-spacing:.06em;opacity:.88}
 .dx-scenario-card:hover .dx-quest-box{transform:scale(1.08)}
-.dx-pinned-badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;background:var(--blue-soft);color:#143F9A;border:1px solid #BDD2FA;font-size:11px;font-weight:700}
-.dx-pinned-badge[hidden]{display:none}
+.dx-pinned-badge,.dx-enrollment-badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700}
+.dx-pinned-badge,.dx-enrollment-badge--active{background:#E6F6EE;color:#0F7A4B;border:1px solid #A7F3D0}
+.dx-enrollment-badge--paused{background:#FEF3C7;color:#92400E;border:1px solid #FCD34D}
+.dx-enrollment-badge--completed{background:var(--blue-soft);color:#143F9A;border:1px solid #BDD2FA}
+.dx-pinned-badge[hidden],.dx-enrollment-badge[hidden]{display:none}
 .dx-scenario-card--beginner .dx-quest-rail{background:#0F7A4B}
 .dx-scenario-card--intermediate .dx-quest-rail{background:#D97706}
 .dx-scenario-card--advanced .dx-quest-rail{background:#B42318}
@@ -301,12 +310,19 @@
 .dx-tag{border:1px solid #E1E6F0;background:#F7F9FC;color:#26314A;border-radius:8px;padding:5px 11px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s,color .15s,transform .15s}
 .dx-tag:hover{background:var(--blue-soft);border-color:#BDD2FA;color:#143F9A;transform:translateY(-1px)}
 .dx-tag.is-active{background:var(--blue);border-color:var(--blue);color:#fff}
-.dx-card-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:auto;padding-top:4px}
+.dx-card-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:auto;padding-top:4px;flex-wrap:wrap}
+.dx-card-actions{display:inline-flex;align-items:center;gap:8px}
+.dx-btn-state-pause{border-color:#FCD34D;color:#92400E;background:#FFFBEB}
+.dx-btn-state-pause:hover{background:#FEF3C7;border-color:#F59E0B}
+.dx-btn-state-resume{background:#0F7A4B;border-bottom:3px solid #065F46;border-radius:12px;height:38px;display:inline-flex;align-items:center;gap:6px}
+.dx-btn-state-resume:hover{background:#0C633D}
 .dx-source-pill{font-size:12px;font-weight:500;color:var(--muted)}
 .dx-btn--sm{width:auto;height:36px;padding:0 16px;font-size:13px;transition:background .15s,transform .12s}
 .dx-btn-mission{display:inline-flex;align-items:center;gap:6px;background:var(--blue);border-bottom:3px solid #0F2E9E;height:38px;border-radius:12px}
 .dx-btn-mission:hover{background:#1549B0}
-.dx-btn-mission.is-pinned{background:#0F7A4B;border-bottom-color:#095232}
+.dx-btn-mission.is-pinned,.dx-btn-mission.is-enrolled-active{background:#0F7A4B;border-bottom-color:#095232}
+.dx-btn-mission.is-enrolled-paused{background:#D97706;border-bottom-color:#92400E}
+.dx-btn-mission.is-enrolled-paused:hover{background:#B45309}
 .dx-btn-mission .dx-arrow{display:inline-block;transition:transform .18s ease}
 .dx-btn-mission:hover .dx-arrow{transform:translateX(3px)}
 .dx-btn-mission:active{transform:translateY(2px);border-bottom-width:1px}
@@ -325,7 +341,15 @@
 .dx-dialog-head #brief-close:hover{background:rgba(255,255,255,.24)}
 .dx-dialog-head .dx-ticket-pill{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.22)}
 .dx-dialog-body{flex:1;min-height:0;padding:22px 28px 24px;overflow-y:auto;display:flex;flex-direction:column;gap:20px}
+.dx-enrollment-banner{flex-shrink:0;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:11px 28px;font-size:13px;border-bottom:1px solid #E1E6F0}
+.dx-enrollment-banner[hidden]{display:none}
+.dx-enrollment-banner--active{background:#ECFDF5;color:#065F46;border-bottom-color:#A7F3D0}
+.dx-enrollment-banner--paused{background:#FFFBEB;color:#92400E;border-bottom-color:#FDE68A}
+.dx-enrollment-banner--completed{background:#EFF6FF;color:#1E40AF;border-bottom-color:#BFDBFE}
+.dx-enrollment-banner--info{background:#F3F5F9;color:var(--muted)}
+.dx-enrollment-banner-meta{font-size:12px;opacity:.88}
 .dx-dialog-foot{flex-shrink:0;display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px 28px;border-top:1px solid #E1E6F0;background:#F7F9FC}
+.dx-dialog-actions{display:inline-flex;align-items:center;gap:10px}
 .dx-dialog-reward{font-size:13px;font-weight:700;color:#92400E}
 
 .dx-quest-toast{position:fixed;right:24px;bottom:24px;z-index:50;display:flex;align-items:center;gap:12px;background:#07103F;color:#fff;border:1px solid rgba(253,230,138,.45);border-bottom:3px solid #0B1220;border-radius:16px;padding:14px 18px;box-shadow:0 18px 40px rgba(7,16,63,.35);max-width:360px}

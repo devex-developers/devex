@@ -8,6 +8,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 {
     public DbSet<DeveloperProfileEntity> DeveloperProfiles => Set<DeveloperProfileEntity>();
     public DbSet<ScenarioEntity> Scenarios => Set<ScenarioEntity>();
+    public DbSet<SimulationEnrollmentEntity> SimulationEnrollments => Set<SimulationEnrollmentEntity>();
 
     /// <summary>
     /// Shared Npgsql EF Core options configuration (used by both runtime DI and design-time factory).
@@ -18,6 +19,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         npgsql.MapEnum<ExperienceLevel>("experience_level", "public");
         npgsql.MapEnum<DifficultyLevel>("difficulty_level", "public");
         npgsql.MapEnum<ScenarioSource>("scenario_source", "public");
+        npgsql.MapEnum<EnrollmentStatus>("enrollment_status", "public");
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -219,6 +221,94 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 .HasForeignKey(e => e.CreatedBy)
                 .HasConstraintName("scenarios_created_by_fkey")
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<SimulationEnrollmentEntity>(entity =>
+        {
+            entity.ToTable("simulation_enrollments", "public", t =>
+            {
+                t.HasCheckConstraint(
+                    "simulation_enrollments_elapsed_seconds_non_negative",
+                    "elapsed_seconds >= 0");
+                t.HasCheckConstraint(
+                    "simulation_enrollments_pause_count_non_negative",
+                    "pause_count >= 0");
+            });
+
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Id)
+                .HasColumnName("id")
+                .HasDefaultValueSql("gen_random_uuid()");
+
+            entity.Property(e => e.UserId)
+                .HasColumnName("user_id")
+                .IsRequired();
+
+            entity.Property(e => e.ScenarioId)
+                .HasColumnName("scenario_id")
+                .IsRequired();
+
+            entity.Property(e => e.Status)
+                .HasColumnName("status")
+                .HasDefaultValue(EnrollmentStatus.Active);
+
+            entity.Property(e => e.StartedAt)
+                .HasColumnName("started_at")
+                .HasColumnType("timestamp with time zone")
+                .HasDefaultValueSql("NOW()");
+
+            entity.Property(e => e.PausedAt)
+                .HasColumnName("paused_at")
+                .HasColumnType("timestamp with time zone");
+
+            entity.Property(e => e.ResumedAt)
+                .HasColumnName("resumed_at")
+                .HasColumnType("timestamp with time zone");
+
+            entity.Property(e => e.CompletedAt)
+                .HasColumnName("completed_at")
+                .HasColumnType("timestamp with time zone");
+
+            entity.Property(e => e.ElapsedSeconds)
+                .HasColumnName("elapsed_seconds")
+                .HasDefaultValue(0);
+
+            entity.Property(e => e.PauseCount)
+                .HasColumnName("pause_count")
+                .HasDefaultValue(0);
+
+            entity.Property(e => e.CreatedAt)
+                .HasColumnName("created_at")
+                .HasColumnType("timestamp with time zone")
+                .HasDefaultValueSql("NOW()");
+
+            entity.Property(e => e.UpdatedAt)
+                .HasColumnName("updated_at")
+                .HasColumnType("timestamp with time zone")
+                .HasDefaultValueSql("NOW()");
+
+            entity.HasIndex(e => new { e.UserId, e.ScenarioId })
+                .IsUnique()
+                .HasDatabaseName("simulation_enrollments_user_scenario_key");
+
+            entity.HasIndex(e => new { e.UserId, e.Status })
+                .HasDatabaseName("idx_simulation_enrollments_user_status");
+
+            entity.HasIndex(e => e.ScenarioId)
+                .HasDatabaseName("idx_simulation_enrollments_scenario_id");
+
+            entity.HasOne(e => e.AuthUser)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .HasConstraintName("simulation_enrollments_user_id_fkey")
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Scenario)
+                .WithMany()
+                .HasForeignKey(e => e.ScenarioId)
+                .HasConstraintName("simulation_enrollments_scenario_id_fkey")
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

@@ -18,7 +18,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261206085038_AddScenarios";
+    public override string LastMigrationId => "20261214122656_AddSimulationEnrollments";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -28,6 +28,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "public", "difficulty_level", new[] { "advanced", "beginner", "intermediate" });
+        NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "public", "enrollment_status", new[] { "active", "completed", "paused" });
         NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "public", "experience_level", new[] { "career_shifter", "fresh_graduate", "junior_developer", "student" });
         NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "public", "scenario_source", new[] { "built_in", "community" });
         NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "public", "user_role", new[] { "admin", "content_creator", "learner" });
@@ -247,6 +248,90 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("scenarios", "public");
             });
 
+        modelBuilder.Entity("devex.Data.Entities.SimulationEnrollmentEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id")
+                    .HasDefaultValueSql("gen_random_uuid()");
+
+                b.Property<DateTimeOffset?>("CompletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("completed_at");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<int>("ElapsedSeconds")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("elapsed_seconds");
+
+                b.Property<int>("PauseCount")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("pause_count");
+
+                b.Property<DateTimeOffset?>("PausedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("paused_at");
+
+                b.Property<DateTimeOffset?>("ResumedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("resumed_at");
+
+                b.Property<Guid>("ScenarioId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("scenario_id");
+
+                b.Property<DateTimeOffset>("StartedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("started_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<EnrollmentStatus>("Status")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("public.enrollment_status")
+                    .HasDefaultValue(EnrollmentStatus.Active)
+                    .HasColumnName("status");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ScenarioId")
+                    .HasDatabaseName("idx_simulation_enrollments_scenario_id");
+
+                b.HasIndex("UserId", "ScenarioId")
+                    .IsUnique()
+                    .HasDatabaseName("simulation_enrollments_user_scenario_key");
+
+                b.HasIndex("UserId", "Status")
+                    .HasDatabaseName("idx_simulation_enrollments_user_status");
+
+                b.ToTable("simulation_enrollments", "public", t =>
+                    {
+                        t.HasCheckConstraint("simulation_enrollments_elapsed_seconds_non_negative", "elapsed_seconds >= 0");
+
+                        t.HasCheckConstraint("simulation_enrollments_pause_count_non_negative", "pause_count >= 0");
+                    });
+            });
+
         modelBuilder.Entity("devex.Data.Entities.DeveloperProfileEntity", b =>
             {
                 b.HasOne("devex.Data.Entities.NeonAuthUser", "AuthUser")
@@ -268,6 +353,27 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("scenarios_created_by_fkey");
 
                 b.Navigation("Creator");
+            });
+
+        modelBuilder.Entity("devex.Data.Entities.SimulationEnrollmentEntity", b =>
+            {
+                b.HasOne("devex.Data.Entities.ScenarioEntity", "Scenario")
+                    .WithMany()
+                    .HasForeignKey("ScenarioId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("simulation_enrollments_scenario_id_fkey");
+
+                b.HasOne("devex.Data.Entities.NeonAuthUser", "AuthUser")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("simulation_enrollments_user_id_fkey");
+
+                b.Navigation("AuthUser");
+
+                b.Navigation("Scenario");
             });
 #pragma warning restore 612, 618
     }
