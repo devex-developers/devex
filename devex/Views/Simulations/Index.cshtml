@@ -280,20 +280,20 @@
                             @if (Model.CanEnroll && enrollmentStatus == "active")
                             {
                                 <button type="button" class="dx-btn-outline dx-btn--sm dx-btn-state-pause" data-enrollment-action="pause" data-code="@s.Code">⏸ Pause</button>
+                                <button type="button" class="dx-btn-brief-ghost" data-view-brief="@s.Code">Brief</button>
+                                <a class="dx-btn-workspace" href="/simulations/@s.Code/workspace">Continue Coding <span class="dx-arrow" aria-hidden="true">→</span></a>
                             }
                             else if (Model.CanEnroll && enrollmentStatus == "paused")
                             {
                                 <button type="button" class="dx-btn dx-btn--sm dx-btn-state-resume" data-enrollment-action="resume" data-code="@s.Code">▶ Resume</button>
+                                <button type="button" class="dx-btn-brief-ghost" data-view-brief="@s.Code">Brief</button>
                             }
-                            <button type="button" class="dx-btn dx-btn--sm dx-btn-mission @(enrollmentStatus == "active" ? "is-enrolled-active" : "")" data-view-brief="@s.Code">
-                                @(enrollmentStatus switch
-                                {
-                                    "active" => "View brief ",
-                                    "paused" => "Brief ",
-                                    "completed" => "Review ",
-                                    _ => "Accept quest "
-                                })<span class="dx-arrow" aria-hidden="true">→</span>
-                            </button>
+                            else
+                            {
+                                <button type="button" class="dx-btn dx-btn--sm dx-btn-mission" data-view-brief="@s.Code">
+                                    @(enrollmentStatus == "completed" ? "Review " : "Accept quest ")<span class="dx-arrow" aria-hidden="true">→</span>
+                                </button>
+                            }
                         </div>
                     </div>
                 </div>
@@ -336,6 +336,7 @@
         <div class="dx-dialog-actions" id="brief-actions">
             <button type="button" class="dx-btn-outline dx-btn--sm dx-btn-state-drop" id="brief-drop-btn" hidden>✕ Drop</button>
             <button type="button" class="dx-btn dx-btn--sm dx-btn-mission" id="brief-primary-btn">Enroll &amp; Start Quest →</button>
+            <a class="dx-btn-workspace" id="brief-workspace-btn" href="#" hidden>Open C# Workspace <span class="dx-arrow" aria-hidden="true">→</span></a>
         </div>
     </div>
 </dialog>

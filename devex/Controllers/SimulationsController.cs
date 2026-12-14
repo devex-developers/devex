@@ -12,10 +12,17 @@ namespace devex.Controllers;
 public sealed class SimulationsController : Controller
 {
     private readonly ScenarioService _scenarioService;
+    private readonly TestRunnerService _testRunnerService;
+    private readonly CodeExecutionService _executionService;
 
-    public SimulationsController(ScenarioService scenarioService)
+    public SimulationsController(
+        ScenarioService scenarioService,
+        TestRunnerService testRunnerService,
+        CodeExecutionService executionService)
     {
         _scenarioService = scenarioService;
+        _testRunnerService = testRunnerService;
+        _executionService = executionService;
     }
 
     [HttpGet("")]
@@ -68,6 +75,39 @@ public sealed class SimulationsController : Controller
             auth.Profile.DisplayName,
             roleLabel,
             string.Equals(auth.Profile.Role, UserRoles.Learner, StringComparison.Ordinal));
+
+        return View(vm);
+    }
+
+    [HttpGet("{code}/workspace")]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public async Task<IActionResult> Workspace(string code, CancellationToken ct)
+    {
+        var auth = HttpContext.GetDevExAuth();
+        if (auth is null)
+        {
+            var returnUrl = Uri.EscapeDataString($"/simulations/{code}/workspace");
+            return Redirect($"/auth/sign-in?returnUrl={returnUrl}");
+        }
+
+        Guid? userId = Guid.TryParse(auth.User.Id, out var parsedUserId) ? parsedUserId : null;
+        var scenario = await _scenarioService.GetPublishedScenarioAsync(code, userId, ct);
+        if (scenario is null)
+        {
+            return NotFound();
+        }
+
+        var files = _testRunnerService.LoadStarterFiles(scenario);
+        var tests = _testRunnerService.GetScenarioTestMetadata(scenario.Code);
+        var status = _executionService.GetStatus();
+
+        var vm = new WorkspaceViewModel(
+            scenario,
+            files,
+            tests,
+            status,
+            auth.Profile.DisplayName,
+            auth.User.Id);
 
         return View(vm);
     }

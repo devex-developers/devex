@@ -47,6 +47,7 @@
   const briefBody = document.getElementById('brief-body');
   const briefReward = document.getElementById('brief-reward');
   const briefDropBtn = document.getElementById('brief-drop-btn');
+  const briefWorkspaceBtn = document.getElementById('brief-workspace-btn');
   const briefPrimaryBtn = document.getElementById('brief-primary-btn');
   const briefClose = document.getElementById('brief-close');
   const toastEl = document.getElementById('quest-toast');
@@ -335,29 +336,40 @@
       pauseBtn.dataset.enrollmentAction = 'pause';
       pauseBtn.dataset.code = s.code;
       actions.appendChild(pauseBtn);
+
+      const briefBtn = el('button', 'dx-btn-brief-ghost', 'Brief');
+      briefBtn.type = 'button';
+      briefBtn.dataset.viewBrief = s.code;
+      actions.appendChild(briefBtn);
+
+      const ideLink = el('a', 'dx-btn-workspace');
+      ideLink.href = `/simulations/${encodeURIComponent(s.code)}/workspace`;
+      ideLink.appendChild(document.createTextNode('Continue Coding '));
+      const arrow = el('span', 'dx-arrow', '→');
+      arrow.setAttribute('aria-hidden', 'true');
+      ideLink.appendChild(arrow);
+      actions.appendChild(ideLink);
     } else if (canEnroll && status === 'paused') {
       const resumeBtn = el('button', 'dx-btn dx-btn--sm dx-btn-state-resume', '▶ Resume');
       resumeBtn.type = 'button';
       resumeBtn.dataset.enrollmentAction = 'resume';
       resumeBtn.dataset.code = s.code;
       actions.appendChild(resumeBtn);
-    }
 
-    const viewBtn = el('button', `dx-btn dx-btn--sm dx-btn-mission${status === 'active' ? ' is-enrolled-active' : ''}`);
-    viewBtn.type = 'button';
-    viewBtn.dataset.viewBrief = s.code;
-    const ctaLabel = status === 'active'
-      ? 'View brief '
-      : status === 'paused'
-        ? 'Brief '
-        : status === 'completed'
-          ? 'Review '
-          : 'Accept quest ';
-    viewBtn.appendChild(document.createTextNode(ctaLabel));
-    const arrow = el('span', 'dx-arrow', '→');
-    arrow.setAttribute('aria-hidden', 'true');
-    viewBtn.appendChild(arrow);
-    actions.appendChild(viewBtn);
+      const briefBtn = el('button', 'dx-btn-brief-ghost', 'Brief');
+      briefBtn.type = 'button';
+      briefBtn.dataset.viewBrief = s.code;
+      actions.appendChild(briefBtn);
+    } else {
+      const viewBtn = el('button', 'dx-btn dx-btn--sm dx-btn-mission');
+      viewBtn.type = 'button';
+      viewBtn.dataset.viewBrief = s.code;
+      viewBtn.appendChild(document.createTextNode(status === 'completed' ? 'Review ' : 'Accept quest '));
+      const arrow = el('span', 'dx-arrow', '→');
+      arrow.setAttribute('aria-hidden', 'true');
+      viewBtn.appendChild(arrow);
+      actions.appendChild(viewBtn);
+    }
 
     foot.appendChild(actions);
     content.appendChild(foot);
@@ -586,25 +598,37 @@
       briefDropBtn.disabled = !canDrop;
     }
 
+    if (briefWorkspaceBtn) {
+      const showWorkspace = Boolean(scenario && scenario.code && (status === 'active' || status === 'completed' || !canEnroll));
+      briefWorkspaceBtn.hidden = !showWorkspace;
+      if (showWorkspace) {
+        briefWorkspaceBtn.href = `/simulations/${encodeURIComponent(scenario.code)}/workspace`;
+        briefWorkspaceBtn.textContent = status === 'active' ? 'Open C# Workspace →' : 'Inspect Workspace →';
+      }
+    }
+
     if (!canEnroll) {
-      briefPrimaryBtn.textContent = 'Learners Only';
+      briefPrimaryBtn.hidden = true;
       briefPrimaryBtn.disabled = true;
       briefPrimaryBtn.dataset.action = '';
       return;
     }
 
+    briefPrimaryBtn.hidden = false;
+    briefPrimaryBtn.className = 'dx-btn dx-btn--sm dx-btn-mission';
+
     if (status === 'active') {
-      briefPrimaryBtn.textContent = '⏸ Pause Simulation';
+      briefPrimaryBtn.className = 'dx-btn-outline dx-btn--sm dx-btn-state-pause';
+      briefPrimaryBtn.textContent = '⏸ Pause';
       briefPrimaryBtn.disabled = false;
       briefPrimaryBtn.dataset.action = 'pause';
-      briefPrimaryBtn.classList.add('is-enrolled-paused');
     } else if (status === 'paused') {
       briefPrimaryBtn.textContent = '▶ Resume Simulation';
       briefPrimaryBtn.disabled = false;
       briefPrimaryBtn.dataset.action = 'resume';
       briefPrimaryBtn.classList.add('is-enrolled-active');
     } else if (status === 'completed') {
-      briefPrimaryBtn.textContent = '✓ Completed';
+      briefPrimaryBtn.hidden = true;
       briefPrimaryBtn.disabled = true;
       briefPrimaryBtn.dataset.action = '';
     } else {

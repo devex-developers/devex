@@ -329,6 +329,12 @@
 .dx-btn-mission .dx-arrow{display:inline-block;transition:transform .18s ease}
 .dx-btn-mission:hover .dx-arrow{transform:translateX(3px)}
 .dx-btn-mission:active{transform:translateY(2px);border-bottom-width:1px}
+a.dx-btn-workspace{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 16px;border-radius:12px;background:var(--blue);border-bottom:3px solid #0F2E9E;color:#fff!important;font-size:13px;font-weight:600;text-decoration:none!important;white-space:nowrap;transition:background .15s,transform .12s}
+a.dx-btn-workspace:hover{background:#1549B0;color:#fff!important;text-decoration:none!important}
+a.dx-btn-workspace:active{transform:translateY(2px);border-bottom-width:1px}
+a.dx-btn-workspace[hidden]{display:none!important}
+.dx-btn-brief-ghost{height:36px;padding:0 14px;border-radius:10px;border:1px solid #D2DAE8;background:#fff;color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.dx-btn-brief-ghost:hover{background:#F3F5F9;border-color:#B7C7E2}
 .dx-catalog-empty{text-align:center;padding:48px 24px}
 .dx-catalog-empty .dx-muted{margin:6px auto 18px}
 
