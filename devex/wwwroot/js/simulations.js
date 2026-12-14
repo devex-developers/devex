@@ -59,9 +59,27 @@
 
   let debounceTimer = null;
   let toastTimer = null;
+  let activeTimerInterval = null;
   let activeRequestId = 0;
   let currentModalScenario = null;
   let mutationInFlight = false;
+
+  function stopActiveTimer() {
+    if (activeTimerInterval !== null) {
+      clearInterval(activeTimerInterval);
+      activeTimerInterval = null;
+    }
+  }
+
+  function getLiveElapsedSeconds(enrollment) {
+    if (!enrollment) return 0;
+    const base = Math.max(0, Number(enrollment.elapsedSeconds) || 0);
+    if (enrollment.status !== 'active') return base;
+    const anchor = Date.parse(enrollment.resumedAt || enrollment.startedAt || '');
+    if (Number.isNaN(anchor)) return base;
+    const delta = Math.max(0, Math.floor((Date.now() - anchor) / 1000));
+    return base + delta;
+  }
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -476,6 +494,7 @@
 
   function renderDialogEnrollmentState(scenario) {
     if (!briefPrimaryBtn || !briefStateBanner) return;
+    stopActiveTimer();
 
     const enrollment = scenario ? scenario.enrollment : null;
     const status = enrollment ? enrollment.status : '';
@@ -496,29 +515,6 @@
     if (enrollment && status) {
       briefStateBanner.hidden = false;
       briefStateBanner.classList.add(`dx-enrollment-banner--${status}`);
-      const parts = [];
-      if (status === 'active') {
-        if (enrollment.resumedAt) {
-          parts.push(`Resumed ${formatTimestamp(enrollment.resumedAt)}`);
-        } else if (enrollment.startedAt) {
-          parts.push(`Started ${formatTimestamp(enrollment.startedAt)}`);
-        }
-      } else if (status === 'paused') {
-        if (enrollment.pausedAt) {
-          parts.push(`Paused ${formatTimestamp(enrollment.pausedAt)}`);
-        }
-      } else if (status === 'completed') {
-        if (enrollment.completedAt) {
-          parts.push(`Completed ${formatTimestamp(enrollment.completedAt)}`);
-        }
-      }
-
-      if (enrollment.elapsedSeconds > 0) {
-        parts.push(`Active time: ${formatDuration(enrollment.elapsedSeconds)}`);
-      }
-      if (enrollment.pauseCount > 0) {
-        parts.push(enrollment.pauseCount === 1 ? 'Paused 1 time' : `Paused ${enrollment.pauseCount} times`);
-      }
 
       const stateTitle = status === 'active'
         ? (enrollment.resumedAt ? 'Simulation Resumed & Active' : 'Simulation Active')
@@ -527,8 +523,53 @@
           : 'Simulation Completed';
 
       briefStateBanner.appendChild(el('strong', null, stateTitle));
-      if (parts.length > 0) {
-        briefStateBanner.appendChild(el('span', 'dx-enrollment-banner-meta', parts.join(' · ')));
+
+      const metaSpan = el('span', 'dx-enrollment-banner-meta');
+      const staticPrefix = [];
+      if (status === 'active') {
+        if (enrollment.resumedAt) {
+          staticPrefix.push(`Resumed ${formatTimestamp(enrollment.resumedAt)}`);
+        } else if (enrollment.startedAt) {
+          staticPrefix.push(`Started ${formatTimestamp(enrollment.startedAt)}`);
+        }
+      } else if (status === 'paused') {
+        if (enrollment.pausedAt) {
+          staticPrefix.push(`Paused ${formatTimestamp(enrollment.pausedAt)}`);
+        }
+      } else if (status === 'completed') {
+        if (enrollment.completedAt) {
+          staticPrefix.push(`Completed ${formatTimestamp(enrollment.completedAt)}`);
+        }
+      }
+
+      const staticSuffix = [];
+      if (enrollment.pauseCount > 0) {
+        staticSuffix.push(enrollment.pauseCount === 1 ? 'Paused 1 time' : `Paused ${enrollment.pauseCount} times`);
+      }
+
+      const updateMetaText = () => {
+        const parts = [...staticPrefix];
+        const elapsed = getLiveElapsedSeconds(enrollment);
+        if (status === 'active' || elapsed > 0) {
+          parts.push(`Active time: ${formatDuration(elapsed)}`);
+        }
+        parts.push(...staticSuffix);
+        metaSpan.textContent = parts.join(' · ');
+      };
+
+      updateMetaText();
+      if (metaSpan.textContent) {
+        briefStateBanner.appendChild(metaSpan);
+      }
+
+      if (status === 'active' && dialog && dialog.open) {
+        activeTimerInterval = setInterval(() => {
+          if (!dialog.open || !currentModalScenario || currentModalScenario.code !== scenario.code) {
+            stopActiveTimer();
+            return;
+          }
+          updateMetaText();
+        }, 1000);
       }
     } else if (!canEnroll) {
       briefStateBanner.hidden = false;
@@ -862,6 +903,7 @@
     dialog.addEventListener('click', e => {
       if (e.target === dialog) dialog.close();
     });
+    dialog.addEventListener('close', stopActiveTimer);
   }
 
   if (carouselPrev) {
