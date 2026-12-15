@@ -11,7 +11,14 @@
     return n;
   }
 
-  const res = await dx.api('GET', '/api/enrollments');
+  let res;
+  try {
+    res = await dx.api('GET', '/api/enrollments');
+  } catch {
+    body.textContent = '';
+    body.appendChild(el('p', 'dx-muted', 'We could not load your progress right now.'));
+    return;
+  }
   body.textContent = '';
   if (res.status === 404) {
     const p = el('p', 'dx-muted', 'Your simulation progress will show up here once you start a simulation. ');
