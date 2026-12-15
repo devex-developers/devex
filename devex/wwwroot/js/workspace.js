@@ -407,6 +407,20 @@
     renderFileTabs();
   }
 
+  function stepFileTab(delta) {
+    const paths = Array.from(fileState.keys());
+    if (paths.length <= 1) return;
+    const idx = Math.max(0, paths.indexOf(activePath));
+    const nextIdx = (idx + delta + paths.length) % paths.length;
+    selectFile(paths[nextIdx]);
+  }
+
+  function selectFileByIndex(oneBasedIndex) {
+    const paths = Array.from(fileState.keys());
+    const target = paths[oneBasedIndex - 1];
+    if (target) selectFile(target);
+  }
+
   function switchLeftTab(tabName) {
     leftTabs.forEach(t => {
       const active = t.dataset.leftTab === tabName;
@@ -837,6 +851,12 @@
         editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
           saveNow();
         });
+        editor.addCommand(monaco.KeyMod.WinCtrl | monaco.KeyMod.Alt | monaco.KeyCode.LeftArrow, () => {
+          stepFileTab(-1);
+        });
+        editor.addCommand(monaco.KeyMod.WinCtrl | monaco.KeyMod.Alt | monaco.KeyCode.RightArrow, () => {
+          stepFileTab(1);
+        });
         editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
           executeAction(`/api/workspace/${encodeURIComponent(scenarioCode)}/run`, false);
         });
@@ -1008,6 +1028,30 @@
   // (Standard editing shortcuts — Undo ⌘Z, Redo ⇧⌘Z/Ctrl+Y, Copy/Cut/Paste ⌘C/X/V,
   //  Select All ⌘A, Find/Replace ⌘F/⌥⌘F, Comment ⌘/ — are natively handled by Monaco.)
   document.addEventListener('keydown', e => {
+    // Ctrl + Option/Alt + Left/Right: previous / next file tab (VS Code Web / Firebase Studio)
+    if (e.ctrlKey && e.altKey && !e.metaKey && !e.shiftKey) {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stepFileTab(-1);
+        return;
+      }
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stepFileTab(1);
+        return;
+      }
+    }
+
+    // Option/Alt + 1..9: jump directly to file tab 1..9 (uses e.code for macOS Option compatibility)
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && /^Digit[1-9]$/.test(e.code)) {
+      const idx = Number(e.code.slice(5));
+      if (idx <= fileState.size) {
+        e.preventDefault();
+        selectFileByIndex(idx);
+      }
+      return;
+    }
+
     if (!(e.ctrlKey || e.metaKey)) return;
     const key = e.key.toLowerCase();
 
