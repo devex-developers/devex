@@ -2,9 +2,14 @@
   const form = document.getElementById('catalog-filters');
   if (!form) return;
 
+  const heroEl = document.querySelector('.dx-quest-hero');
+  const canEnroll = heroEl ? heroEl.dataset.canEnroll === 'true' : true;
+
   const searchInput = document.getElementById('catalog-search');
   const difficultyInput = document.getElementById('catalog-difficulty');
+  const statusInput = document.getElementById('catalog-status');
   const difficultyTabs = Array.from(document.querySelectorAll('[data-difficulty-tab]'));
+  const statusToggleBtns = Array.from(document.querySelectorAll('[data-status-toggle]'));
   const skillsWrap = document.getElementById('catalog-skills');
   const skillsBtn = document.getElementById('catalog-skills-btn');
   const skillsLabel = document.getElementById('catalog-skills-label');
@@ -15,9 +20,10 @@
   const emptyResetBtn = document.getElementById('catalog-empty-reset');
   const countEl = document.getElementById('catalog-count');
   const activeCountEl = document.getElementById('catalog-active-count');
+  const pausedCountEl = document.getElementById('catalog-paused-count');
   const heroRandomBtn = document.getElementById('hero-random-quest');
-  const heroActiveToggle = document.getElementById('hero-active-toggle');
   const heroActiveNum = document.getElementById('hero-active-num');
+  const heroPausedNum = document.getElementById('hero-paused-num');
   const hudShowAllBtn = document.getElementById('hud-show-all');
   const hudXpFill = document.getElementById('hud-xp-fill');
   const hudXpLabel = document.getElementById('hud-xp-label');
@@ -37,11 +43,15 @@
   const briefTitle = document.getElementById('brief-title');
   const briefSubtitle = document.getElementById('brief-subtitle');
   const briefBadges = document.getElementById('brief-badges');
+  const briefStateBanner = document.getElementById('brief-state-banner');
   const briefBody = document.getElementById('brief-body');
   const briefReward = document.getElementById('brief-reward');
-  const briefAcceptBtn = document.getElementById('brief-accept-btn');
+  const briefDropBtn = document.getElementById('brief-drop-btn');
+  const briefWorkspaceBtn = document.getElementById('brief-workspace-btn');
+  const briefPrimaryBtn = document.getElementById('brief-primary-btn');
   const briefClose = document.getElementById('brief-close');
   const toastEl = document.getElementById('quest-toast');
+  const toastIcon = document.getElementById('quest-toast-icon');
   const toastTitle = document.getElementById('quest-toast-title');
   const toastMsg = document.getElementById('quest-toast-msg');
   const carouselNav = document.getElementById('carousel-nav');
@@ -49,89 +59,28 @@
   const carouselNext = document.getElementById('carousel-next');
   const carouselDots = document.getElementById('carousel-dots');
 
-  const PINNED_KEY = 'devex_pinned_quests_v1';
   let debounceTimer = null;
   let toastTimer = null;
+  let activeTimerInterval = null;
   let activeRequestId = 0;
-  let currentModalCode = null;
-  let activeOnlyFilter = false;
+  let currentModalScenario = null;
+  let mutationInFlight = false;
 
-  function getPinnedSet() {
-    try {
-      const raw = localStorage.getItem(PINNED_KEY);
-      return new Set(raw ? JSON.parse(raw) : []);
-    } catch {
-      return new Set();
+  function stopActiveTimer() {
+    if (activeTimerInterval !== null) {
+      clearInterval(activeTimerInterval);
+      activeTimerInterval = null;
     }
   }
 
-  function savePinnedSet(set) {
-    try {
-      localStorage.setItem(PINNED_KEY, JSON.stringify(Array.from(set)));
-    } catch { /* ignore storage errors */ }
-  }
-
-  function syncPinnedBadges() {
-    const pinned = getPinnedSet();
-    let pinnedXp = 0;
-    document.querySelectorAll('.dx-scenario-card').forEach(card => {
-      const code = card.dataset.code;
-      const isPinned = pinned.has(code);
-      if (isPinned) {
-        pinnedXp += parseInt(card.dataset.xp || '0', 10) || 0;
-      }
-      card.classList.toggle('is-pinned', isPinned);
-      const badge = card.querySelector('[data-pinned-badge]');
-      if (badge) badge.hidden = !isPinned;
-      const cta = card.querySelector('[data-view-brief]');
-      if (cta && cta.firstChild && cta.firstChild.nodeType === Node.TEXT_NODE) {
-        cta.firstChild.nodeValue = isPinned ? 'Active · Brief ' : 'Accept quest ';
-      }
-    });
-
-    if (activeCountEl) activeCountEl.textContent = `★ ${pinned.size} Active`;
-    if (heroActiveNum) heroActiveNum.textContent = String(pinned.size);
-    const level = 1 + Math.floor(pinnedXp / 500);
-    const levelProgress = pinnedXp === 0 ? 12 : Math.max(12, Math.round(((pinnedXp % 500) / 500) * 100) || 100);
-    if (hudXpFill) hudXpFill.style.width = `${levelProgress}%`;
-    if (hudXpLabel) hudXpLabel.textContent = `${pinnedXp} XP`;
-    if (hudPlayerLvl) hudPlayerLvl.textContent = `LVL ${level}`;
-    if (hudAvatarLvl) hudAvatarLvl.textContent = String(level);
-
-    applyActiveOnlyFilter();
-  }
-
-  function applyActiveOnlyFilter() {
-    const pinned = getPinnedSet();
-    const cards = Array.from(gridEl.querySelectorAll('.dx-scenario-card'));
-    let visibleCount = 0;
-    cards.forEach(card => {
-      const show = !activeOnlyFilter || pinned.has(card.dataset.code);
-      card.hidden = !show;
-      if (show) visibleCount++;
-    });
-
-    if (heroActiveToggle) heroActiveToggle.setAttribute('aria-pressed', String(activeOnlyFilter));
-    if (activeCountEl) activeCountEl.setAttribute('aria-pressed', String(activeOnlyFilter));
-    if (emptyEl) emptyEl.hidden = visibleCount > 0;
-    gridEl.scrollTo({ left: 0, behavior: 'auto' });
-    updateCarouselControls();
-    updateClearVisibility();
-  }
-
-  function showQuestToast(title, msg) {
-    if (!toastEl) return;
-    if (toastTitle) toastTitle.textContent = title;
-    if (toastMsg) toastMsg.textContent = msg;
-    toastEl.hidden = false;
-    toastEl.classList.remove('is-show');
-    void toastEl.offsetWidth;
-    toastEl.classList.add('is-show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      toastEl.classList.remove('is-show');
-      toastEl.hidden = true;
-    }, 3200);
+  function getLiveElapsedSeconds(enrollment) {
+    if (!enrollment) return 0;
+    const base = Math.max(0, Number(enrollment.elapsedSeconds) || 0);
+    if (enrollment.status !== 'active') return base;
+    const anchor = Date.parse(enrollment.resumedAt || enrollment.startedAt || '');
+    if (Number.isNaN(anchor)) return base;
+    const delta = Math.max(0, Math.floor((Date.now() - anchor) / 1000));
+    return base + delta;
   }
 
   function el(tag, className, text) {
@@ -153,6 +102,53 @@
     return 1;
   }
 
+  function formatDuration(seconds) {
+    const total = Math.max(0, Math.floor(seconds || 0));
+    if (total < 60) return `${total}s`;
+    const mins = Math.floor(total / 60);
+    const remSec = total % 60;
+    if (mins < 60) return remSec > 0 ? `${mins}m ${remSec}s` : `${mins}m`;
+    const hrs = Math.floor(mins / 60);
+    const remMin = mins % 60;
+    return remMin > 0 ? `${hrs}h ${remMin}m` : `${hrs}h`;
+  }
+
+  function formatTimestamp(iso) {
+    if (!iso) return '';
+    const dt = new Date(iso);
+    if (Number.isNaN(dt.getTime())) return '';
+    return dt.toLocaleString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit'
+    });
+  }
+
+  function getEnrollmentBadgeMeta(enrollment) {
+    if (!enrollment || !enrollment.status) return null;
+    if (enrollment.status === 'active') {
+      const isResumed = Boolean(enrollment.resumedAt);
+      return {
+        label: isResumed ? '★ Active · Resumed' : '★ Active',
+        className: 'dx-enrollment-badge dx-enrollment-badge--active'
+      };
+    }
+    if (enrollment.status === 'paused') {
+      return {
+        label: '⏸ Paused',
+        className: 'dx-enrollment-badge dx-enrollment-badge--paused'
+      };
+    }
+    if (enrollment.status === 'completed') {
+      return {
+        label: '✓ Completed',
+        className: 'dx-enrollment-badge dx-enrollment-badge--completed'
+      };
+    }
+    return null;
+  }
+
   function createDifficultyBadge(level) {
     const badge = el('span', `dx-badge dx-badge--${level}`);
     const pips = el('span', 'dx-pips');
@@ -166,12 +162,36 @@
     return badge;
   }
 
+  function showQuestToast(title, msg, icon) {
+    if (!toastEl) return;
+    if (toastIcon && icon) toastIcon.textContent = icon;
+    if (toastTitle) toastTitle.textContent = title;
+    if (toastMsg) toastMsg.textContent = msg;
+    toastEl.hidden = false;
+    toastEl.classList.remove('is-show');
+    void toastEl.offsetWidth;
+    toastEl.classList.add('is-show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastEl.classList.remove('is-show');
+      toastEl.hidden = true;
+    }, 3400);
+  }
+
   function setDifficulty(value) {
     difficultyInput.value = value;
     difficultyTabs.forEach(tab => {
       const active = tab.dataset.difficultyTab === value;
       tab.classList.toggle('is-active', active);
       tab.setAttribute('aria-pressed', String(active));
+    });
+  }
+
+  function setEnrollmentStatusFilter(value) {
+    if (statusInput) statusInput.value = value;
+    statusToggleBtns.forEach(btn => {
+      const pressed = btn.dataset.statusToggle === value;
+      btn.setAttribute('aria-pressed', String(pressed));
     });
   }
 
@@ -191,7 +211,12 @@
   }
 
   function updateClearVisibility() {
-    const hasFilter = Boolean(activeOnlyFilter || searchInput.value.trim() || difficultyInput.value || getSelectedSkills().length > 0);
+    const hasFilter = Boolean(
+      (statusInput && statusInput.value) ||
+      searchInput.value.trim() ||
+      difficultyInput.value ||
+      getSelectedSkills().length > 0
+    );
     if (clearBtn) clearBtn.hidden = !hasFilter;
   }
 
@@ -199,15 +224,38 @@
     const params = new URLSearchParams();
     if (searchInput.value.trim()) params.set('q', searchInput.value.trim());
     if (difficultyInput.value) params.set('difficulty', difficultyInput.value);
+    if (statusInput && statusInput.value) params.set('status', statusInput.value);
     getSelectedSkills().forEach(sk => params.append('skill', sk));
     const qs = params.toString();
     history.replaceState(null, '', qs ? `/simulations?${qs}` : '/simulations');
   }
 
+  function updateEnrollmentHud(activeCount, pausedCount, earnedXp) {
+    if (heroActiveNum) heroActiveNum.textContent = String(activeCount);
+    if (heroPausedNum) heroPausedNum.textContent = String(pausedCount);
+    if (activeCountEl) activeCountEl.textContent = `★ ${activeCount} Active`;
+    if (pausedCountEl) pausedCountEl.textContent = `⏸ ${pausedCount} Paused`;
+
+    const xp = Math.max(0, Number(earnedXp) || 0);
+    const level = 1 + Math.floor(xp / 500);
+    const levelProgress = Math.round(((xp % 500) / 500) * 100);
+    if (hudXpFill) hudXpFill.style.width = `${levelProgress}%`;
+    if (hudXpLabel) hudXpLabel.textContent = `${xp} XP`;
+    if (hudPlayerLvl) hudPlayerLvl.textContent = `LVL ${level}`;
+    if (hudAvatarLvl) hudAvatarLvl.textContent = String(level);
+  }
+
   function buildScenarioCard(s, index) {
-    const article = el('article', `dx-scenario-card dx-scenario-card--${s.difficultyLevel}`);
+    const enrollment = s.enrollment || null;
+    const status = enrollment ? enrollment.status : '';
+    const isResumed = status === 'active' && Boolean(enrollment.resumedAt);
+    const stateClass = status ? ` is-enrolled-${status}` : '';
+
+    const article = el('article', `dx-scenario-card dx-scenario-card--${s.difficultyLevel}${stateClass}`);
     article.dataset.code = s.code;
     article.dataset.xp = String(s.xpReward || 0);
+    article.dataset.enrollmentStatus = status;
+    article.dataset.resumed = String(isResumed);
     article.style.setProperty('--card-i', String(index));
 
     const pips = difficultyPips(s.difficultyLevel);
@@ -224,10 +272,14 @@
     const badges = el('div', 'dx-card-badges');
     badges.appendChild(createDifficultyBadge(s.difficultyLevel));
     badges.appendChild(el('span', 'dx-time-pill', `⏱ ${s.estimatedMinutes} min`));
-    const pinnedBadge = el('span', 'dx-pinned-badge', '★ Active');
-    pinnedBadge.dataset.pinnedBadge = s.code;
-    pinnedBadge.hidden = !getPinnedSet().has(s.code);
-    badges.appendChild(pinnedBadge);
+
+    const badgeMeta = getEnrollmentBadgeMeta(enrollment);
+    if (badgeMeta) {
+      const stateBadge = el('span', badgeMeta.className, badgeMeta.label);
+      stateBadge.dataset.enrollmentBadge = s.code;
+      badges.appendChild(stateBadge);
+    }
+
     top.appendChild(badges);
     top.appendChild(el('span', 'dx-xp-pill', `★ +${s.xpReward} XP`));
     content.appendChild(top);
@@ -276,15 +328,50 @@
 
     const foot = el('div', 'dx-card-foot');
     foot.appendChild(el('span', 'dx-source-pill', s.sourceType === 'community' ? 'Community' : 'Built-in'));
-    const viewBtn = el('button', 'dx-btn dx-btn--sm dx-btn-mission');
-    viewBtn.type = 'button';
-    viewBtn.dataset.viewBrief = s.code;
-    viewBtn.appendChild(document.createTextNode('Accept quest '));
-    const arrow = el('span', 'dx-arrow', '→');
-    arrow.setAttribute('aria-hidden', 'true');
-    viewBtn.appendChild(arrow);
-    foot.appendChild(viewBtn);
 
+    const actions = el('div', 'dx-card-actions');
+    if (canEnroll && status === 'active') {
+      const pauseBtn = el('button', 'dx-btn-outline dx-btn--sm dx-btn-state-pause', '⏸ Pause');
+      pauseBtn.type = 'button';
+      pauseBtn.dataset.enrollmentAction = 'pause';
+      pauseBtn.dataset.code = s.code;
+      actions.appendChild(pauseBtn);
+
+      const briefBtn = el('button', 'dx-btn-brief-ghost', 'Brief');
+      briefBtn.type = 'button';
+      briefBtn.dataset.viewBrief = s.code;
+      actions.appendChild(briefBtn);
+
+      const ideLink = el('a', 'dx-btn-workspace');
+      ideLink.href = `/simulations/${encodeURIComponent(s.code)}/workspace`;
+      ideLink.appendChild(document.createTextNode('Continue Coding '));
+      const arrow = el('span', 'dx-arrow', '→');
+      arrow.setAttribute('aria-hidden', 'true');
+      ideLink.appendChild(arrow);
+      actions.appendChild(ideLink);
+    } else if (canEnroll && status === 'paused') {
+      const resumeBtn = el('button', 'dx-btn dx-btn--sm dx-btn-state-resume', '▶ Resume');
+      resumeBtn.type = 'button';
+      resumeBtn.dataset.enrollmentAction = 'resume';
+      resumeBtn.dataset.code = s.code;
+      actions.appendChild(resumeBtn);
+
+      const briefBtn = el('button', 'dx-btn-brief-ghost', 'Brief');
+      briefBtn.type = 'button';
+      briefBtn.dataset.viewBrief = s.code;
+      actions.appendChild(briefBtn);
+    } else {
+      const viewBtn = el('button', 'dx-btn dx-btn--sm dx-btn-mission');
+      viewBtn.type = 'button';
+      viewBtn.dataset.viewBrief = s.code;
+      viewBtn.appendChild(document.createTextNode(status === 'completed' ? 'Review ' : 'Accept quest '));
+      const arrow = el('span', 'dx-arrow', '→');
+      arrow.setAttribute('aria-hidden', 'true');
+      viewBtn.appendChild(arrow);
+      actions.appendChild(viewBtn);
+    }
+
+    foot.appendChild(actions);
     content.appendChild(foot);
     article.appendChild(content);
     return article;
@@ -300,6 +387,7 @@
     const params = new URLSearchParams();
     if (searchInput.value.trim()) params.set('q', searchInput.value.trim());
     if (difficultyInput.value) params.set('difficulty', difficultyInput.value);
+    if (statusInput && statusInput.value) params.set('status', statusInput.value);
     getSelectedSkills().forEach(sk => params.append('skill', sk));
 
     const url = params.toString() ? `/api/scenarios?${params.toString()}` : '/api/scenarios';
@@ -321,11 +409,14 @@
 
     const scenarios = res.data.scenarios || [];
     const totalCount = res.data.totalCount ?? scenarios.length;
+    const activeCount = res.data.activeEnrollmentCount ?? 0;
+    const pausedCount = res.data.pausedEnrollmentCount ?? 0;
+    const earnedXp = res.data.earnedXp ?? 0;
     const totalXp = scenarios.reduce((sum, s) => sum + (s.xpReward || 0), 0);
 
     gridEl.innerHTML = '';
     scenarios.forEach((s, idx) => gridEl.appendChild(buildScenarioCard(s, idx)));
-    syncPinnedBadges();
+    updateEnrollmentHud(activeCount, pausedCount, earnedXp);
     gridEl.scrollTo({ left: 0, behavior: 'auto' });
     updateCarouselControls();
 
@@ -404,28 +495,225 @@
   }
 
   function resetFilters() {
-    activeOnlyFilter = false;
     searchInput.value = '';
     setDifficulty('');
+    setEnrollmentStatusFilter('');
     skillCheckboxes.forEach(cb => { cb.checked = false; });
     fetchCatalog();
   }
 
-  function updateAcceptButton() {
-    if (!briefAcceptBtn || !currentModalCode) return;
-    const isPinned = getPinnedSet().has(currentModalCode);
-    briefAcceptBtn.textContent = isPinned ? '★ Active Quest (Unpin)' : 'Accept & Pin Quest →';
-    briefAcceptBtn.classList.toggle('is-pinned', isPinned);
+  function renderDialogEnrollmentState(scenario) {
+    if (!briefPrimaryBtn || !briefStateBanner) return;
+    stopActiveTimer();
+
+    const enrollment = scenario ? scenario.enrollment : null;
+    const status = enrollment ? enrollment.status : '';
+
+    const existingHeaderBadge = briefBadges ? briefBadges.querySelector('[data-dialog-enrollment-badge]') : null;
+    if (existingHeaderBadge) existingHeaderBadge.remove();
+
+    const badgeMeta = getEnrollmentBadgeMeta(enrollment);
+    if (badgeMeta && briefBadges) {
+      const badge = el('span', badgeMeta.className, badgeMeta.label);
+      badge.dataset.dialogEnrollmentBadge = 'true';
+      briefBadges.appendChild(badge);
+    }
+
+    briefStateBanner.innerHTML = '';
+    briefStateBanner.className = 'dx-enrollment-banner';
+
+    if (enrollment && status) {
+      briefStateBanner.hidden = false;
+      briefStateBanner.classList.add(`dx-enrollment-banner--${status}`);
+
+      const stateTitle = status === 'active'
+        ? (enrollment.resumedAt ? 'Simulation Resumed & Active' : 'Simulation Active')
+        : status === 'paused'
+          ? 'Simulation Paused'
+          : 'Simulation Completed';
+
+      briefStateBanner.appendChild(el('strong', null, stateTitle));
+
+      const metaSpan = el('span', 'dx-enrollment-banner-meta');
+      const staticPrefix = [];
+      if (status === 'active') {
+        if (enrollment.resumedAt) {
+          staticPrefix.push(`Resumed ${formatTimestamp(enrollment.resumedAt)}`);
+        } else if (enrollment.startedAt) {
+          staticPrefix.push(`Started ${formatTimestamp(enrollment.startedAt)}`);
+        }
+      } else if (status === 'paused') {
+        if (enrollment.pausedAt) {
+          staticPrefix.push(`Paused ${formatTimestamp(enrollment.pausedAt)}`);
+        }
+      } else if (status === 'completed') {
+        if (enrollment.completedAt) {
+          staticPrefix.push(`Completed ${formatTimestamp(enrollment.completedAt)}`);
+        }
+      }
+
+      const staticSuffix = [];
+      if (enrollment.pauseCount > 0) {
+        staticSuffix.push(enrollment.pauseCount === 1 ? 'Paused 1 time' : `Paused ${enrollment.pauseCount} times`);
+      }
+
+      const updateMetaText = () => {
+        const parts = [...staticPrefix];
+        const elapsed = getLiveElapsedSeconds(enrollment);
+        if (status === 'active' || elapsed > 0) {
+          parts.push(`Active time: ${formatDuration(elapsed)}`);
+        }
+        parts.push(...staticSuffix);
+        metaSpan.textContent = parts.join(' · ');
+      };
+
+      updateMetaText();
+      if (metaSpan.textContent) {
+        briefStateBanner.appendChild(metaSpan);
+      }
+
+      if (status === 'active' && dialog && dialog.open) {
+        activeTimerInterval = setInterval(() => {
+          if (!dialog.open || !currentModalScenario || currentModalScenario.code !== scenario.code) {
+            stopActiveTimer();
+            return;
+          }
+          updateMetaText();
+        }, 1000);
+      }
+    } else if (!canEnroll) {
+      briefStateBanner.hidden = false;
+      briefStateBanner.classList.add('dx-enrollment-banner--info');
+      briefStateBanner.appendChild(el('strong', null, 'Learner-only enrollment'));
+      briefStateBanner.appendChild(el('span', 'dx-enrollment-banner-meta', 'Administrators and content creators can preview scenarios but do not enroll in learner simulations.'));
+    } else {
+      briefStateBanner.hidden = true;
+    }
+
+    briefPrimaryBtn.classList.remove('is-enrolled-active', 'is-enrolled-paused');
+
+    if (briefDropBtn) {
+      const canDrop = canEnroll && (status === 'active' || status === 'paused');
+      briefDropBtn.hidden = !canDrop;
+      briefDropBtn.disabled = !canDrop;
+    }
+
+    if (briefWorkspaceBtn) {
+      const showWorkspace = Boolean(scenario && scenario.code && (status === 'active' || status === 'completed' || !canEnroll));
+      briefWorkspaceBtn.hidden = !showWorkspace;
+      if (showWorkspace) {
+        briefWorkspaceBtn.href = `/simulations/${encodeURIComponent(scenario.code)}/workspace`;
+        briefWorkspaceBtn.textContent = status === 'active' ? 'Open C# Workspace →' : 'Inspect Workspace →';
+      }
+    }
+
+    if (!canEnroll) {
+      briefPrimaryBtn.hidden = true;
+      briefPrimaryBtn.disabled = true;
+      briefPrimaryBtn.dataset.action = '';
+      return;
+    }
+
+    briefPrimaryBtn.hidden = false;
+    briefPrimaryBtn.className = 'dx-btn dx-btn--sm dx-btn-mission';
+
+    if (status === 'active') {
+      briefPrimaryBtn.className = 'dx-btn-outline dx-btn--sm dx-btn-state-pause';
+      briefPrimaryBtn.textContent = '⏸ Pause';
+      briefPrimaryBtn.disabled = false;
+      briefPrimaryBtn.dataset.action = 'pause';
+    } else if (status === 'paused') {
+      briefPrimaryBtn.textContent = '▶ Resume Simulation';
+      briefPrimaryBtn.disabled = false;
+      briefPrimaryBtn.dataset.action = 'resume';
+      briefPrimaryBtn.classList.add('is-enrolled-active');
+    } else if (status === 'completed') {
+      briefPrimaryBtn.hidden = true;
+      briefPrimaryBtn.disabled = true;
+      briefPrimaryBtn.dataset.action = '';
+    } else {
+      briefPrimaryBtn.textContent = 'Enroll & Start Quest →';
+      briefPrimaryBtn.disabled = false;
+      briefPrimaryBtn.dataset.action = 'enroll';
+    }
+  }
+
+  async function runEnrollmentTransition(action, code, triggerBtn) {
+    if (mutationInFlight || !code) return null;
+    mutationInFlight = true;
+    errorEl.textContent = '';
+
+    const busyLabel = action === 'pause'
+      ? 'Pausing...'
+      : action === 'resume'
+        ? 'Resuming...'
+        : action === 'drop'
+          ? 'Dropping...'
+          : 'Starting...';
+
+    if (triggerBtn) window.dx.setBusy(triggerBtn, true, busyLabel);
+
+    let res;
+    try {
+      if (action === 'enroll') {
+        res = await window.dx.api('POST', '/api/enrollments', { scenarioCode: code });
+      } else if (action === 'pause') {
+        res = await window.dx.api('POST', `/api/enrollments/${encodeURIComponent(code)}/pause`);
+      } else if (action === 'resume') {
+        res = await window.dx.api('POST', `/api/enrollments/${encodeURIComponent(code)}/resume`);
+      } else if (action === 'drop') {
+        res = await window.dx.api('POST', `/api/enrollments/${encodeURIComponent(code)}/drop`);
+      }
+    } finally {
+      mutationInFlight = false;
+      if (triggerBtn) window.dx.setBusy(triggerBtn, false);
+    }
+
+    if (!res || !res.ok || !res.data || !res.data.enrollment) {
+      const msg = (res && res.data && res.data.error) || 'Unable to update simulation state.';
+      errorEl.textContent = msg;
+      showQuestToast('State Update Failed', msg, '⚠️');
+      if (res && res.data && res.data.enrollment && currentModalScenario && currentModalScenario.code === code) {
+        currentModalScenario.enrollment = res.data.enrollment;
+        renderDialogEnrollmentState(currentModalScenario);
+      }
+      await fetchCatalog();
+      return null;
+    }
+
+    const updated = res.data.enrollment;
+    if (currentModalScenario && currentModalScenario.code === code) {
+      currentModalScenario.enrollment = action === 'drop' ? null : updated;
+      renderDialogEnrollmentState(currentModalScenario);
+    }
+
+    if (action === 'enroll') {
+      showQuestToast('Quest Started!', `${updated.scenarioTitle} is now active.`, '⚔️');
+    } else if (action === 'pause') {
+      showQuestToast('Simulation Paused', `${updated.scenarioTitle} paused. Resume anytime.`, '⏸');
+    } else if (action === 'resume') {
+      showQuestToast('Simulation Resumed!', `${updated.scenarioTitle} is active again.`, '▶');
+    } else if (action === 'drop') {
+      showQuestToast('Simulation Dropped', `You dropped out of ${updated.scenarioTitle}.`, '✕');
+    }
+
+    await fetchCatalog();
+    return updated;
   }
 
   async function openBrief(code) {
     if (!dialog) return;
-    currentModalCode = code;
+    currentModalScenario = null;
     briefBadges.innerHTML = '';
     briefTitle.textContent = 'Loading quest...';
     briefSubtitle.textContent = '';
     if (briefReward) briefReward.textContent = '';
-    updateAcceptButton();
+    if (briefStateBanner) briefStateBanner.hidden = true;
+    if (briefDropBtn) briefDropBtn.hidden = true;
+    if (briefPrimaryBtn) {
+      briefPrimaryBtn.disabled = true;
+      briefPrimaryBtn.textContent = 'Loading...';
+    }
     briefBody.innerHTML = '<p class="dx-muted">Fetching quest brief...</p>';
     dialog.showModal();
 
@@ -434,10 +722,13 @@
       briefTitle.textContent = 'Unable to load quest';
       briefBody.innerHTML = '';
       briefBody.appendChild(el('p', 'dx-form-error', (res.data && res.data.error) || 'Scenario not found.'));
+      if (briefPrimaryBtn) briefPrimaryBtn.disabled = true;
       return;
     }
 
     const s = res.data.scenario;
+    currentModalScenario = s;
+
     briefBadges.innerHTML = '';
     briefBadges.appendChild(createDifficultyBadge(s.difficultyLevel));
     briefBadges.appendChild(el('span', 'dx-xp-pill', `★ +${s.xpReward} XP`));
@@ -448,7 +739,7 @@
     briefTitle.textContent = s.title;
     briefSubtitle.textContent = `${s.roleTrack} · ⏱ ${s.estimatedMinutes} min`;
     if (briefReward) briefReward.textContent = `Reward: ★ +${s.xpReward} XP`;
-    updateAcceptButton();
+    renderDialogEnrollmentState(s);
 
     briefBody.innerHTML = '';
 
@@ -548,6 +839,15 @@
     });
   });
 
+  statusToggleBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const targetStatus = btn.dataset.statusToggle;
+      const nextStatus = statusInput && statusInput.value === targetStatus ? '' : targetStatus;
+      setEnrollmentStatusFilter(nextStatus);
+      fetchCatalog();
+    });
+  });
+
   function setSkillsMenuOpen(open) {
     if (!skillsMenu || !skillsBtn) return;
     skillsMenu.hidden = !open;
@@ -575,18 +875,11 @@
   if (clearBtn) clearBtn.addEventListener('click', resetFilters);
   if (emptyResetBtn) emptyResetBtn.addEventListener('click', resetFilters);
 
-  function toggleActiveFilter() {
-    activeOnlyFilter = !activeOnlyFilter;
-    applyActiveOnlyFilter();
-  }
-
-  if (heroActiveToggle) heroActiveToggle.addEventListener('click', toggleActiveFilter);
-  if (activeCountEl) activeCountEl.addEventListener('click', toggleActiveFilter);
   if (hudShowAllBtn) {
     hudShowAllBtn.addEventListener('click', () => {
-      if (activeOnlyFilter) {
-        activeOnlyFilter = false;
-        applyActiveOnlyFilter();
+      if (statusInput && statusInput.value) {
+        setEnrollmentStatusFilter('');
+        fetchCatalog();
       } else {
         resetFilters();
       }
@@ -617,27 +910,33 @@
       return;
     }
 
+    const stateActionBtn = e.target.closest('[data-enrollment-action]');
+    if (stateActionBtn) {
+      runEnrollmentTransition(
+        stateActionBtn.dataset.enrollmentAction,
+        stateActionBtn.dataset.code,
+        stateActionBtn
+      );
+      return;
+    }
+
     const briefBtn = e.target.closest('[data-view-brief]');
     if (briefBtn) {
       openBrief(briefBtn.dataset.viewBrief);
     }
   });
 
-  if (briefAcceptBtn) {
-    briefAcceptBtn.addEventListener('click', () => {
-      if (!currentModalCode) return;
-      const pinned = getPinnedSet();
-      const willPin = !pinned.has(currentModalCode);
-      if (willPin) pinned.add(currentModalCode);
-      else pinned.delete(currentModalCode);
-      savePinnedSet(pinned);
-      syncPinnedBadges();
-      updateAcceptButton();
-      if (willPin) {
-        showQuestToast('Quest Accepted!', `${briefTitle.textContent} pinned to your active quests.`);
-      } else {
-        showQuestToast('Quest Unpinned', `${briefTitle.textContent} removed from active quests.`);
-      }
+  if (briefDropBtn) {
+    briefDropBtn.addEventListener('click', () => {
+      if (!currentModalScenario) return;
+      runEnrollmentTransition('drop', currentModalScenario.code, briefDropBtn);
+    });
+  }
+
+  if (briefPrimaryBtn) {
+    briefPrimaryBtn.addEventListener('click', () => {
+      if (!currentModalScenario || !briefPrimaryBtn.dataset.action) return;
+      runEnrollmentTransition(briefPrimaryBtn.dataset.action, currentModalScenario.code, briefPrimaryBtn);
     });
   }
 
@@ -646,6 +945,7 @@
     dialog.addEventListener('click', e => {
       if (e.target === dialog) dialog.close();
     });
+    dialog.addEventListener('close', stopActiveTimer);
   }
 
   if (carouselPrev) {
@@ -701,6 +1001,7 @@
   });
   window.addEventListener('resize', updateCarouselControls);
 
-  syncPinnedBadges();
+  updateSkillsUi();
+  updateClearVisibility();
   updateCarouselControls();
 })();

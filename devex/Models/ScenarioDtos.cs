@@ -26,7 +26,8 @@ public sealed record ScenarioSummaryDto(
     IReadOnlyList<string> RequiredSkills,
     ScenarioCompanyContextDto CompanyContext,
     ScenarioTeamContextDto TeamContext,
-    string Overview);
+    string Overview,
+    ScenarioEnrollmentSummaryDto? Enrollment = null);
 
 public sealed record ScenarioDetailDto(
     Guid Id,
@@ -41,18 +42,25 @@ public sealed record ScenarioDetailDto(
     ScenarioCompanyContextDto CompanyContext,
     ScenarioTeamContextDto TeamContext,
     JsonElement ProjectBrief,
-    JsonElement StarterFiles);
+    JsonElement StarterFiles,
+    ScenarioEnrollmentSummaryDto? Enrollment = null);
 
 public sealed record ScenarioCatalogResponse(
     IReadOnlyList<ScenarioSummaryDto> Scenarios,
     int TotalCount,
     IReadOnlyList<string> AvailableSkills,
-    IReadOnlyList<string> AvailableRoleTracks);
+    IReadOnlyList<string> AvailableRoleTracks,
+    int ActiveEnrollmentCount = 0,
+    int PausedEnrollmentCount = 0,
+    int CompletedEnrollmentCount = 0,
+    int EarnedXp = 0);
 
 public sealed record SimulationsCatalogViewModel(
     ScenarioCatalogResponse Catalog,
     string Query,
     string Difficulty,
     IReadOnlyList<string> SelectedSkills,
+    string EnrollmentStatusFilter,
     string PlayerName,
-    string PlayerRole);
+    string PlayerRole,
+    bool CanEnroll);

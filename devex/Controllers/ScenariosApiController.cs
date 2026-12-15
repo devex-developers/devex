@@ -30,7 +30,7 @@ public sealed class ScenariosApiController : ControllerBase
 
     /// <summary>
     /// GET /api/scenarios
-    /// FR-05, FR-08: Lists published scenarios with optional search query, difficulty, skill/topic, and roleTrack filters.
+    /// FR-05, FR-07, FR-08: Lists published scenarios with optional search query, difficulty, skill/topic, roleTrack, and enrollment status filters.
     /// </summary>
     [HttpGet]
     public async Task<IActionResult> ListScenarios(
@@ -38,6 +38,7 @@ public sealed class ScenariosApiController : ControllerBase
         [FromQuery] string? difficulty,
         [FromQuery] string[]? skill,
         [FromQuery] string? roleTrack,
+        [FromQuery] string? status,
         CancellationToken ct)
     {
         if (!ScenarioService.TryParseDifficultyFilter(difficulty, out var parsedDifficulty))
@@ -51,6 +52,20 @@ public sealed class ScenariosApiController : ControllerBase
             });
         }
 
+        if (!EnrollmentService.TryParseStatusFilter(status, out var parsedStatus))
+        {
+            return JsonError("Invalid filter parameters.", StatusCodes.Status400BadRequest, new
+            {
+                fields = new Dictionary<string, string[]>
+                {
+                    ["status"] = ["Status must be one of: active, paused, completed, dropped."]
+                }
+            });
+        }
+
+        var auth = HttpContext.GetDevExAuth();
+        Guid? userId = Guid.TryParse(auth?.User.Id, out var parsedUserId) ? parsedUserId : null;
+
         try
         {
             var selectedSkills = ScenarioService.NormalizeSkillFilters(skill);
@@ -59,6 +74,8 @@ public sealed class ScenariosApiController : ControllerBase
                 parsedDifficulty,
                 selectedSkills,
                 roleTrack,
+                userId,
+                parsedStatus,
                 ct);
 
             return new JsonResult(result) { StatusCode = StatusCodes.Status200OK };
@@ -72,14 +89,17 @@ public sealed class ScenariosApiController : ControllerBase
 
     /// <summary>
     /// GET /api/scenarios/{idOrCode}
-    /// Returns full details for a single published scenario by UUID or scenario code.
+    /// Returns full details for a single published scenario by UUID or scenario code, including the caller's enrollment state.
     /// </summary>
     [HttpGet("{idOrCode}")]
     public async Task<IActionResult> GetScenario(string idOrCode, CancellationToken ct)
     {
+        var auth = HttpContext.GetDevExAuth();
+        Guid? userId = Guid.TryParse(auth?.User.Id, out var parsedUserId) ? parsedUserId : null;
+
         try
         {
-            var scenario = await _scenarioService.GetPublishedScenarioAsync(idOrCode, ct);
+            var scenario = await _scenarioService.GetPublishedScenarioAsync(idOrCode, userId, ct);
             if (scenario is null)
             {
                 return JsonError("Scenario not found.", StatusCodes.Status404NotFound);

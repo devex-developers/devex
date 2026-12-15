@@ -63,6 +63,8 @@ public sealed class ScenarioService
         DifficultyLevel? difficulty,
         IReadOnlyCollection<string>? skills,
         string? roleTrack,
+        Guid? userId = null,
+        EnrollmentStatus? enrollmentStatus = null,
         CancellationToken ct = default)
     {
         var allPublished = await _db.Scenarios
@@ -70,6 +72,31 @@ public sealed class ScenarioService
             .Where(s => s.IsPublished)
             .OrderBy(s => s.Code)
             .ToListAsync(ct);
+
+        var enrollmentsByScenario = new Dictionary<Guid, ScenarioEnrollmentSummaryDto>();
+        if (userId.HasValue)
+        {
+            var userEnrollments = await _db.SimulationEnrollments
+                .AsNoTracking()
+                .Where(e => e.UserId == userId.Value)
+                .ToListAsync(ct);
+
+            foreach (var enrollment in userEnrollments)
+            {
+                if (enrollment.Status != EnrollmentStatus.Dropped || enrollmentStatus == EnrollmentStatus.Dropped)
+                {
+                    enrollmentsByScenario[enrollment.ScenarioId] = EnrollmentService.MapSummary(enrollment);
+                }
+            }
+        }
+
+        var publishedIds = allPublished.Select(s => s.Id).ToHashSet();
+        var activeCount = enrollmentsByScenario.Count(kv => publishedIds.Contains(kv.Key) && kv.Value.Status == "active");
+        var pausedCount = enrollmentsByScenario.Count(kv => publishedIds.Contains(kv.Key) && kv.Value.Status == "paused");
+        var completedCount = enrollmentsByScenario.Count(kv => publishedIds.Contains(kv.Key) && kv.Value.Status == "completed");
+        var earnedXp = allPublished
+            .Where(s => enrollmentsByScenario.TryGetValue(s.Id, out var e) && e.Status == "completed")
+            .Sum(s => s.XpReward);
 
         var availableSkills = allPublished
             .SelectMany(s => s.RequiredSkills)
@@ -85,7 +112,8 @@ public sealed class ScenarioService
             .OrderBy(r => r, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        IEnumerable<ScenarioSummaryDto> mapped = allPublished.Select(MapSummary);
+        IEnumerable<ScenarioSummaryDto> mapped = allPublished.Select(s =>
+            MapSummary(s, enrollmentsByScenario.GetValueOrDefault(s.Id)));
 
         if (difficulty.HasValue)
         {
@@ -105,6 +133,13 @@ public sealed class ScenarioService
             mapped = mapped.Where(s => string.Equals(s.RoleTrack, trimmedTrack, StringComparison.OrdinalIgnoreCase));
         }
 
+        if (enrollmentStatus.HasValue)
+        {
+            var expectedStatus = enrollmentStatus.Value.ToDbString();
+            mapped = mapped.Where(s => s.Enrollment is not null
+                && string.Equals(s.Enrollment.Status, expectedStatus, StringComparison.OrdinalIgnoreCase));
+        }
+
         if (!string.IsNullOrWhiteSpace(query))
         {
             var term = query.Trim();
@@ -117,10 +152,17 @@ public sealed class ScenarioService
             scenarios,
             allPublished.Count,
             availableSkills,
-            availableRoleTracks);
+            availableRoleTracks,
+            activeCount,
+            pausedCount,
+            completedCount,
+            earnedXp);
     }
 
-    public async Task<ScenarioDetailDto?> GetPublishedScenarioAsync(string idOrCode, CancellationToken ct = default)
+    public async Task<ScenarioDetailDto?> GetPublishedScenarioAsync(
+        string idOrCode,
+        Guid? userId = null,
+        CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(idOrCode))
         {
@@ -144,7 +186,25 @@ public sealed class ScenarioService
                 .FirstOrDefaultAsync(s => s.IsPublished && s.Code.ToUpper() == normalizedCode, ct);
         }
 
-        return entity is null ? null : MapDetail(entity);
+        if (entity is null)
+        {
+            return null;
+        }
+
+        ScenarioEnrollmentSummaryDto? enrollmentSummary = null;
+        if (userId.HasValue)
+        {
+            var enrollment = await _db.SimulationEnrollments
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e => e.UserId == userId.Value && e.ScenarioId == entity.Id, ct);
+
+            if (enrollment is not null && enrollment.Status != EnrollmentStatus.Dropped)
+            {
+                enrollmentSummary = EnrollmentService.MapSummary(enrollment);
+            }
+        }
+
+        return MapDetail(entity, enrollmentSummary);
     }
 
     private static bool MatchesSearch(ScenarioSummaryDto s, string term)
@@ -167,7 +227,7 @@ public sealed class ScenarioService
     private static bool ContainsIgnoreCase(string? source, string term) =>
         !string.IsNullOrEmpty(source) && source.Contains(term, StringComparison.OrdinalIgnoreCase);
 
-    private static ScenarioSummaryDto MapSummary(ScenarioEntity entity)
+    private static ScenarioSummaryDto MapSummary(ScenarioEntity entity, ScenarioEnrollmentSummaryDto? enrollment)
     {
         var company = ParseCompanyContext(entity.CompanyContext);
         var team = ParseTeamContext(entity.TeamContext);
@@ -185,10 +245,11 @@ public sealed class ScenarioService
             entity.RequiredSkills,
             company,
             team,
-            overview);
+            overview,
+            enrollment);
     }
 
-    private static ScenarioDetailDto MapDetail(ScenarioEntity entity)
+    private static ScenarioDetailDto MapDetail(ScenarioEntity entity, ScenarioEnrollmentSummaryDto? enrollment)
     {
         return new ScenarioDetailDto(
             entity.Id,
@@ -203,7 +264,8 @@ public sealed class ScenarioService
             ParseCompanyContext(entity.CompanyContext),
             ParseTeamContext(entity.TeamContext),
             ParseJsonElement(entity.ProjectBrief, "{}"),
-            ParseJsonElement(entity.StarterFiles, "[]"));
+            ParseJsonElement(entity.StarterFiles, "[]"),
+            enrollment);
     }
 
     private static ScenarioCompanyContextDto ParseCompanyContext(string json)

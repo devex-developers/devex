@@ -40,10 +40,16 @@ builder.Services.AddDbContext<AppDbContext>((sp, options) =>
     var connectionString = NeonDatabase.ResolveRuntimeConnectionString(config);
     options.UseNpgsql(connectionString, AppDbContext.ConfigureNpgsql);
 });
+builder.Services.Configure<CodeExecutionOptions>(
+    builder.Configuration.GetSection(CodeExecutionOptions.SectionName));
+builder.Services.AddSingleton<CodeExecutionService>();
+builder.Services.AddSingleton<TestRunnerService>();
+
 builder.Services.AddScoped<DeveloperProfileService>();
 builder.Services.AddScoped<NeonAuthService>();
 builder.Services.AddScoped<AuthSessionService>();
 builder.Services.AddScoped<ScenarioService>();
+builder.Services.AddScoped<EnrollmentService>();
 
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {

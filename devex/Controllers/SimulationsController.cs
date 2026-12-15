@@ -12,10 +12,17 @@ namespace devex.Controllers;
 public sealed class SimulationsController : Controller
 {
     private readonly ScenarioService _scenarioService;
+    private readonly TestRunnerService _testRunnerService;
+    private readonly CodeExecutionService _executionService;
 
-    public SimulationsController(ScenarioService scenarioService)
+    public SimulationsController(
+        ScenarioService scenarioService,
+        TestRunnerService testRunnerService,
+        CodeExecutionService executionService)
     {
         _scenarioService = scenarioService;
+        _testRunnerService = testRunnerService;
+        _executionService = executionService;
     }
 
     [HttpGet("")]
@@ -24,6 +31,7 @@ public sealed class SimulationsController : Controller
         [FromQuery(Name = "q")] string? query,
         [FromQuery] string? difficulty,
         [FromQuery] string[]? skill,
+        [FromQuery] string? status,
         CancellationToken ct)
     {
         var auth = HttpContext.GetDevExAuth();
@@ -36,12 +44,19 @@ public sealed class SimulationsController : Controller
             ? (parsedDifficulty?.ToString().ToLowerInvariant() ?? string.Empty)
             : string.Empty;
 
+        var normalizedStatus = EnrollmentService.TryParseStatusFilter(status, out var parsedStatus)
+            ? (parsedStatus?.ToString().ToLowerInvariant() ?? string.Empty)
+            : string.Empty;
+
         var selectedSkills = ScenarioService.NormalizeSkillFilters(skill);
+        Guid? userId = Guid.TryParse(auth.User.Id, out var parsedUserId) ? parsedUserId : null;
         var catalog = await _scenarioService.ListPublishedScenariosAsync(
             query,
             parsedDifficulty,
             selectedSkills,
             roleTrack: null,
+            userId: userId,
+            enrollmentStatus: parsedStatus,
             ct);
 
         var roleLabel = auth.Profile.Role switch
@@ -56,8 +71,43 @@ public sealed class SimulationsController : Controller
             query?.Trim() ?? string.Empty,
             normalizedDifficulty,
             selectedSkills,
+            normalizedStatus,
             auth.Profile.DisplayName,
-            roleLabel);
+            roleLabel,
+            string.Equals(auth.Profile.Role, UserRoles.Learner, StringComparison.Ordinal));
+
+        return View(vm);
+    }
+
+    [HttpGet("{code}/workspace")]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public async Task<IActionResult> Workspace(string code, CancellationToken ct)
+    {
+        var auth = HttpContext.GetDevExAuth();
+        if (auth is null)
+        {
+            var returnUrl = Uri.EscapeDataString($"/simulations/{code}/workspace");
+            return Redirect($"/auth/sign-in?returnUrl={returnUrl}");
+        }
+
+        Guid? userId = Guid.TryParse(auth.User.Id, out var parsedUserId) ? parsedUserId : null;
+        var scenario = await _scenarioService.GetPublishedScenarioAsync(code, userId, ct);
+        if (scenario is null)
+        {
+            return NotFound();
+        }
+
+        var files = _testRunnerService.LoadStarterFiles(scenario);
+        var tests = _testRunnerService.GetScenarioTestMetadata(scenario.Code);
+        var status = _executionService.GetStatus();
+
+        var vm = new WorkspaceViewModel(
+            scenario,
+            files,
+            tests,
+            status,
+            auth.Profile.DisplayName,
+            auth.User.Id);
 
         return View(vm);
     }
