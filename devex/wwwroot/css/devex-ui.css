@@ -88,6 +88,7 @@
 .dx-nav-link.is-active{background:var(--blue-soft);color:var(--ink)!important;font-weight:600!important}
 .dx-nav-link.is-active .dx-nav-ico{color:var(--blue)}
 .dx-logout-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;white-space:nowrap}
+.dx-app.is-side-init .dx-side,.dx-app.is-side-init .dx-side *{transition:none!important}
 .dx-app.is-side-collapsed .dx-side{width:70px;padding:20px 11px;overflow:visible;z-index:20}
 .dx-app.is-side-collapsed .dx-side-head{flex-direction:column;gap:10px;padding:2px 0 18px}
 .dx-app.is-side-collapsed .dx-logo-text,

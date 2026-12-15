@@ -104,6 +104,10 @@
       toggle.title = initialCollapsed ? 'Expand sidebar (Ctrl/Cmd + B)' : 'Collapse sidebar (Ctrl/Cmd + B)';
     } catch { /* ignore */ }
 
+    if (shell.classList.contains('is-side-init')) {
+      requestAnimationFrame(() => requestAnimationFrame(() => shell.classList.remove('is-side-init')));
+    }
+
     toggle.addEventListener('click', () => apply(!shell.classList.contains('is-side-collapsed')));
 
     document.addEventListener('keydown', e => {

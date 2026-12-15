@@ -15,6 +15,14 @@
     <div class="dx-app @(isFullBleed ? "dx-app--workspace" : "")" id="dx-app-shell">
         @if (!isFullBleed)
         {
+        <script>
+            try {
+                if (localStorage.getItem('devex:ui:sideCollapsed') === '1') {
+                    var s = document.getElementById('dx-app-shell');
+                    if (s) s.classList.add('is-side-collapsed', 'is-side-init');
+                }
+            } catch (e) {}
+        </script>
         <aside class="dx-side" id="dx-app-sidebar">
             <div class="dx-side-top">
                 <div class="dx-side-head">
