@@ -35,18 +35,17 @@
     </div>
     <div class="dx-quest-hero-inner">
         <div class="dx-quest-hero-main">
-            <span class="dx-quest-eyebrow">⚔️ Quest Board</span>
             <h1 class="dx-h1">Simulations</h1>
-            <p class="dx-quest-sub">Accept real-world engineering quests, team up with simulated squads, pause when you need a break, and resume right where you left off.</p>
+            <p class="dx-quest-sub">Accept real-world tickets, team up with simulated teams, pause when you need a break, and resume right where you left off.</p>
             <div class="dx-hero-actions">
                 <button type="button" class="dx-hero-btn dx-hero-btn--primary" id="hero-random-quest">
-                    <span aria-hidden="true">🎲</span> Random Quest
+                    🎲 Random Quest
                 </button>
                 <button type="button" class="dx-hero-btn dx-hero-btn--ghost" id="hero-active-toggle" data-status-toggle="active" aria-pressed="@(isActiveFilter ? "true" : "false")">
-                    <span aria-hidden="true">★</span> Active (<span id="hero-active-num">@Model.Catalog.ActiveEnrollmentCount</span>)
+                    Active (@Model.Catalog.ActiveEnrollmentCount)
                 </button>
                 <button type="button" class="dx-hero-btn dx-hero-btn--ghost dx-hero-btn--paused" id="hero-paused-toggle" data-status-toggle="paused" aria-pressed="@(isPausedFilter ? "true" : "false")">
-                    <span aria-hidden="true">⏸</span> Paused (<span id="hero-paused-num">@Model.Catalog.PausedEnrollmentCount</span>)
+                    Paused (@Model.Catalog.PausedEnrollmentCount)
                 </button>
             </div>
         </div>
@@ -55,14 +54,13 @@
             <div class="dx-player-top">
                 <a href="/profile" class="dx-player-avatar-wrap" title="View your profile">
                     <div class="dx-player-avatar">@initials</div>
-                    <span class="dx-avatar-lvl" id="hud-avatar-lvl">@playerLevel</span>
                 </a>
                 <div class="dx-player-meta">
                     <div class="dx-player-name-row">
                         <a href="/profile" class="dx-player-name">@Model.PlayerName</a>
                         <span class="dx-player-lvl" id="hud-player-lvl">LVL @playerLevel</span>
                     </div>
-                    <span class="dx-player-role">@Model.PlayerRole · Apprentice</span>
+                    <span class="dx-player-role">@Model.PlayerRole</span>
                     <div class="dx-xp-bar-wrap" title="Experience earned from completed quests">
                         <div class="dx-xp-bar" aria-hidden="true"><i id="hud-xp-fill" style="width: @(levelProgress)%"></i></div>
                         <span class="dx-xp-bar-lbl" id="hud-xp-label">@earnedXp XP</span>
@@ -73,9 +71,7 @@
                 <button type="button" class="dx-hud-link" id="hud-show-all" title="Show all quests">
                     <strong id="catalog-count" role="status" aria-live="polite">@scenarios.Count / @Model.Catalog.TotalCount</strong> Quests
                 </button>
-                <button type="button" class="dx-hud-active-btn" id="catalog-active-count" data-status-toggle="active" aria-pressed="@(isActiveFilter ? "true" : "false")" title="Filter to active quests">★ @Model.Catalog.ActiveEnrollmentCount Active</button>
-                <button type="button" class="dx-hud-paused-btn" id="catalog-paused-count" data-status-toggle="paused" aria-pressed="@(isPausedFilter ? "true" : "false")" title="Filter to paused quests">⏸ @Model.Catalog.PausedEnrollmentCount Paused</button>
-                <span class="dx-hud-xp" id="catalog-xp">★ +@totalXp XP Bounty</span>
+                <span class="dx-hud-xp" id="catalog-xp">+ @totalXp XP Bounty</span>
             </div>
         </div>
     </div>
@@ -95,7 +91,7 @@
                 name="q"
                 type="search"
                 value="@Model.Query"
-                placeholder="Search quests, companies, squads, or skills..."
+                placeholder="Search quests, companies, or skills..."
                 aria-label="Search scenarios"
                 autocomplete="off" />
         </div>
@@ -161,10 +157,9 @@
 <div class="dx-carousel" id="quest-carousel" aria-roledescription="carousel" aria-label="Quest catalog">
     <div class="dx-carousel-head" @(scenarios.Count == 0 ? "hidden" : null)>
         <div class="dx-carousel-head-left">
-            <h2 class="dx-carousel-title">⚔️ Quest Deck</h2>
+            <h2 class="dx-carousel-title">Task Board</h2>
             <span class="dx-carousel-range" id="carousel-range" aria-live="polite"></span>
         </div>
-        <span class="dx-carousel-hint" id="carousel-hint">Use ← → keys or swipe</span>
     </div>
     <div class="dx-carousel-viewport" id="carousel-viewport">
         <div id="catalog-grid" class="dx-catalog-carousel" tabindex="0" aria-label="Quest cards">
@@ -189,7 +184,6 @@
                 3 => "III",
                 _ => "I"
             };
-            var sourceLabel = s.SourceType == "community" ? "Community" : "Built-in";
             var enrollmentStatus = s.Enrollment?.Status ?? string.Empty;
             var isResumed = enrollmentStatus == "active" && s.Enrollment?.ResumedAt is not null;
             var cardStateClass = enrollmentStatus switch
@@ -197,14 +191,6 @@
                 "active" => "is-enrolled-active",
                 "paused" => "is-enrolled-paused",
                 "completed" => "is-enrolled-completed",
-                _ => string.Empty
-            };
-            var badgeText = enrollmentStatus switch
-            {
-                "active" when isResumed => "★ Active · Resumed",
-                "active" => "★ Active",
-                "paused" => "⏸ Paused",
-                "completed" => "✓ Completed",
                 _ => string.Empty
             };
             var badgeClass = enrollmentStatus switch
@@ -230,12 +216,8 @@
                                 </span>@diffLabel
                             </span>
                             <span class="dx-time-pill">⏱ @s.EstimatedMinutes min</span>
-                            @if (!string.IsNullOrEmpty(enrollmentStatus))
-                            {
-                                <span class="@badgeClass" data-enrollment-badge="@s.Code">@badgeText</span>
-                            }
                         </div>
-                        <span class="dx-xp-pill">★ +@s.XpReward XP</span>
+                        <span class="dx-xp-pill">+ @s.XpReward XP</span>
                     </div>
 
                     <div class="dx-card-head">
@@ -249,7 +231,7 @@
 
                     <div class="dx-context-strip">
                         <div class="dx-context-row">
-                            <span class="dx-context-k">🏢 Company</span>
+                            <span class="dx-context-k">Company</span>
                             <span class="dx-context-v">
                                 <strong>@s.CompanyContext.Name</strong>
                                 <span class="dx-dot">·</span>
@@ -257,7 +239,7 @@
                             </span>
                         </div>
                         <div class="dx-context-row">
-                            <span class="dx-context-k">🛡️ Squad</span>
+                            <span class="dx-context-k">Team</span>
                             <span class="dx-context-v">
                                 <strong>@s.TeamContext.SquadName</strong>
                                 <span class="dx-dot">·</span>
@@ -275,7 +257,6 @@
                     </div>
 
                     <div class="dx-card-foot">
-                        <span class="dx-source-pill">@sourceLabel</span>
                         <div class="dx-card-actions">
                             @if (Model.CanEnroll && enrollmentStatus == "active")
                             {
@@ -320,25 +301,29 @@
     <button type="button" id="catalog-empty-reset" class="dx-btn-outline">Reset filters</button>
 </section>
 
-<dialog id="brief-dialog" class="dx-dialog" aria-labelledby="brief-title">
-    <div class="dx-dialog-head">
-        <div>
-            <div class="dx-card-badges" id="brief-badges"></div>
-            <h2 class="dx-h2" id="brief-title">Quest brief</h2>
-            <p class="dx-muted" id="brief-subtitle"></p>
+<dialog id="brief-dialog" class="dx-dialog dx-spec-dialog" aria-labelledby="brief-title">
+    <header class="dx-spec-modal-head">
+        <div class="dx-spec-modal-title-group">
+            <div class="dx-spec-eyebrow" id="brief-badges"></div>
+            <h2 class="dx-spec-modal-title" id="brief-title">Specification</h2>
+            <p class="dx-spec-modal-sub" id="brief-subtitle"></p>
         </div>
-        <button type="button" class="dx-btn-outline" id="brief-close" aria-label="Close brief">Close</button>
-    </div>
+        <button type="button" class="dx-spec-close-btn" id="brief-close" aria-label="Close specification">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+            </svg>
+        </button>
+    </header>
     <div id="brief-state-banner" class="dx-enrollment-banner" hidden></div>
-    <div id="brief-body" class="dx-dialog-body"></div>
-    <div class="dx-dialog-foot">
-        <span class="dx-dialog-reward" id="brief-reward"></span>
+    <div id="brief-body" class="dx-spec-modal-body"></div>
+    <footer class="dx-spec-modal-foot">
+        <span class="dx-mono dx-spec-reward" id="brief-reward"></span>
         <div class="dx-dialog-actions" id="brief-actions">
-            <button type="button" class="dx-btn-outline dx-btn--sm dx-btn-state-drop" id="brief-drop-btn" hidden>✕ Drop</button>
-            <button type="button" class="dx-btn dx-btn--sm dx-btn-mission" id="brief-primary-btn">Enroll &amp; Start Quest →</button>
-            <a class="dx-btn-workspace" id="brief-workspace-btn" href="#" hidden>Open C# Workspace <span class="dx-arrow" aria-hidden="true">→</span></a>
+            <button type="button" class="dx-spec-btn dx-spec-btn--danger-ghost" id="brief-drop-btn" hidden>Drop</button>
+            <button type="button" class="dx-spec-btn dx-spec-btn--primary" id="brief-primary-btn">Start Simulation →</button>
+            <a class="dx-spec-btn dx-spec-btn--primary" id="brief-workspace-btn" href="#" hidden>Open Workspace <span class="dx-arrow" aria-hidden="true">→</span></a>
         </div>
-    </div>
+    </footer>
 </dialog>
 
 <div class="dx-quest-toast" id="quest-toast" role="status" aria-live="polite" hidden>

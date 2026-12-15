@@ -11,9 +11,11 @@ namespace devex.Filters;
 /// Direct MVC equivalent of `requireAuth()` and `requireRole([...])`.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = false)]
-public sealed class RequireAuthAttribute : Attribute, IAsyncActionFilter
+public sealed class RequireAuthAttribute : Attribute, IAsyncActionFilter, IOrderedFilter
 {
     public const string AuthenticatedContextItemKey = "DevEx.AuthenticatedContext";
+
+    public int Order { get; set; } = 0;
 
     public string[] AllowedRoles { get; }
 

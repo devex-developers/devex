@@ -20,10 +20,7 @@
         executionStatus = Model.ExecutionStatus
     }, jsonOptions);
 
-    var brief = Model.Scenario.ProjectBrief;
-    var overview = brief.ValueKind == JsonValueKind.Object && brief.TryGetProperty("overview", out var ovProp) && ovProp.ValueKind == JsonValueKind.String
-        ? ovProp.GetString() ?? string.Empty
-        : string.Empty;
+    var spec = devex.Models.SpecificationHelper.Parse(Model.Scenario.ProjectBrief);
 
     var diffLabel = Model.Scenario.DifficultyLevel switch
     {
@@ -82,9 +79,9 @@
     <div class="dx-ws-workbench" id="ws-workbench">
         <!-- Collapsible Left Pane: Brief & Test Suite -->
         <aside class="dx-ws-left" id="ws-left-pane" aria-label="Quest brief and unit tests">
-            <div class="dx-ws-tabs" role="tablist">
+            <div class="dx-ws-tabs dx-ws-tabs--left" role="tablist">
                 <button type="button" class="dx-ws-tab is-active" role="tab" aria-selected="true" data-left-tab="brief">
-                    Brief
+                    Spec
                 </button>
                 <button type="button" class="dx-ws-tab" role="tab" aria-selected="false" data-left-tab="tests">
                     Tests <span class="dx-ws-count" id="ws-test-badge">0/@Model.Tests.Count</span>
@@ -96,70 +93,90 @@
                 </button>
             </div>
 
-            <div class="dx-ws-pane-body" id="ws-pane-brief" role="tabpanel">
-                <div class="dx-ws-meta-strip">
-                    <span class="dx-ws-meta-pill">@Model.Scenario.CompanyContext.Name</span>
-                    <span class="dx-ws-meta-pill">@Model.Scenario.TeamContext.SquadName</span>
-                    <span class="dx-ws-meta-pill">★ +@Model.Scenario.XpReward XP</span>
-                </div>
+            <div class="dx-ws-pane-body dx-ws-spec-pane" id="ws-pane-brief" role="tabpanel">
+                <div class="dx-ws-spec-stack">
 
-                @if (!string.IsNullOrWhiteSpace(overview))
-                {
-                    <div class="dx-ws-section">
-                        <h2>Overview</h2>
-                        <p>@overview</p>
+                <section class="dx-ws-spec-section">
+                    <div class="dx-ws-spec-head">
+                        <h2 class="dx-ws-spec-label">Overview</h2>
                     </div>
-                }
+                    @if (!string.IsNullOrWhiteSpace(spec.Overview))
+                    {
+                        <p class="dx-ws-spec-overview">@spec.Overview</p>
+                    }
+                    else
+                    {
+                        <p class="dx-ws-spec-empty">No overview provided.</p>
+                    }
+                </section>
 
-                @if (brief.ValueKind == JsonValueKind.Object && brief.TryGetProperty("functionalRequirements", out var reqsProp) && reqsProp.ValueKind == JsonValueKind.Array)
-                {
-                    <div class="dx-ws-section">
-                        <h2>Quest Objectives</h2>
-                        <div class="dx-ws-reqs">
-                            @foreach (var req in reqsProp.EnumerateArray())
+                <section class="dx-ws-spec-section">
+                    <div class="dx-ws-spec-head">
+                        <h2 class="dx-ws-spec-label">Requirements</h2>
+                        <span class="dx-mono dx-ws-spec-count">@spec.Requirements.Count</span>
+                    </div>
+                    @if (spec.Requirements.Count > 0)
+                    {
+                        <div class="dx-ws-req-list">
+                            @foreach (var req in spec.Requirements)
                             {
-                                var reqId = req.TryGetProperty("id", out var idP) ? idP.GetString() : string.Empty;
-                                var reqTitle = req.TryGetProperty("title", out var tP) ? tP.GetString() : "Objective";
-                                var reqDesc = req.TryGetProperty("description", out var dP) ? dP.GetString() : string.Empty;
-                                <div class="dx-ws-req-card">
+                                <article class="dx-ws-req-card dx-ws-req-row">
                                     <div class="dx-ws-req-head">
-                                        @if (!string.IsNullOrEmpty(reqId))
-                                        {
-                                            <span class="dx-mono dx-ws-req-id">@reqId</span>
-                                        }
-                                        <strong>@reqTitle</strong>
+                                        <span class="dx-mono dx-ws-req-id">@req.Id</span>
+                                        <h3 class="dx-ws-req-title">@req.Title</h3>
                                     </div>
-                                    @if (!string.IsNullOrEmpty(reqDesc))
+                                    @if (!string.IsNullOrWhiteSpace(req.Description))
                                     {
-                                        <p>@reqDesc</p>
+                                        <p class="dx-ws-req-desc">@devex.Models.SpecificationHelper.FormatRichText(req.Description)</p>
                                     }
-                                    @if (req.TryGetProperty("acceptanceCriteria", out var acProp) && acProp.ValueKind == JsonValueKind.Array)
+                                    @if (req.AcceptanceCriteria.Count > 0)
                                     {
-                                        <ul class="dx-ws-ac">
-                                            @foreach (var ac in acProp.EnumerateArray())
+                                        <ul class="dx-ws-ac-list">
+                                            @foreach (var ac in req.AcceptanceCriteria)
                                             {
-                                                <li>@ac.GetString()</li>
+                                                <li>@devex.Models.SpecificationHelper.FormatRichText(ac)</li>
                                             }
                                         </ul>
                                     }
-                                </div>
+                                </article>
                             }
                         </div>
-                    </div>
-                }
+                    }
+                    else
+                    {
+                        <p class="dx-ws-spec-empty">No functional requirements specified.</p>
+                    }
+                </section>
 
-                @if (brief.ValueKind == JsonValueKind.Object && brief.TryGetProperty("constraints", out var cProp) && cProp.ValueKind == JsonValueKind.Array)
-                {
-                    <div class="dx-ws-section">
-                        <h2>Constraints</h2>
-                        <ul class="dx-ws-ac">
-                            @foreach (var c in cProp.EnumerateArray())
+                <section class="dx-ws-spec-section">
+                    <div class="dx-ws-spec-head">
+                        <h2 class="dx-ws-spec-label">Constraints</h2>
+                        <span class="dx-mono dx-ws-spec-count">@spec.Constraints.Count</span>
+                    </div>
+                    @if (spec.Constraints.Count > 0)
+                    {
+                        <ul class="dx-ws-constraint-list">
+                            @foreach (var c in spec.Constraints)
                             {
-                                <li>@c.GetString()</li>
+                                <li class="dx-ws-constraint-row @(c.Severity == "hard" ? "is-hard" : "")">
+                                    <div class="dx-ws-constraint-badges">
+                                        @if (c.Severity == "hard")
+                                        {
+                                            <span class="dx-mono dx-ws-c-badge dx-ws-c-badge--hard">HARD</span>
+                                        }
+                                        <span class="dx-mono dx-ws-c-badge dx-ws-c-badge--cat">@c.Category</span>
+                                    </div>
+                                    <span class="dx-ws-constraint-rule">@devex.Models.SpecificationHelper.FormatRichText(c.Rule)</span>
+                                </li>
                             }
                         </ul>
-                    </div>
-                }
+                    }
+                    else
+                    {
+                        <p class="dx-ws-spec-empty">No explicit runtime constraints.</p>
+                    }
+                </section>
+                </div>
             </div>
 
             <div class="dx-ws-pane-body" id="ws-pane-tests" role="tabpanel" hidden>
@@ -208,6 +225,10 @@
                         <div class="dx-ws-file-tabs" id="ws-file-tabs" role="tablist" aria-label="Scenario files"></div>
                     </div>
                     <div class="dx-ws-editor-tools">
+                        <span class="dx-ws-save-indicator" id="ws-header-save-state" data-state="idle" role="status" aria-live="polite" title="Code persistence status">
+                            <span class="dx-ws-save-dot" aria-hidden="true"></span>
+                            <span class="dx-ws-save-text" id="ws-header-save-text">Loading...</span>
+                        </span>
                         <button type="button" class="dx-ws-tool-btn" id="ws-font-dec" title="Decrease font size">A-</button>
                         <button type="button" class="dx-ws-tool-btn" id="ws-font-inc" title="Increase font size">A+</button>
                         <button type="button" class="dx-ws-tool-btn" id="ws-wrap-toggle" title="Toggle word wrap" aria-pressed="false">Wrap</button>
@@ -295,7 +316,7 @@
             <h2 id="ws-reset-title">Reset starter code?</h2>
         </div>
         <p class="dx-ws-modal-body">
-            This will discard your local edits in all editable files for <strong>@Model.Scenario.Code</strong> and restore the original starter code with defects.
+            This will discard your saved edits in all editable files for <strong>@Model.Scenario.Code</strong> and restore the original starter code with defects.
         </p>
         <div class="dx-ws-modal-actions">
             <button type="button" class="dx-ws-modal-btn dx-ws-modal-btn--cancel" id="ws-reset-cancel">Cancel</button>

@@ -150,3 +150,24 @@ CREATE TRIGGER trg_simulation_enrollments_updated_at
   BEFORE UPDATE ON public.simulation_enrollments
   FOR EACH ROW
   EXECUTE FUNCTION public.set_updated_at();
+
+CREATE TABLE IF NOT EXISTS public.workspace_code_drafts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
+  scenario_id UUID NOT NULL REFERENCES public.scenarios(id) ON DELETE CASCADE,
+  file_path TEXT NOT NULL,
+  code_content TEXT NOT NULL,
+  language TEXT NOT NULL DEFAULT 'csharp',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT workspace_code_drafts_user_scenario_file_key UNIQUE (user_id, scenario_id, file_path)
+);
+
+CREATE INDEX IF NOT EXISTS idx_workspace_code_drafts_scenario_id
+  ON public.workspace_code_drafts (scenario_id);
+
+DROP TRIGGER IF EXISTS trg_workspace_code_drafts_updated_at ON public.workspace_code_drafts;
+CREATE TRIGGER trg_workspace_code_drafts_updated_at
+  BEFORE UPDATE ON public.workspace_code_drafts
+  FOR EACH ROW
+  EXECUTE FUNCTION public.set_updated_at();

@@ -304,9 +304,9 @@
     strip.appendChild(cRow);
 
     const tRow = el('div', 'dx-context-row');
-    tRow.appendChild(el('span', 'dx-context-k', '🛡️ Squad'));
+    tRow.appendChild(el('span', 'dx-context-k', '🛡️ team'));
     const tVal = el('span', 'dx-context-v');
-    tVal.appendChild(el('strong', null, s.teamContext.squadName));
+    tVal.appendChild(el('strong', null, s.teamContext.teamName));
     tVal.appendChild(el('span', 'dx-dot', '·'));
     tVal.appendChild(el('span', 'dx-mono dx-ticket-pill', s.teamContext.ticketId));
     tRow.appendChild(tVal);
@@ -603,7 +603,7 @@
       briefWorkspaceBtn.hidden = !showWorkspace;
       if (showWorkspace) {
         briefWorkspaceBtn.href = `/simulations/${encodeURIComponent(scenario.code)}/workspace`;
-        briefWorkspaceBtn.textContent = status === 'active' ? 'Open C# Workspace →' : 'Inspect Workspace →';
+        briefWorkspaceBtn.textContent = status === 'active' ? 'Open Workspace →' : 'Inspect Workspace →';
       }
     }
 
@@ -615,15 +615,15 @@
     }
 
     briefPrimaryBtn.hidden = false;
-    briefPrimaryBtn.className = 'dx-btn dx-btn--sm dx-btn-mission';
+    briefPrimaryBtn.className = 'dx-spec-btn dx-spec-btn--primary';
 
     if (status === 'active') {
-      briefPrimaryBtn.className = 'dx-btn-outline dx-btn--sm dx-btn-state-pause';
-      briefPrimaryBtn.textContent = '⏸ Pause';
+      briefPrimaryBtn.className = 'dx-spec-btn dx-spec-btn--secondary';
+      briefPrimaryBtn.textContent = 'Pause';
       briefPrimaryBtn.disabled = false;
       briefPrimaryBtn.dataset.action = 'pause';
     } else if (status === 'paused') {
-      briefPrimaryBtn.textContent = '▶ Resume Simulation';
+      briefPrimaryBtn.textContent = 'Resume Simulation';
       briefPrimaryBtn.disabled = false;
       briefPrimaryBtn.dataset.action = 'resume';
       briefPrimaryBtn.classList.add('is-enrolled-active');
@@ -632,7 +632,7 @@
       briefPrimaryBtn.disabled = true;
       briefPrimaryBtn.dataset.action = '';
     } else {
-      briefPrimaryBtn.textContent = 'Enroll & Start Quest →';
+      briefPrimaryBtn.textContent = 'Start Simulation →';
       briefPrimaryBtn.disabled = false;
       briefPrimaryBtn.dataset.action = 'enroll';
     }
@@ -701,27 +701,69 @@
     return updated;
   }
 
+  function classifyConstraint(raw) {
+    if (raw && typeof raw === 'object') {
+      const rule = String(raw.rule || raw.description || '').trim();
+      const inferred = classifyConstraint(rule);
+      return {
+        category: String(raw.category || inferred.category).trim().toUpperCase(),
+        severity: String(raw.severity || inferred.severity).trim().toLowerCase(),
+        rule
+      };
+    }
+
+    const rule = String(raw || '').trim();
+    const lower = rule.toLowerCase();
+    const isHard =
+      lower.includes('do not') ||
+      lower.includes('must not') ||
+      lower.includes('never') ||
+      lower.includes('preserve') ||
+      lower.includes('reject') ||
+      lower.includes('prevent') ||
+      lower.includes('block') ||
+      lower.includes('without');
+
+    let category = 'CONSTRAINT';
+    if (lower.includes('decimal') || lower.includes('midpointrounding') || lower.includes('round')) {
+      category = 'PRECISION';
+    } else if (lower.includes('async') || lower.includes('await') || lower.includes('cancellationtoken') || lower.includes('concurrency')) {
+      category = 'CONCURRENCY';
+    } else if (lower.includes('signature') || lower.includes('public') || lower.includes('route') || lower.includes('mvc') || lower.includes('idempotency')) {
+      category = 'CONTRACT';
+    } else if (lower.includes('memory') || lower.includes('sequential') || lower.includes('linq') || lower.includes('performance')) {
+      category = 'RUNTIME';
+    } else if (lower.includes('security') || lower.includes('auth')) {
+      category = 'SECURITY';
+    }
+
+    return { category, severity: isHard ? 'hard' : 'standard', rule };
+  }
+
   async function openBrief(code) {
     if (!dialog) return;
     currentModalScenario = null;
     briefBadges.innerHTML = '';
-    briefTitle.textContent = 'Loading quest...';
+    briefTitle.textContent = 'Loading specification...';
     briefSubtitle.textContent = '';
     if (briefReward) briefReward.textContent = '';
     if (briefStateBanner) briefStateBanner.hidden = true;
     if (briefDropBtn) briefDropBtn.hidden = true;
+    if (briefWorkspaceBtn) briefWorkspaceBtn.hidden = true;
     if (briefPrimaryBtn) {
       briefPrimaryBtn.disabled = true;
       briefPrimaryBtn.textContent = 'Loading...';
     }
-    briefBody.innerHTML = '<p class="dx-muted">Fetching quest brief...</p>';
+    briefBody.innerHTML = '<div class="dx-spec-loading">Fetching specification...</div>';
     dialog.showModal();
 
     const res = await window.dx.api('GET', `/api/scenarios/${encodeURIComponent(code)}`);
     if (!res.ok || !res.data || !res.data.scenario) {
-      briefTitle.textContent = 'Unable to load quest';
+      briefTitle.textContent = 'Unable to load specification';
       briefBody.innerHTML = '';
-      briefBody.appendChild(el('p', 'dx-form-error', (res.data && res.data.error) || 'Scenario not found.'));
+      const errWrap = el('div', 'dx-spec-loading');
+      errWrap.appendChild(el('p', 'dx-form-error', (res.data && res.data.error) || 'Scenario not found.'));
+      briefBody.appendChild(errWrap);
       if (briefPrimaryBtn) briefPrimaryBtn.disabled = true;
       return;
     }
@@ -730,96 +772,170 @@
     currentModalScenario = s;
 
     briefBadges.innerHTML = '';
-    briefBadges.appendChild(createDifficultyBadge(s.difficultyLevel));
-    briefBadges.appendChild(el('span', 'dx-xp-pill', `★ +${s.xpReward} XP`));
     if (s.teamContext && s.teamContext.ticketId) {
-      briefBadges.appendChild(el('span', 'dx-mono dx-ticket-pill', s.teamContext.ticketId));
+      briefBadges.appendChild(el('span', 'dx-mono dx-spec-ticket', s.teamContext.ticketId));
     }
+    if (s.code) {
+      briefBadges.appendChild(el('span', 'dx-mono dx-spec-code', s.code));
+    }
+    briefBadges.appendChild(createDifficultyBadge(s.difficultyLevel));
 
     briefTitle.textContent = s.title;
-    briefSubtitle.textContent = `${s.roleTrack} · ⏱ ${s.estimatedMinutes} min`;
-    if (briefReward) briefReward.textContent = `Reward: ★ +${s.xpReward} XP`;
+    briefSubtitle.textContent = s.roleTrack || '';
+    if (briefReward) briefReward.textContent = `${s.estimatedMinutes} min · +${s.xpReward} XP`;
     renderDialogEnrollmentState(s);
 
     briefBody.innerHTML = '';
 
-    const ctxGrid = el('div', 'dx-dialog-ctx-grid');
+    const split = el('div', 'dx-spec-split');
 
-    const cBox = el('div', 'dx-dialog-ctx');
-    const cHead = el('div', 'dx-dialog-ctx-head');
-    cHead.appendChild(el('span', 'dx-context-k', 'Company'));
-    cHead.appendChild(el('span', 'dx-dialog-ctx-meta', s.companyContext.location));
-    cBox.appendChild(cHead);
-    cBox.appendChild(el('strong', 'dx-dialog-ctx-title', s.companyContext.name));
-    cBox.appendChild(el('span', 'dx-dialog-ctx-sub', s.companyContext.industry));
-    cBox.appendChild(el('p', 'dx-dialog-ctx-desc', s.companyContext.summary));
-    ctxGrid.appendChild(cBox);
+    // Left Rail: Metadata, Business Context, team & Sprint, Starter Files
+    const rail = el('aside', 'dx-spec-rail');
 
-    const tBox = el('div', 'dx-dialog-ctx');
-    const tHead = el('div', 'dx-dialog-ctx-head');
-    tHead.appendChild(el('span', 'dx-context-k', 'Squad'));
-    tHead.appendChild(el('span', 'dx-mono dx-ticket-pill', s.teamContext.ticketId));
-    tBox.appendChild(tHead);
-    tBox.appendChild(el('strong', 'dx-dialog-ctx-title', s.teamContext.squadName));
-    tBox.appendChild(el('span', 'dx-dialog-ctx-sub', `Lead: ${s.teamContext.leadRole}`));
-    tBox.appendChild(el('p', 'dx-dialog-ctx-desc', s.teamContext.sprintGoal));
-    ctxGrid.appendChild(tBox);
+    const metaBlock = el('div', 'dx-spec-rail-block');
+    metaBlock.appendChild(el('h3', 'dx-spec-label', 'Parameters'));
+    const kvList = el('dl', 'dx-spec-kv');
+    const kvRows = [
+      ['Difficulty', formatDifficulty(s.difficultyLevel)],
+      ['Est. Time', `${s.estimatedMinutes} min`],
+      ['Reward', `+${s.xpReward} XP`]
+    ];
+    kvRows.forEach(([k, v]) => {
+      const row = el('div', 'dx-spec-kv-row');
+      row.appendChild(el('dt', null, k));
+      row.appendChild(el('dd', 'dx-mono', v));
+      kvList.appendChild(row);
+    });
+    metaBlock.appendChild(kvList);
+    rail.appendChild(metaBlock);
 
-    briefBody.appendChild(ctxGrid);
-
-    const brief = s.projectBrief || {};
-    if (brief.overview) {
-      const sec = el('div', 'dx-dialog-section');
-      sec.appendChild(el('h3', 'dx-dialog-h3', '📜 Quest overview'));
-      sec.appendChild(el('p', 'dx-muted', brief.overview));
-      briefBody.appendChild(sec);
+    if (s.companyContext) {
+      const bizBlock = el('div', 'dx-spec-rail-block');
+      bizBlock.appendChild(el('h3', 'dx-spec-label', 'Business Context'));
+      bizBlock.appendChild(el('div', 'dx-spec-rail-title', s.companyContext.name || 'Organization'));
+      const metaLine = [s.companyContext.industry, s.companyContext.location].filter(Boolean).join(' · ');
+      if (metaLine) {
+        bizBlock.appendChild(el('div', 'dx-spec-rail-sub', metaLine));
+      }
+      if (s.companyContext.summary) {
+        bizBlock.appendChild(el('p', 'dx-spec-rail-desc', s.companyContext.summary));
+      }
+      rail.appendChild(bizBlock);
     }
 
-    if (Array.isArray(brief.functionalRequirements) && brief.functionalRequirements.length > 0) {
-      const sec = el('div', 'dx-dialog-section');
-      sec.appendChild(el('h3', 'dx-dialog-h3', '⚔️ Quest objectives'));
-      const list = el('div', 'dx-req-list');
-      brief.functionalRequirements.forEach(req => {
-        const item = el('div', 'dx-req-item');
-        const head = el('div', 'dx-req-head');
-        if (req.id) head.appendChild(el('span', 'dx-mono dx-req-id', req.id));
-        head.appendChild(el('strong', null, req.title || 'Objective'));
-        item.appendChild(head);
-        if (req.description) item.appendChild(el('p', 'dx-muted', req.description));
-        if (Array.isArray(req.acceptanceCriteria) && req.acceptanceCriteria.length > 0) {
-          const ul = el('ul', 'dx-req-ac dx-quest-checklist');
-          req.acceptanceCriteria.forEach(ac => ul.appendChild(el('li', null, ac)));
-          item.appendChild(ul);
-        }
-        list.appendChild(item);
-      });
-      sec.appendChild(list);
-      briefBody.appendChild(sec);
+    if (s.teamContext) {
+      const teamBlock = el('div', 'dx-spec-rail-block');
+      teamBlock.appendChild(el('h3', 'dx-spec-label', 'team & Sprint'));
+      teamBlock.appendChild(el('div', 'dx-spec-rail-title', s.teamContext.teamName || 'Engineering team'));
+      if (s.teamContext.leadRole) {
+        teamBlock.appendChild(el('div', 'dx-spec-rail-sub', `Lead: ${s.teamContext.leadRole}`));
+      }
+      if (s.teamContext.sprintGoal) {
+        teamBlock.appendChild(el('p', 'dx-spec-rail-desc', s.teamContext.sprintGoal));
+      }
+      rail.appendChild(teamBlock);
     }
 
-    if (Array.isArray(brief.constraints) && brief.constraints.length > 0) {
-      const sec = el('div', 'dx-dialog-section');
-      sec.appendChild(el('h3', 'dx-dialog-h3', '🛡️ Constraints'));
-      const ul = el('ul', 'dx-req-ac dx-quest-checklist');
-      brief.constraints.forEach(c => ul.appendChild(el('li', null, c)));
-      sec.appendChild(ul);
-      briefBody.appendChild(sec);
-    }
-
+    const filesBlock = el('div', 'dx-spec-rail-block');
+    filesBlock.appendChild(el('h3', 'dx-spec-label', 'Starter Files'));
     if (Array.isArray(s.starterFiles) && s.starterFiles.length > 0) {
-      const sec = el('div', 'dx-dialog-section');
-      sec.appendChild(el('h3', 'dx-dialog-h3', '🧰 Starter loadout'));
-      const ul = el('div', 'dx-loadout-list');
+      const fileList = el('ul', 'dx-spec-file-list');
       s.starterFiles.forEach(f => {
-        const row = el('div', 'dx-loadout-item');
-        row.appendChild(el('span', 'dx-mono', f.virtualPath || ''));
-        if (f.isReadOnly) row.appendChild(el('span', 'dx-loadout-tag', 'Read-only'));
-        else if (f.isEntryPoint) row.appendChild(el('span', 'dx-loadout-tag dx-loadout-tag--entry', 'Entry point'));
-        ul.appendChild(row);
+        const row = el('li', 'dx-spec-file-item');
+        const pathEl = el('span', 'dx-mono dx-spec-file-path', f.virtualPath || '');
+        pathEl.title = f.virtualPath || '';
+        row.appendChild(pathEl);
+        if (f.isReadOnly) {
+          row.appendChild(el('span', 'dx-mono dx-spec-file-tag', 'READ-ONLY'));
+        } else if (f.isEntryPoint) {
+          row.appendChild(el('span', 'dx-mono dx-spec-file-tag dx-spec-file-tag--entry', 'ENTRY'));
+        }
+        fileList.appendChild(row);
       });
-      sec.appendChild(ul);
-      briefBody.appendChild(sec);
+      filesBlock.appendChild(fileList);
+    } else {
+      filesBlock.appendChild(el('p', 'dx-spec-empty', 'No starter files configured.'));
     }
+    rail.appendChild(filesBlock);
+
+    // Right Main Pane: Overview, Functional Requirements, Constraints
+    const main = el('div', 'dx-spec-main');
+    const brief = s.projectBrief || {};
+
+    const ovSec = el('section', 'dx-spec-section');
+    ovSec.appendChild(el('h3', 'dx-spec-label', 'Overview'));
+    if (brief.overview) {
+      ovSec.appendChild(el('p', 'dx-spec-overview', brief.overview));
+    } else {
+      ovSec.appendChild(el('p', 'dx-spec-empty', 'No overview provided.'));
+    }
+    main.appendChild(ovSec);
+
+    const reqs = Array.isArray(brief.functionalRequirements) ? brief.functionalRequirements : [];
+    const reqSec = el('section', 'dx-spec-section');
+    const reqHead = el('div', 'dx-spec-section-head');
+    reqHead.appendChild(el('h3', 'dx-spec-label', 'Functional Requirements'));
+    reqHead.appendChild(el('span', 'dx-mono dx-spec-count', String(reqs.length)));
+    reqSec.appendChild(reqHead);
+
+    if (reqs.length > 0) {
+      const list = el('div', 'dx-spec-req-list');
+      reqs.forEach((req, idx) => {
+        const row = el('div', 'dx-spec-req-row');
+        const idGutter = el('div', 'dx-spec-req-gutter');
+        idGutter.appendChild(el('span', 'dx-mono dx-spec-req-id', req.id || `FR-${String(idx + 1).padStart(2, '0')}`));
+        row.appendChild(idGutter);
+
+        const content = el('div', 'dx-spec-req-content');
+        content.appendChild(el('h4', 'dx-spec-req-title', req.title || 'Requirement'));
+        if (req.description) {
+          content.appendChild(el('p', 'dx-spec-req-desc', req.description));
+        }
+        if (Array.isArray(req.acceptanceCriteria) && req.acceptanceCriteria.length > 0) {
+          const ul = el('ul', 'dx-spec-ac-list');
+          req.acceptanceCriteria.forEach(ac => ul.appendChild(el('li', null, ac)));
+          content.appendChild(ul);
+        }
+        row.appendChild(content);
+        list.appendChild(row);
+      });
+      reqSec.appendChild(list);
+    } else {
+      reqSec.appendChild(el('p', 'dx-spec-empty', 'No functional requirements specified.'));
+    }
+    main.appendChild(reqSec);
+
+    const rawConstraints = Array.isArray(brief.constraints) ? brief.constraints : [];
+    const conSec = el('section', 'dx-spec-section');
+    const conHead = el('div', 'dx-spec-section-head');
+    conHead.appendChild(el('h3', 'dx-spec-label', 'Constraints'));
+    conHead.appendChild(el('span', 'dx-mono dx-spec-count', String(rawConstraints.length)));
+    conSec.appendChild(conHead);
+
+    if (rawConstraints.length > 0) {
+      const conList = el('ul', 'dx-spec-constraint-list');
+      rawConstraints.forEach(raw => {
+        const c = classifyConstraint(raw);
+        if (!c.rule) return;
+        const item = el('li', `dx-spec-constraint-row${c.severity === 'hard' ? ' is-hard' : ''}`);
+        const badges = el('div', 'dx-spec-constraint-badges');
+        if (c.severity === 'hard') {
+          badges.appendChild(el('span', 'dx-mono dx-spec-badge dx-spec-badge--hard', 'HARD'));
+        }
+        badges.appendChild(el('span', 'dx-mono dx-spec-badge dx-spec-badge--cat', c.category));
+        item.appendChild(badges);
+        item.appendChild(el('span', 'dx-spec-constraint-rule', c.rule));
+        conList.appendChild(item);
+      });
+      conSec.appendChild(conList);
+    } else {
+      conSec.appendChild(el('p', 'dx-spec-empty', 'No explicit runtime constraints.'));
+    }
+    main.appendChild(conSec);
+
+    split.appendChild(rail);
+    split.appendChild(main);
+    briefBody.appendChild(split);
   }
 
   form.addEventListener('submit', e => {
