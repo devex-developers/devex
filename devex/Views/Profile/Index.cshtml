@@ -114,9 +114,9 @@
     </section>
 
     <div class="dx-col">
-        <section class="dx-panel">
+        <section class="dx-panel" data-progress>
             <h2 class="dx-h2">Learning progress</h2>
-            <p class="dx-muted">Your completed simulations and skill scores will show up here after you finish your first one.</p>
+            <div data-progress-body><p class="dx-muted">Loading your progress…</p></div>
         </section>
         <section class="dx-panel">
             <h2 class="dx-h2">Security</h2>
@@ -145,4 +145,5 @@
 
 @section Scripts {
     <script src="~/js/profile.js" asp-append-version="true"></script>
+    <script src="~/js/profile-progress.js" asp-append-version="true"></script>
 }

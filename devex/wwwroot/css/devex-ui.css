@@ -419,3 +419,17 @@ a.dx-btn-workspace[hidden]{display:none!important}
 @media (max-width:1020px){.dx-scenario-card{flex:0 0 100%}}
 @media (max-width:640px){.dx-quest-hero-inner{padding:16px 20px 22px}.dx-quest-rail{width:40px}.dx-quest-content{padding:18px 18px}.dx-dialog-ctx-grid{grid-template-columns:1fr}.dx-carousel-hint{display:none}}
 @media (prefers-reduced-motion:reduce){.dx-scenario-card,.dx-dialog[open],.dx-scenario-card:hover .dx-xp-pill::after,.dx-sparkle,.dx-quest-toast.is-show{animation:none!important}.dx-scenario-card,.dx-pips i,.dx-tag,.dx-btn-mission .dx-arrow,.dx-carousel-dot,.dx-carousel-btn,.dx-catalog-carousel,.dx-xp-bar i{transition:none!important}.dx-catalog-carousel{scroll-behavior:auto}}
+
+/* Profile: learning progress card */
+.dx-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;text-align:center}
+.dx-stat{background:#F3F5F9;border-radius:14px;padding:12px 6px}
+.dx-stat b{display:block;font-size:24px;letter-spacing:-.02em}
+.dx-stat span{font-size:12px;color:var(--muted)}
+.dx-enr{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.dx-enr li{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px}
+.dx-enr a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dx-st{flex-shrink:0;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.dx-st--active{background:#E6EEFF;color:#143F9A}
+.dx-st--paused{background:#FFF1D6;color:#8A5200}
+.dx-st--completed{background:#E3F6EC;color:#0B6B42}
+.dx-st--dropped{background:#EEF1F6;color:#566178}

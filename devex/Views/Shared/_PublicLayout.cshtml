@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - DevEx</title>
+    <link rel="icon" type="image/svg+xml" href="~/favicon.svg" asp-append-version="true" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/devex-ui.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/devex-home.css" asp-append-version="true" />
+</head>
+<body class="dx-body hm">
+    <header class="hm-bar">
+        <a class="dx-logo" href="/"><span class="dx-mark">{}</span>DevEx</a>
+        <nav class="hm-links" aria-label="Main">
+            <a href="/#how">How it works</a>
+            <a href="/#simulations">Simulations</a>
+            <a href="/#why">Why DevEx</a>
+        </nav>
+        <div class="hm-actions">
+            <span data-cta-guest>
+                <a class="hm-login" href="/auth/sign-in">Log in</a>
+                <a class="hm-btn hm-btn--sm" href="/auth/sign-up">Get started</a>
+            </span>
+            <span data-cta-user hidden>
+                <a class="hm-login" href="/profile">Profile</a>
+                <a class="hm-btn hm-btn--sm" href="/simulations">Go to simulations</a>
+            </span>
+        </div>
+    </header>
+    <main>
+        @RenderBody()
+    </main>
+    <footer class="hm-foot">
+        <span>© 2026 DevEx · <a href="/Home/Privacy">Privacy</a></span>
+        <span>Simulated practice for .NET and C#. Not a job placement or internship.</span>
+    </footer>
+    <script src="~/js/home.js" asp-append-version="true"></script>
+</body>
+</html>
