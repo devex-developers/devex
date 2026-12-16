@@ -61,15 +61,24 @@
 .dx-ws-brand {
   display: inline-flex;
   align-items: center;
+  margin-right: 4px;
   text-decoration: none !important;
   flex-shrink: 0;
   border-radius: 9px;
-  transition: transform 0.12s ease, opacity 0.14s ease;
+  transition: transform 0.12s ease, opacity 0.14s ease, box-shadow 0.14s ease;
 }
 
 .dx-ws-brand:hover {
-  opacity: 0.92;
+  opacity: 0.94;
   transform: scale(1.03);
+  box-shadow: 0 0 0 3px rgba(78, 140, 255, 0.22);
+}
+
+.dx-ws-brand:focus-visible,
+.dx-ws-icon-btn:focus-visible,
+.dx-ws-btn:focus-visible {
+  outline: 2px solid #4E8CFF;
+  outline-offset: 2px;
 }
 
 .dx-ws-brand-mark {
@@ -80,8 +89,8 @@
 }
 
 .dx-ws-icon-btn {
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   border: 1px solid transparent;
   background: transparent;
   color: #4E5B74;
@@ -2297,6 +2306,7 @@
 }
 
 @media (max-width: 960px) {
+  .dx-ws-kbd,
   .dx-ws-status-right {
     display: none;
   }
@@ -2317,6 +2327,12 @@
   }
 
   .dx-ws-splitter--v {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .dx-ws-ticket {
     display: none;
   }
 }
