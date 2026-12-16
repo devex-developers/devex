@@ -14,6 +14,10 @@
   const starterFiles = Array.isArray(bootstrap.files) ? bootstrap.files : [];
   const storageKey = `devex:ws:${userId}:${scenarioCode}`;
   const prefsKey = `devex:ws:prefs:v2:${userId}`;
+  const draftEndpoint = `/api/workspace/${encodeURIComponent(scenarioCode)}/draft`;
+  const AUTOSAVE_DEBOUNCE_MS = 1750;
+  const RETRY_BASE_MS = 3000;
+  const MAX_RETRY_ATTEMPTS = 5;
 
   const workspaceRootEl = document.getElementById('workspace-root');
   const appShellEl = document.getElementById('dx-app-shell');
@@ -33,6 +37,8 @@
   const readonlyBannerEl = document.getElementById('ws-readonly-banner');
   const filePathEl = document.getElementById('ws-file-path');
   const saveStateEl = document.getElementById('ws-save-state');
+  const headerSaveStateEl = document.getElementById('ws-header-save-state');
+  const headerSaveTextEl = document.getElementById('ws-header-save-text');
   const cursorPosEl = document.getElementById('ws-cursor-pos');
   const editorLoadingEl = document.getElementById('ws-editor-loading');
   const monacoHostEl = document.getElementById('monaco-editor-host');
@@ -87,6 +93,15 @@
   let darkTheme = true;
   let activeTestFilter = 'all';
   let saveTimer = null;
+  let retryTimer = null;
+  let retryAttempt = 0;
+  let saveInFlight = false;
+  let inFlightSavePromise = null;
+  let pendingSaveAfterFlight = false;
+  let isApplyingExternalChange = false;
+  let lastSavedAtIso = null;
+  let saveGeneration = 0;
+  let unloadDispatched = false;
   let toastTimer = null;
   let executionInFlight = false;
 
@@ -284,55 +299,242 @@
     applyEditorTheme();
   }
 
-  function loadSavedDrafts() {
-    try {
-      const raw = localStorage.getItem(storageKey);
-      return raw ? JSON.parse(raw) : {};
-    } catch {
-      return {};
+  function setSaveIndicator(state, label, updatedAtIso) {
+    if (saveStateEl) {
+      saveStateEl.textContent = label;
+    }
+    if (headerSaveTextEl) {
+      headerSaveTextEl.textContent = label;
+    }
+    if (headerSaveStateEl) {
+      headerSaveStateEl.dataset.state = state;
+      let titleText = 'Starter code loaded';
+      if (state === 'saved') {
+        if (updatedAtIso) {
+          const dt = new Date(updatedAtIso);
+          titleText = Number.isNaN(dt.getTime())
+            ? 'Saved to server'
+            : `Saved to server · ${dt.toLocaleTimeString()}`;
+        } else {
+          titleText = 'Saved to server';
+        }
+      } else if (state === 'dirty') {
+        titleText = 'Unsaved changes — click or press Ctrl/Cmd+S to save now';
+      } else if (state === 'saving') {
+        titleText = 'Saving code to server...';
+      } else if (state === 'error') {
+        titleText = 'Save failed — retrying automatically (click to retry now)';
+      }
+      headerSaveStateEl.title = titleText;
     }
   }
 
-  function persistDrafts() {
+  function hasUnsavedChanges() {
+    for (const meta of fileState.values()) {
+      if (!meta.isReadOnly && meta.content !== meta.savedContent) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function collectEditableFilesSnapshot() {
+    const list = [];
+    const map = new Map();
+    fileState.forEach((meta, path) => {
+      if (!meta.isReadOnly) {
+        list.push({ path, content: meta.content, language: 'csharp' });
+        map.set(path, meta.content);
+      }
+    });
+    return { list, map };
+  }
+
+  function loadLegacyLocalStorageDraft() {
     try {
-      const drafts = {};
-      fileState.forEach((meta, path) => {
-        if (!meta.isReadOnly) {
-          drafts[path] = meta.content;
-          meta.savedContent = meta.content;
-        }
-      });
-      localStorage.setItem(storageKey, JSON.stringify(drafts));
-      if (saveStateEl) saveStateEl.textContent = 'Saved locally';
-      renderFileTabs();
+      const raw = localStorage.getItem(storageKey);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function clearLegacyLocalStorageDraft() {
+    try {
+      localStorage.removeItem(storageKey);
     } catch {
       // ignore
     }
   }
 
-  function saveNow() {
-    clearTimeout(saveTimer);
-    persistDrafts();
+  function findFileMetaCaseInsensitive(targetPath) {
+    if (!targetPath) return null;
+    if (fileState.has(targetPath)) return fileState.get(targetPath);
+    const lower = targetPath.toLowerCase();
+    for (const [path, meta] of fileState.entries()) {
+      if (path.toLowerCase() === lower) return meta;
+    }
+    return null;
   }
 
-  function scheduleSave() {
-    if (saveStateEl) saveStateEl.textContent = 'Saving...';
+  async function persistDraftsToServer(force = false) {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(persistDrafts, 450);
+    saveTimer = null;
+    clearTimeout(retryTimer);
+    retryTimer = null;
+
+    if (!force && !hasUnsavedChanges() && retryAttempt === 0) {
+      setSaveIndicator(
+        lastSavedAtIso ? 'saved' : 'idle',
+        lastSavedAtIso ? 'Saved' : 'Starter loaded',
+        lastSavedAtIso);
+      return true;
+    }
+
+    if (saveInFlight) {
+      pendingSaveAfterFlight = true;
+      return false;
+    }
+
+    const gen = saveGeneration;
+    const snapshot = collectEditableFilesSnapshot();
+    if (snapshot.list.length === 0) {
+      return true;
+    }
+
+    saveInFlight = true;
+    setSaveIndicator('saving', 'Saving...');
+
+    let res = null;
+    const savePromise = window.dx.api('PUT', draftEndpoint, {
+      files: snapshot.list,
+      language: 'csharp'
+    });
+    inFlightSavePromise = savePromise;
+    try {
+      res = await savePromise;
+    } catch {
+      res = { ok: false, status: 0, data: null };
+    } finally {
+      saveInFlight = false;
+      if (inFlightSavePromise === savePromise) {
+        inFlightSavePromise = null;
+      }
+    }
+
+    if (gen !== saveGeneration) {
+      return false;
+    }
+
+    if (res && res.ok && res.data) {
+      retryAttempt = 0;
+      lastSavedAtIso = res.data.updatedAt || new Date().toISOString();
+      snapshot.map.forEach((sentContent, path) => {
+        const meta = fileState.get(path);
+        if (meta) meta.savedContent = sentContent;
+      });
+      clearLegacyLocalStorageDraft();
+      renderFileTabs();
+
+      if (pendingSaveAfterFlight || hasUnsavedChanges()) {
+        const flushNow = pendingSaveAfterFlight;
+        pendingSaveAfterFlight = false;
+        if (hasUnsavedChanges()) {
+          if (flushNow) {
+            return persistDraftsToServer(true);
+          }
+          setSaveIndicator('dirty', 'Unsaved changes');
+          saveTimer = setTimeout(() => {
+            void persistDraftsToServer(false);
+          }, AUTOSAVE_DEBOUNCE_MS);
+          return true;
+        }
+      }
+
+      setSaveIndicator('saved', 'Saved', lastSavedAtIso);
+      return true;
+    }
+
+    pendingSaveAfterFlight = false;
+    const status = res ? Number(res.status || 0) : 0;
+    const isNonRetryableClientError = status >= 400 && status < 500 && status !== 408 && status !== 429;
+    if (isNonRetryableClientError) {
+      retryAttempt = 0;
+      if (status === 413) {
+        setSaveIndicator('error', 'Draft too large');
+      } else if (status === 401 || status === 403) {
+        setSaveIndicator('error', 'Session expired — sign in');
+      } else {
+        setSaveIndicator('error', 'Save failed — click to retry');
+      }
+      return false;
+    }
+
+    retryAttempt += 1;
+    if (retryAttempt > MAX_RETRY_ATTEMPTS) {
+      setSaveIndicator('error', 'Save failed — click to retry');
+      return false;
+    }
+
+    setSaveIndicator('error', 'Save failed — retrying');
+    const delay = Math.min(10000, RETRY_BASE_MS * retryAttempt);
+    retryTimer = setTimeout(() => {
+      void persistDraftsToServer(false);
+    }, delay);
+    return false;
+  }
+
+  function saveNow() {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    clearTimeout(retryTimer);
+    retryTimer = null;
+
+    if (hasUnsavedChanges() || retryAttempt > 0) {
+      return persistDraftsToServer(true);
+    }
+
+    setSaveIndicator(
+      lastSavedAtIso ? 'saved' : 'idle',
+      lastSavedAtIso ? 'Saved' : 'Starter loaded',
+      lastSavedAtIso);
+    return Promise.resolve(true);
+  }
+
+  function onFileContentEdited() {
+    if (isApplyingExternalChange) return;
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    clearTimeout(retryTimer);
+    retryTimer = null;
+    renderFileTabs();
+
+    if (!hasUnsavedChanges()) {
+      if (!saveInFlight) {
+        setSaveIndicator(
+          lastSavedAtIso ? 'saved' : 'idle',
+          lastSavedAtIso ? 'Saved' : 'Starter loaded',
+          lastSavedAtIso);
+      }
+      return;
+    }
+
+    setSaveIndicator('dirty', 'Unsaved changes');
+    saveTimer = setTimeout(() => {
+      void persistDraftsToServer(false);
+    }, AUTOSAVE_DEBOUNCE_MS);
   }
 
   function initFiles() {
-    const drafts = loadSavedDrafts();
     starterFiles.forEach(f => {
-      starterMap.set(f.virtualPath, f.content || '');
-      const initialContent = !f.isReadOnly && typeof drafts[f.virtualPath] === 'string'
-        ? drafts[f.virtualPath]
-        : (f.content || '');
-
+      const content = f.content || '';
+      starterMap.set(f.virtualPath, content);
       fileState.set(f.virtualPath, {
         virtualPath: f.virtualPath,
-        content: initialContent,
-        savedContent: initialContent,
+        content,
+        savedContent: content,
         isReadOnly: Boolean(f.isReadOnly),
         isEntryPoint: Boolean(f.isEntryPoint)
       });
@@ -340,6 +542,74 @@
 
     const entry = starterFiles.find(f => f.isEntryPoint) || starterFiles[0];
     activePath = entry ? entry.virtualPath : null;
+  }
+
+  async function hydrateInitialDrafts() {
+    setSaveIndicator('idle', 'Loading...');
+
+    let res = null;
+    try {
+      res = await window.dx.api('GET', draftEndpoint);
+    } catch {
+      res = { ok: false, status: 0, data: null };
+    }
+
+    if (res && res.ok && res.data && res.data.hasDraft && Array.isArray(res.data.files) && res.data.files.length > 0) {
+      isApplyingExternalChange = true;
+      res.data.files.forEach(draftFile => {
+        const meta = findFileMetaCaseInsensitive(draftFile.path);
+        if (meta && !meta.isReadOnly && typeof draftFile.content === 'string') {
+          meta.content = draftFile.content;
+          meta.savedContent = draftFile.content;
+        }
+      });
+      isApplyingExternalChange = false;
+      clearLegacyLocalStorageDraft();
+      lastSavedAtIso = res.data.updatedAt || null;
+      setSaveIndicator('saved', 'Saved', lastSavedAtIso);
+      renderFileTabs();
+      return;
+    }
+
+    const legacy = loadLegacyLocalStorageDraft();
+    let appliedLegacy = false;
+    if (legacy) {
+      isApplyingExternalChange = true;
+      fileState.forEach((meta, path) => {
+        if (!meta.isReadOnly && typeof legacy[path] === 'string') {
+          meta.content = legacy[path];
+          appliedLegacy = true;
+        }
+      });
+      isApplyingExternalChange = false;
+    }
+
+    if (res && res.ok && res.data) {
+      if (appliedLegacy && hasUnsavedChanges()) {
+        setSaveIndicator('saving', 'Saving...');
+        renderFileTabs();
+        void persistDraftsToServer(true);
+        return;
+      }
+
+      if (legacy) {
+        clearLegacyLocalStorageDraft();
+      }
+      setSaveIndicator('idle', 'Starter loaded');
+      renderFileTabs();
+      return;
+    }
+
+    if (appliedLegacy && hasUnsavedChanges()) {
+      retryAttempt = 1;
+      setSaveIndicator('error', 'Save failed — retrying');
+      retryTimer = setTimeout(() => {
+        void persistDraftsToServer(false);
+      }, RETRY_BASE_MS);
+    } else {
+      setSaveIndicator('error', 'Load failed — using starter');
+    }
+    renderFileTabs();
   }
 
   function isFileModified(path) {
@@ -547,6 +817,9 @@
 
   async function executeAction(endpoint, isTestRun) {
     if (executionInFlight) return;
+    if (hasUnsavedChanges() || retryAttempt > 0) {
+      void saveNow();
+    }
     setConsoleCollapsed(false);
     setBusy(true, isTestRun, isTestRun ? 'Running unit tests...' : 'Compiling & running...');
     if (stdoutPre) {
@@ -731,12 +1004,11 @@
     if (fallbackEditorEl) {
       fallbackEditorEl.hidden = false;
       fallbackEditorEl.addEventListener('input', () => {
-        if (!activePath) return;
+        if (!activePath || isApplyingExternalChange) return;
         const meta = fileState.get(activePath);
         if (!meta || meta.isReadOnly) return;
         meta.content = fallbackEditorEl.value;
-        scheduleSave();
-        renderFileTabs();
+        onFileContentEdited();
       });
       fallbackEditorEl.addEventListener('keydown', e => {
         if (e.key === 'Tab') {
@@ -764,11 +1036,12 @@
     if (activePath) selectFile(activePath);
   }
 
-  function initMonaco() {
+  function initMonaco(hydrationPromise) {
     let settled = false;
-    const fallbackTimeout = setTimeout(() => {
+    const fallbackTimeout = setTimeout(async () => {
       if (!settled) {
         settled = true;
+        await hydrationPromise;
         enableFallbackEditor();
       }
     }, 6000);
@@ -777,19 +1050,21 @@
     loaderScript.src = `${MONACO_CDN_BASE}/loader.js`;
     loaderScript.async = true;
 
-    loaderScript.onerror = () => {
+    loaderScript.onerror = async () => {
       if (!settled) {
         settled = true;
         clearTimeout(fallbackTimeout);
+        await hydrationPromise;
         enableFallbackEditor();
       }
     };
 
-    loaderScript.onload = () => {
+    loaderScript.onload = async () => {
       if (typeof window.require !== 'function') {
         if (!settled) {
           settled = true;
           clearTimeout(fallbackTimeout);
+          await hydrationPromise;
           enableFallbackEditor();
         }
         return;
@@ -803,20 +1078,20 @@
       };
 
       window.require.config({ paths: { vs: MONACO_CDN_BASE } });
-      window.require(['vs/editor/editor.main'], monaco => {
+      window.require(['vs/editor/editor.main'], async monaco => {
         if (settled) return;
         settled = true;
         clearTimeout(fallbackTimeout);
+        await hydrationPromise;
         monacoApi = monaco;
 
         fileState.forEach((meta, path) => {
           const uri = monaco.Uri.parse(`inmemory://devex/${scenarioCode}/${path}`);
           const model = monaco.editor.createModel(meta.content, 'csharp', uri);
           model.onDidChangeContent(() => {
-            if (meta.isReadOnly) return;
+            if (meta.isReadOnly || isApplyingExternalChange) return;
             meta.content = model.getValue();
-            scheduleSave();
-            renderFileTabs();
+            onFileContentEdited();
           });
           monacoModels.set(path, model);
         });
@@ -871,10 +1146,11 @@
         if (editorLoadingEl) editorLoadingEl.hidden = true;
         if (activePath) selectFile(activePath);
         relayoutEditor();
-      }, () => {
+      }, async () => {
         if (!settled) {
           settled = true;
           clearTimeout(fallbackTimeout);
+          await hydrationPromise;
           enableFallbackEditor();
         }
       });
@@ -939,7 +1215,16 @@
       executeAction(`/api/workspace/${encodeURIComponent(scenarioCode)}/test`, true));
   }
 
-  function performReset() {
+  async function performReset() {
+    const gen = ++saveGeneration;
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    clearTimeout(retryTimer);
+    retryTimer = null;
+    pendingSaveAfterFlight = false;
+    retryAttempt = 0;
+
+    isApplyingExternalChange = true;
     fileState.forEach((meta, path) => {
       if (meta.isReadOnly) return;
       const original = starterMap.get(path) || '';
@@ -947,14 +1232,59 @@
       meta.savedContent = original;
       if (monacoModels.has(path)) monacoModels.get(path).setValue(original);
     });
-    try { localStorage.removeItem(storageKey); } catch { /* ignore */ }
     if (usingFallback && fallbackEditorEl && activePath) {
       fallbackEditorEl.value = fileState.get(activePath).content;
     }
+    isApplyingExternalChange = false;
+
+    clearLegacyLocalStorageDraft();
     clearDiagnostics();
-    if (saveStateEl) saveStateEl.textContent = 'Reset to starter';
     renderFileTabs();
-    showToast('Starter code restored');
+    setSaveIndicator('saving', 'Saving...');
+
+    if (inFlightSavePromise) {
+      try {
+        await inFlightSavePromise;
+      } catch {
+        // ignore in-flight save failure before resetting on server
+      }
+      if (gen !== saveGeneration) {
+        return;
+      }
+    }
+
+    let res = null;
+    try {
+      res = await window.dx.api('DELETE', draftEndpoint);
+    } catch {
+      res = { ok: false, status: 0, data: null };
+    }
+
+    if (gen !== saveGeneration) {
+      return;
+    }
+
+    if (res && res.ok) {
+      lastSavedAtIso = null;
+      setSaveIndicator('idle', 'Reset to starter');
+      showToast('Starter code restored');
+      return;
+    }
+
+    setSaveIndicator('error', 'Save failed — retrying');
+    retryTimer = setTimeout(async () => {
+      if (gen !== saveGeneration || hasUnsavedChanges()) return;
+      try {
+        const retryRes = await window.dx.api('DELETE', draftEndpoint);
+        if (gen !== saveGeneration || hasUnsavedChanges()) return;
+        if (retryRes && retryRes.ok) {
+          lastSavedAtIso = null;
+          setSaveIndicator('idle', 'Reset to starter');
+        }
+      } catch {
+        // leave indicator in error state until next edit or manual action
+      }
+    }, RETRY_BASE_MS);
   }
 
   if (resetBtn) {
@@ -1084,9 +1414,62 @@
     }
   });
 
+  function flushOnUnload() {
+    if (unloadDispatched || !hasUnsavedChanges()) return;
+    unloadDispatched = true;
+    setTimeout(() => { unloadDispatched = false; }, 1500);
+
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    clearTimeout(retryTimer);
+    retryTimer = null;
+
+    const snapshot = collectEditableFilesSnapshot();
+    if (snapshot.list.length === 0) return;
+
+    const bodyJson = JSON.stringify({
+      files: snapshot.list,
+      language: 'csharp'
+    });
+    const headers = { 'Content-Type': 'application/json' };
+    const csrfToken = window.dx && typeof window.dx.getCsrfToken === 'function'
+      ? window.dx.getCsrfToken()
+      : '';
+    if (csrfToken) {
+      headers['RequestVerificationToken'] = csrfToken;
+    }
+
+    try {
+      const byteSize = new Blob([bodyJson]).size;
+      fetch(draftEndpoint, {
+        method: 'PUT',
+        headers,
+        body: bodyJson,
+        credentials: 'same-origin',
+        keepalive: byteSize <= 60000
+      }).catch(() => {});
+    } catch {
+      // ignore unload fetch failures
+    }
+  }
+
+  if (headerSaveStateEl) {
+    headerSaveStateEl.addEventListener('click', () => {
+      const state = headerSaveStateEl.dataset.state;
+      if (state === 'error' || state === 'dirty') {
+        void saveNow();
+      }
+    });
+  }
+
+  window.addEventListener('beforeunload', flushOnUnload);
+  window.addEventListener('pagehide', flushOnUnload);
+  window.addEventListener('pageshow', () => { unloadDispatched = false; });
+
   initFiles();
   applySavedPrefs();
   initSplitters();
   renderFileTabs();
-  initMonaco();
+  const hydrationPromise = hydrateInitialDrafts();
+  initMonaco(hydrationPromise);
 })();

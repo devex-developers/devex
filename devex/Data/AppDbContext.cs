@@ -9,6 +9,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<DeveloperProfileEntity> DeveloperProfiles => Set<DeveloperProfileEntity>();
     public DbSet<ScenarioEntity> Scenarios => Set<ScenarioEntity>();
     public DbSet<SimulationEnrollmentEntity> SimulationEnrollments => Set<SimulationEnrollmentEntity>();
+    public DbSet<WorkspaceCodeDraftEntity> WorkspaceCodeDrafts => Set<WorkspaceCodeDraftEntity>();
 
     /// <summary>
     /// Shared Npgsql EF Core options configuration (used by both runtime DI and design-time factory).
@@ -312,6 +313,70 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 .WithMany()
                 .HasForeignKey(e => e.ScenarioId)
                 .HasConstraintName("simulation_enrollments_scenario_id_fkey")
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<WorkspaceCodeDraftEntity>(entity =>
+        {
+            entity.ToTable("workspace_code_drafts", "public");
+
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Id)
+                .HasColumnName("id")
+                .HasDefaultValueSql("gen_random_uuid()");
+
+            entity.Property(e => e.UserId)
+                .HasColumnName("user_id")
+                .IsRequired();
+
+            entity.Property(e => e.ScenarioId)
+                .HasColumnName("scenario_id")
+                .IsRequired();
+
+            entity.Property(e => e.FilePath)
+                .HasColumnName("file_path")
+                .HasColumnType("text")
+                .IsRequired();
+
+            entity.Property(e => e.CodeContent)
+                .HasColumnName("code_content")
+                .HasColumnType("text")
+                .IsRequired();
+
+            entity.Property(e => e.Language)
+                .HasColumnName("language")
+                .HasColumnType("text")
+                .HasDefaultValue("csharp")
+                .IsRequired();
+
+            entity.Property(e => e.CreatedAt)
+                .HasColumnName("created_at")
+                .HasColumnType("timestamp with time zone")
+                .HasDefaultValueSql("NOW()");
+
+            entity.Property(e => e.UpdatedAt)
+                .HasColumnName("updated_at")
+                .HasColumnType("timestamp with time zone")
+                .HasDefaultValueSql("NOW()");
+
+            entity.HasIndex(e => new { e.UserId, e.ScenarioId, e.FilePath })
+                .IsUnique()
+                .HasDatabaseName("workspace_code_drafts_user_scenario_file_key");
+
+            entity.HasIndex(e => e.ScenarioId)
+                .HasDatabaseName("idx_workspace_code_drafts_scenario_id");
+
+            entity.HasOne(e => e.AuthUser)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .HasConstraintName("workspace_code_drafts_user_id_fkey")
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Scenario)
+                .WithMany()
+                .HasForeignKey(e => e.ScenarioId)
+                .HasConstraintName("workspace_code_drafts_scenario_id_fkey")
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

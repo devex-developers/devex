@@ -18,7 +18,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214130718_AddEnrollmentDroppedState";
+    public override string LastMigrationId => "20261215143000_AddWorkspaceCodeDrafts";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -336,6 +336,63 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("devex.Data.Entities.WorkspaceCodeDraftEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id")
+                    .HasDefaultValueSql("gen_random_uuid()");
+
+                b.Property<string>("CodeContent")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("code_content");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<string>("FilePath")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("file_path");
+
+                b.Property<string>("Language")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text")
+                    .HasDefaultValue("csharp")
+                    .HasColumnName("language");
+
+                b.Property<Guid>("ScenarioId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("scenario_id");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ScenarioId")
+                    .HasDatabaseName("idx_workspace_code_drafts_scenario_id");
+
+                b.HasIndex("UserId", "ScenarioId", "FilePath")
+                    .IsUnique()
+                    .HasDatabaseName("workspace_code_drafts_user_scenario_file_key");
+
+                b.ToTable("workspace_code_drafts", "public");
+            });
+
         modelBuilder.Entity("devex.Data.Entities.DeveloperProfileEntity", b =>
             {
                 b.HasOne("devex.Data.Entities.NeonAuthUser", "AuthUser")
@@ -374,6 +431,27 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("simulation_enrollments_user_id_fkey");
+
+                b.Navigation("AuthUser");
+
+                b.Navigation("Scenario");
+            });
+
+        modelBuilder.Entity("devex.Data.Entities.WorkspaceCodeDraftEntity", b =>
+            {
+                b.HasOne("devex.Data.Entities.ScenarioEntity", "Scenario")
+                    .WithMany()
+                    .HasForeignKey("ScenarioId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("workspace_code_drafts_scenario_id_fkey");
+
+                b.HasOne("devex.Data.Entities.NeonAuthUser", "AuthUser")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("workspace_code_drafts_user_id_fkey");
 
                 b.Navigation("AuthUser");
 

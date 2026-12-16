@@ -1,9 +1,20 @@
 // Shared helpers for DevEx UI pages. Talks to the existing /api/* controllers.
 (function () {
+  function getCsrfToken() {
+    return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+  }
+
   async function api(method, url, body) {
+    const headers = { 'Content-Type': 'application/json' };
+    const upperMethod = String(method || 'GET').toUpperCase();
+    if (upperMethod !== 'GET' && upperMethod !== 'HEAD') {
+      const token = getCsrfToken();
+      if (token) headers['RequestVerificationToken'] = token;
+    }
+
     const res = await fetch(url, {
       method,
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       credentials: 'same-origin'
     });
@@ -121,6 +132,7 @@
 
   window.dx = {
     api,
+    getCsrfToken,
     clearErrors,
     showErrors,
     setBusy,
