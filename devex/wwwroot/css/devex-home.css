@@ -1,4 +1,6 @@
 /* Public homepage. Builds on devex-ui.css tokens. */
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .hm{background:#fff}
 .hm a{font-weight:500}
 .hm-bar{height:72px;padding:0 64px;display:flex;align-items:center;justify-content:space-between;gap:24px}
@@ -27,7 +29,7 @@
 .hm-tests{font-size:12px;line-height:1.9}
 .hm-ft{font-size:18px;font-weight:700;margin-bottom:12px}
 
-.hm-sec{padding:80px 64px 0}
+.hm-sec{padding:80px 64px 0;scroll-margin-top:24px}
 .hm-eyebrow{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--blue);margin:0 0 10px}
 .hm-h2{font-size:36px;line-height:1.15;font-weight:700;letter-spacing:-.025em;margin:0 0 36px;max-width:640px}
 .hm-grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;list-style:none;padding:0;margin:0}

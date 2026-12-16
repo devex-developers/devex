@@ -184,11 +184,6 @@
   margin: 0 2px;
 }
 
-.dx-ws-divider--brand {
-  height: 18px;
-  margin: 0 1px;
-}
-
 .dx-ws-btn {
   height: 30px;
   padding: 0 11px;
@@ -431,13 +426,13 @@
 }
 
 .dx-ws-tabs--left {
-  height: 40px;
-  padding: 0 12px;
+  height: 36px;
+  padding: 0 10px;
   gap: 4px;
 }
 
 .dx-ws-tabs--left .dx-ws-tab {
-  height: 40px;
+  height: 36px;
   padding: 0 11px;
   margin-bottom: -1px;
   border-radius: 6px 6px 0 0;
@@ -450,34 +445,34 @@
 
 .dx-ws-tabs--left .dx-ws-brief-collapse {
   margin-right: 0;
-  width: 28px;
-  height: 28px;
-  border-radius: 7px;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
 }
 
 /* Specification Sheet inside Left Drawer (Dark + Light IDE Theme) */
 .dx-ws-spec-pane {
-  --ws-spec-bg: #181A1F;
-  --ws-spec-card-bg: #20232A;
-  --ws-spec-card-border: rgba(255, 255, 255, 0.075);
-  --ws-spec-border: rgba(255, 255, 255, 0.07);
-  --ws-spec-fg: #F1F5F9;
-  --ws-spec-fg-body: #CBD5E1;
-  --ws-spec-fg-sub: #94A3B8;
-  --ws-spec-fg-muted: #7C879B;
-  --ws-spec-pill-bg: rgba(255, 255, 255, 0.05);
-  --ws-spec-pill-border: rgba(255, 255, 255, 0.09);
+  --ws-spec-bg: #262626;
+  --ws-spec-card-bg: #303030;
+  --ws-spec-card-border: #3E3E3E;
+  --ws-spec-border: #363636;
+  --ws-spec-fg: #EFF1F6;
+  --ws-spec-fg-body: #D4D4D4;
+  --ws-spec-fg-sub: #A3A3A3;
+  --ws-spec-fg-muted: #8C8C8C;
+  --ws-spec-pill-bg: rgba(255, 255, 255, 0.06);
+  --ws-spec-pill-border: rgba(255, 255, 255, 0.1);
   --ws-spec-accent-bg: rgba(78, 140, 255, 0.14);
   --ws-spec-accent-border: rgba(78, 140, 255, 0.28);
   --ws-spec-accent-fg: #7DB0FF;
-  --ws-spec-code-bg: rgba(148, 163, 184, 0.13);
-  --ws-spec-code-border: rgba(148, 163, 184, 0.20);
-  --ws-spec-code-fg: #E2E8F0;
+  --ws-spec-code-bg: rgba(255, 255, 255, 0.08);
+  --ws-spec-code-border: rgba(255, 255, 255, 0.14);
+  --ws-spec-code-fg: #EFF1F6;
   --ws-spec-hard-bg: rgba(245, 158, 11, 0.12);
   --ws-spec-hard-border: rgba(245, 158, 11, 0.28);
   --ws-spec-hard-fg: #FBBF24;
-  --ws-spec-cat-bg: rgba(255, 255, 255, 0.06);
-  --ws-spec-cat-fg: #A1A1AA;
+  --ws-spec-cat-bg: #3C3C3C;
+  --ws-spec-cat-fg: #C4C4C4;
   padding: 0;
   background: var(--ws-spec-bg);
 }
@@ -2136,21 +2131,21 @@
 }
 
 .dx-ws:not(.is-editor-light) .dx-ws-left .dx-ws-tabs {
-  background: #1F2229;
-  border-bottom-color: #2E323B;
+  background: #2D2D2D;
+  border-bottom-color: #3A3A3A;
 }
 
 .dx-ws:not(.is-editor-light) .dx-ws-left .dx-ws-tab {
-  color: #94A3B8;
+  color: #9E9E9E;
 }
 
 .dx-ws:not(.is-editor-light) .dx-ws-left .dx-ws-tab:not(.is-active):hover {
-  color: #E2E8F0;
+  color: #EFF1F6;
   background: rgba(255, 255, 255, 0.05);
 }
 
 .dx-ws:not(.is-editor-light) .dx-ws-left .dx-ws-tab.is-active {
-  color: #F8FAFC;
+  color: #FFFFFF;
   border-bottom-color: #4E8CFF;
 }
 
