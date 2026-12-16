@@ -273,15 +273,8 @@
     badges.appendChild(createDifficultyBadge(s.difficultyLevel));
     badges.appendChild(el('span', 'dx-time-pill', `⏱ ${s.estimatedMinutes} min`));
 
-    const badgeMeta = getEnrollmentBadgeMeta(enrollment);
-    if (badgeMeta) {
-      const stateBadge = el('span', badgeMeta.className, badgeMeta.label);
-      stateBadge.dataset.enrollmentBadge = s.code;
-      badges.appendChild(stateBadge);
-    }
-
     top.appendChild(badges);
-    top.appendChild(el('span', 'dx-xp-pill', `★ +${s.xpReward} XP`));
+    top.appendChild(el('span', 'dx-xp-pill', `+ ${s.xpReward} XP`));
     content.appendChild(top);
 
     const head = el('div', 'dx-card-head');
@@ -295,7 +288,7 @@
     const strip = el('div', 'dx-context-strip');
 
     const cRow = el('div', 'dx-context-row');
-    cRow.appendChild(el('span', 'dx-context-k', '🏢 Company'));
+    cRow.appendChild(el('span', 'dx-context-k', 'Company'));
     const cVal = el('span', 'dx-context-v');
     cVal.appendChild(el('strong', null, s.companyContext.name));
     cVal.appendChild(el('span', 'dx-dot', '·'));
@@ -304,9 +297,9 @@
     strip.appendChild(cRow);
 
     const tRow = el('div', 'dx-context-row');
-    tRow.appendChild(el('span', 'dx-context-k', '🛡️ team'));
+    tRow.appendChild(el('span', 'dx-context-k', 'Team'));
     const tVal = el('span', 'dx-context-v');
-    tVal.appendChild(el('strong', null, s.teamContext.teamName));
+    tVal.appendChild(el('strong', null, s.teamContext.squadName));
     tVal.appendChild(el('span', 'dx-dot', '·'));
     tVal.appendChild(el('span', 'dx-mono dx-ticket-pill', s.teamContext.ticketId));
     tRow.appendChild(tVal);
@@ -327,7 +320,6 @@
     content.appendChild(chips);
 
     const foot = el('div', 'dx-card-foot');
-    foot.appendChild(el('span', 'dx-source-pill', s.sourceType === 'community' ? 'Community' : 'Built-in'));
 
     const actions = el('div', 'dx-card-actions');
     if (canEnroll && status === 'active') {
@@ -421,7 +413,7 @@
     updateCarouselControls();
 
     countEl.textContent = `${scenarios.length} / ${totalCount}`;
-    if (xpEl) xpEl.textContent = `★ +${totalXp} XP Bounty`;
+    if (xpEl) xpEl.textContent = `+ ${totalXp} XP Bounty`;
     emptyEl.hidden = scenarios.length > 0;
   }
 
@@ -825,8 +817,8 @@
 
     if (s.teamContext) {
       const teamBlock = el('div', 'dx-spec-rail-block');
-      teamBlock.appendChild(el('h3', 'dx-spec-label', 'team & Sprint'));
-      teamBlock.appendChild(el('div', 'dx-spec-rail-title', s.teamContext.teamName || 'Engineering team'));
+      teamBlock.appendChild(el('h3', 'dx-spec-label', 'Team & Sprint'));
+      teamBlock.appendChild(el('div', 'dx-spec-rail-title', s.teamContext.squadName || 'Engineering team'));
       if (s.teamContext.leadRole) {
         teamBlock.appendChild(el('div', 'dx-spec-rail-sub', `Lead: ${s.teamContext.leadRole}`));
       }

@@ -17,6 +17,7 @@
   const draftEndpoint = `/api/workspace/${encodeURIComponent(scenarioCode)}/draft`;
   const AUTOSAVE_DEBOUNCE_MS = 1750;
   const RETRY_BASE_MS = 3000;
+  const MAX_RETRY_ATTEMPTS = 5;
 
   const workspaceRootEl = document.getElementById('workspace-root');
   const appShellEl = document.getElementById('dx-app-shell');
@@ -95,6 +96,7 @@
   let retryTimer = null;
   let retryAttempt = 0;
   let saveInFlight = false;
+  let inFlightSavePromise = null;
   let pendingSaveAfterFlight = false;
   let isApplyingExternalChange = false;
   let lastSavedAtIso = null;
@@ -406,15 +408,20 @@
     setSaveIndicator('saving', 'Saving...');
 
     let res = null;
+    const savePromise = window.dx.api('PUT', draftEndpoint, {
+      files: snapshot.list,
+      language: 'csharp'
+    });
+    inFlightSavePromise = savePromise;
     try {
-      res = await window.dx.api('PUT', draftEndpoint, {
-        files: snapshot.list,
-        language: 'csharp'
-      });
+      res = await savePromise;
     } catch {
       res = { ok: false, status: 0, data: null };
     } finally {
       saveInFlight = false;
+      if (inFlightSavePromise === savePromise) {
+        inFlightSavePromise = null;
+      }
     }
 
     if (gen !== saveGeneration) {
@@ -451,7 +458,26 @@
     }
 
     pendingSaveAfterFlight = false;
+    const status = res ? Number(res.status || 0) : 0;
+    const isNonRetryableClientError = status >= 400 && status < 500 && status !== 408 && status !== 429;
+    if (isNonRetryableClientError) {
+      retryAttempt = 0;
+      if (status === 413) {
+        setSaveIndicator('error', 'Draft too large');
+      } else if (status === 401 || status === 403) {
+        setSaveIndicator('error', 'Session expired — sign in');
+      } else {
+        setSaveIndicator('error', 'Save failed — click to retry');
+      }
+      return false;
+    }
+
     retryAttempt += 1;
+    if (retryAttempt > MAX_RETRY_ATTEMPTS) {
+      setSaveIndicator('error', 'Save failed — click to retry');
+      return false;
+    }
+
     setSaveIndicator('error', 'Save failed — retrying');
     const delay = Math.min(10000, RETRY_BASE_MS * retryAttempt);
     retryTimer = setTimeout(() => {
@@ -1215,6 +1241,17 @@
     clearDiagnostics();
     renderFileTabs();
     setSaveIndicator('saving', 'Saving...');
+
+    if (inFlightSavePromise) {
+      try {
+        await inFlightSavePromise;
+      } catch {
+        // ignore in-flight save failure before resetting on server
+      }
+      if (gen !== saveGeneration) {
+        return;
+      }
+    }
 
     let res = null;
     try {

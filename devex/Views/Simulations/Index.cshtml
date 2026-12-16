@@ -42,10 +42,10 @@
                     🎲 Random Quest
                 </button>
                 <button type="button" class="dx-hero-btn dx-hero-btn--ghost" id="hero-active-toggle" data-status-toggle="active" aria-pressed="@(isActiveFilter ? "true" : "false")">
-                    Active (@Model.Catalog.ActiveEnrollmentCount)
+                    Active (<span id="hero-active-num">@Model.Catalog.ActiveEnrollmentCount</span>)
                 </button>
                 <button type="button" class="dx-hero-btn dx-hero-btn--ghost dx-hero-btn--paused" id="hero-paused-toggle" data-status-toggle="paused" aria-pressed="@(isPausedFilter ? "true" : "false")">
-                    Paused (@Model.Catalog.PausedEnrollmentCount)
+                    Paused (<span id="hero-paused-num">@Model.Catalog.PausedEnrollmentCount</span>)
                 </button>
             </div>
         </div>
