@@ -77,6 +77,15 @@ dotnet run --project devex/devex.csproj
 | `ANY` | `/api/auth/{**path}` | Catch-all proxy to Neon Auth |
 | `GET` | `/api/profile` | Get authenticated user's developer profile (FR-03) |
 | `PATCH` | `/api/profile` | Update authenticated user's developer profile (FR-03) |
+| `DELETE` | `/api/profile` | Permanently delete authenticated user's account and personal data (FR-04) |
+| `GET` | `/api/scenarios` | Browse, search, and filter published scenarios with user enrollment state (FR-05, FR-07, FR-08) |
+| `GET` | `/api/scenarios/{idOrCode}` | Get full details and enrollment state for a published scenario (FR-06, FR-07) |
+| `GET` | `/api/enrollments` | List authenticated user's enrollments with optional `status` filter (`active`, `paused`, `completed`, `dropped`) (FR-07) |
+| `GET` | `/api/enrollments/{idOrCode}` | Get a single enrollment by enrollment ID, scenario ID, or scenario code (FR-07) |
+| `POST` | `/api/enrollments` | Enroll (or re-enroll after dropping) a learner in a scenario in the `active` state (FR-07) |
+| `POST` | `/api/enrollments/{idOrCode}/pause` | Pause an `active` simulation enrollment and record elapsed time (FR-07) |
+| `POST` | `/api/enrollments/{idOrCode}/resume` | Resume a `paused` simulation enrollment back to `active` (FR-07) |
+| `POST` | `/api/enrollments/{idOrCode}/drop` | Drop an `active` or `paused` simulation enrollment (allows re-enrolling later) |
 
 ## Deploy on Vercel (Container Runtime)
 

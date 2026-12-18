@@ -28,6 +28,14 @@ public enum ScenarioSource
     Community
 }
 
+public enum EnrollmentStatus
+{
+    Active,
+    Paused,
+    Completed,
+    Dropped
+}
+
 public static class PostgresEnumMappings
 {
     public static UserRole ParseUserRole(string? value) => value switch
@@ -84,5 +92,21 @@ public static class PostgresEnumMappings
     {
         ScenarioSource.Community => "community",
         _ => "built_in"
+    };
+
+    public static EnrollmentStatus ParseEnrollmentStatus(string? value) => value switch
+    {
+        "paused" => EnrollmentStatus.Paused,
+        "completed" => EnrollmentStatus.Completed,
+        "dropped" => EnrollmentStatus.Dropped,
+        _ => EnrollmentStatus.Active
+    };
+
+    public static string ToDbString(this EnrollmentStatus status) => status switch
+    {
+        EnrollmentStatus.Paused => "paused",
+        EnrollmentStatus.Completed => "completed",
+        EnrollmentStatus.Dropped => "dropped",
+        _ => "active"
     };
 }

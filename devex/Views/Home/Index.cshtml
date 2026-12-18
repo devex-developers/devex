@@ -1,55 +1,102 @@
 ﻿@{
-    ViewData["Title"] = "Home";
+    ViewData["Title"] = "Practice the job before you have the job";
+    Layout = "_PublicLayout";
+
+    var pillars = new (string N, string T, string D, string Tone)[]
+    {
+        ("01", "Workplace scenarios", "Startup company contexts, project requirements and sprint assignments.", "blue"),
+        ("02", "In-browser C#/.NET", "Solve real engineering tasks in a risk-free coding environment.", "violet"),
+        ("03", "Team collaboration", "Work with PM, Senior Developer and QA personas through status reports and PR reviews.", "peach"),
+        ("04", "Automated feedback", "Track test results, code quality checks, scores and skill progress.", "mint")
+    };
+    var steps = new (string T, string D)[]
+    {
+        ("Pick a scenario", "Browse by difficulty and skill."),
+        ("Read the brief", "Meet the company, squad and sprint goal."),
+        ("Write the code", "Run, debug and test C# in the browser."),
+        ("Get feedback", "Earn XP and see where to improve.")
+    };
+    var scenarios = new (string Title, string Company, string Level, string Xp, string Min, string[] Skills)[]
+    {
+        ("Daily Payroll & Overtime Engine", "DevEx BPO · Ortigas Center, Pasig", "Beginner", "100", "45", new[]{"C# Fundamentals","Control Flow","Decimal Precision"}),
+        ("Legacy Order Parser & Inventory Reconciler", "KahaLogistics · Laguna", "Intermediate", "250", "60", new[]{"LINQ","String Parsing","Exception Handling"}),
+        ("Broken Checkout & Promo-Code Controller", "SariCart · Metro Manila", "Intermediate", "250", "60", new[]{"ASP.NET Core MVC","Dependency Injection","Debugging"}),
+        ("Flash-Sale Ticket Reservation Engine", "Tiket PH · BGC, Taguig", "Advanced", "500", "90", new[]{"Async/Await","Entity Framework Core","Concurrency Control"})
+    };
 }
 
-<div class="py-5">
-    <div class="text-center mb-5">
-        <h1 class="display-5 fw-bold">DevEx</h1>
-        <p class="lead text-muted mx-auto" style="max-width: 680px;">
-            A gamified software development work simulation platform built with ASP.NET Core MVC and .NET.
-        </p>
+<section class="hm-hero">
+    <div class="hm-hero-text">
+        <span class="dx-chip">Simulated work experience for C# and .NET</span>
+        <h1>Practice the job before you have the job.</h1>
+        <p>Join a simulated dev squad, work real tickets in your browser, and get feedback from automated tests and team personas.</p>
+        <div class="hm-cta">
+            <span data-cta-guest>
+                <a class="hm-btn" href="/auth/sign-up">Create your account</a>
+                <a class="hm-btn hm-btn--ghost" href="#how">See how it works</a>
+            </span>
+            <span data-cta-user hidden>
+                <a class="hm-btn" href="/simulations">Browse simulations</a>
+                <a class="hm-btn hm-btn--ghost" href="/profile">Your profile</a>
+            </span>
+        </div>
+        <p class="hm-fine">Free to start. Not a job placement or internship.</p>
     </div>
+    <div class="hm-hero-art" aria-hidden="true">
+        <div class="hm-float" style="left:40px;top:60px;width:340px">
+            <div class="dx-mono hm-cap">Task 3 · Fix the cart total</div>
+            <div class="dx-mono hm-tests"><div><b class="dx-pass">PASS</b> Total_EmptyCart_ReturnsZero</div><div><b class="dx-fail">FAIL</b> Total_WithQuantity_ReturnsSum</div></div>
+        </div>
+        <div class="hm-float" style="left:170px;top:250px;width:360px">
+            <div class="hm-cap">Your assignment · Core HR Systems Squad</div>
+            <div class="hm-ft">Daily Payroll &amp; Overtime Engine</div>
+            <span class="hm-lvl hm-lvl--beginner">Beginner</span> <span class="dx-chip">+100 XP</span> <span class="dx-chip">45 min</span>
+        </div>
+    </div>
+</section>
 
-    <div class="row g-4">
-        <div class="col-md-6 col-lg-3">
-            <div class="card h-100 shadow-sm">
-                <div class="card-body">
-                    <h5 class="card-title">Workplace Scenarios</h5>
-                    <p class="card-text text-muted small">
-                        Experience simulated startup company contexts, project requirements, and sprint assignments.
-                    </p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-6 col-lg-3">
-            <div class="card h-100 shadow-sm">
-                <div class="card-body">
-                    <h5 class="card-title">In-Browser C#/.NET Coding</h5>
-                    <p class="card-text text-muted small">
-                        Solve real-world engineering tasks using C# and .NET in a risk-free environment.
-                    </p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-6 col-lg-3">
-            <div class="card h-100 shadow-sm">
-                <div class="card-body">
-                    <h5 class="card-title">Team Collaboration</h5>
-                    <p class="card-text text-muted small">
-                        Interact with PM, Senior Developer, and QA personas through status reports and PR reviews.
-                    </p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-6 col-lg-3">
-            <div class="card h-100 shadow-sm">
-                <div class="card-body">
-                    <h5 class="card-title">Automated Feedback</h5>
-                    <p class="card-text text-muted small">
-                        Track test results, code quality checks, scores, and skill progression dashboards.
-                    </p>
-                </div>
-            </div>
-        </div>
+<section class="hm-sec" id="why">
+    <p class="hm-eyebrow">Why DevEx</p>
+    <h2 class="hm-h2">Everything a junior dev team does, without the risk.</h2>
+    <div class="hm-grid4">
+        @foreach (var p in pillars)
+        {
+            <article class="hm-pillar hm-tone-@p.Tone"><b>@p.N</b><h3>@p.T</h3><p>@p.D</p></article>
+        }
     </div>
-</div>
+</section>
+
+<section class="hm-sec" id="how">
+    <p class="hm-eyebrow">How it works</p>
+    <h2 class="hm-h2">From sign-up to your first pull request.</h2>
+    <ol class="hm-grid4 hm-steps">
+        @for (var i = 0; i < steps.Length; i++)
+        {
+            <li><i>@(i + 1)</i><h3>@steps[i].T</h3><p>@steps[i].D</p></li>
+        }
+    </ol>
+</section>
+
+<section class="hm-sec" id="simulations">
+    <p class="hm-eyebrow">Simulations</p>
+    <h2 class="hm-h2">Start with a built-in scenario.</h2>
+    <div class="hm-grid2">
+        @foreach (var s in scenarios)
+        {
+            <article class="hm-scn">
+                <span class="hm-lvl hm-lvl--@s.Level.ToLowerInvariant()">@s.Level</span>
+                <h3>@s.Title</h3>
+                <p class="dx-muted">@s.Company</p>
+                <div>@foreach (var k in s.Skills) { <span class="dx-chip">@k</span> }</div>
+                <p class="hm-meta"><b>@s.Xp XP</b><span>@s.Min min</span></p>
+            </article>
+        }
+    </div>
+</section>
+
+<section class="hm-banner">
+    <h2>Ready for your first sprint?</h2>
+    <p>Create a free account and start your first simulated project.</p>
+    <span data-cta-guest><a class="hm-btn hm-btn--light" href="/auth/sign-up">Create your account</a></span>
+    <span data-cta-user hidden><a class="hm-btn hm-btn--light" href="/simulations">Browse simulations</a></span>
+</section>

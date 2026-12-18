@@ -34,7 +34,16 @@ BEGIN
       'built_in',
       'community'
     );
-  END IF
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'enrollment_status') THEN
+    CREATE TYPE public.enrollment_status AS ENUM (
+      'active',
+      'paused',
+      'completed',
+      'dropped'
+    );
+  END IF;
 END
 $$;
 
@@ -108,5 +117,57 @@ CREATE INDEX IF NOT EXISTS idx_scenarios_difficulty_published
 DROP TRIGGER IF EXISTS trg_scenarios_updated_at ON public.scenarios;
 CREATE TRIGGER trg_scenarios_updated_at
   BEFORE UPDATE ON public.scenarios
+  FOR EACH ROW
+  EXECUTE FUNCTION public.set_updated_at();
+
+CREATE TABLE IF NOT EXISTS public.simulation_enrollments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
+  scenario_id UUID NOT NULL REFERENCES public.scenarios(id) ON DELETE CASCADE,
+  status public.enrollment_status NOT NULL DEFAULT 'active',
+  started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  paused_at TIMESTAMPTZ,
+  resumed_at TIMESTAMPTZ,
+  completed_at TIMESTAMPTZ,
+  dropped_at TIMESTAMPTZ,
+  elapsed_seconds INTEGER NOT NULL DEFAULT 0,
+  pause_count INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT simulation_enrollments_user_scenario_key UNIQUE (user_id, scenario_id),
+  CONSTRAINT simulation_enrollments_elapsed_seconds_non_negative CHECK (elapsed_seconds >= 0),
+  CONSTRAINT simulation_enrollments_pause_count_non_negative CHECK (pause_count >= 0)
+);
+
+CREATE INDEX IF NOT EXISTS idx_simulation_enrollments_user_status
+  ON public.simulation_enrollments (user_id, status);
+
+CREATE INDEX IF NOT EXISTS idx_simulation_enrollments_scenario_id
+  ON public.simulation_enrollments (scenario_id);
+
+DROP TRIGGER IF EXISTS trg_simulation_enrollments_updated_at ON public.simulation_enrollments;
+CREATE TRIGGER trg_simulation_enrollments_updated_at
+  BEFORE UPDATE ON public.simulation_enrollments
+  FOR EACH ROW
+  EXECUTE FUNCTION public.set_updated_at();
+
+CREATE TABLE IF NOT EXISTS public.workspace_code_drafts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
+  scenario_id UUID NOT NULL REFERENCES public.scenarios(id) ON DELETE CASCADE,
+  file_path TEXT NOT NULL,
+  code_content TEXT NOT NULL,
+  language TEXT NOT NULL DEFAULT 'csharp',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT workspace_code_drafts_user_scenario_file_key UNIQUE (user_id, scenario_id, file_path)
+);
+
+CREATE INDEX IF NOT EXISTS idx_workspace_code_drafts_scenario_id
+  ON public.workspace_code_drafts (scenario_id);
+
+DROP TRIGGER IF EXISTS trg_workspace_code_drafts_updated_at ON public.workspace_code_drafts;
+CREATE TRIGGER trg_workspace_code_drafts_updated_at
+  BEFORE UPDATE ON public.workspace_code_drafts
   FOR EACH ROW
   EXECUTE FUNCTION public.set_updated_at();

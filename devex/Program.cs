@@ -25,6 +25,15 @@ builder.Services
         options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
     });
 
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "RequestVerificationToken";
+    options.Cookie.Name = "devex.csrf";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+});
+
 // Dedicated HttpClient for Neon Auth with automatic cookie container disabled
 // so cookies are explicitly forwarded per-request without cross-user leakage.
 builder.Services.AddHttpClient("NeonAuth")
@@ -40,9 +49,17 @@ builder.Services.AddDbContext<AppDbContext>((sp, options) =>
     var connectionString = NeonDatabase.ResolveRuntimeConnectionString(config);
     options.UseNpgsql(connectionString, AppDbContext.ConfigureNpgsql);
 });
+builder.Services.Configure<CodeExecutionOptions>(
+    builder.Configuration.GetSection(CodeExecutionOptions.SectionName));
+builder.Services.AddSingleton<CodeExecutionService>();
+builder.Services.AddSingleton<TestRunnerService>();
+
 builder.Services.AddScoped<DeveloperProfileService>();
 builder.Services.AddScoped<NeonAuthService>();
 builder.Services.AddScoped<AuthSessionService>();
+builder.Services.AddScoped<ScenarioService>();
+builder.Services.AddScoped<EnrollmentService>();
+builder.Services.AddScoped<WorkspaceDraftService>();
 
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {

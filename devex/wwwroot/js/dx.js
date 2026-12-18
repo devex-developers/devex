@@ -1,9 +1,20 @@
 // Shared helpers for DevEx UI pages. Talks to the existing /api/* controllers.
 (function () {
+  function getCsrfToken() {
+    return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+  }
+
   async function api(method, url, body) {
+    const headers = { 'Content-Type': 'application/json' };
+    const upperMethod = String(method || 'GET').toUpperCase();
+    if (upperMethod !== 'GET' && upperMethod !== 'HEAD') {
+      const token = getCsrfToken();
+      if (token) headers['RequestVerificationToken'] = token;
+    }
+
     const res = await fetch(url, {
       method,
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       credentials: 'same-origin'
     });
@@ -75,6 +86,60 @@
     });
   }
 
-  window.dx = { api, clearErrors, showErrors, setBusy, safeReturnUrl, bindPasswordToggles, bindLogout };
-  document.addEventListener('DOMContentLoaded', () => { bindPasswordToggles(); bindLogout(); });
+  let setSideCollapsedImpl = () => {};
+
+  function bindSidebar() {
+    const shell = document.getElementById('dx-app-shell');
+    const toggle = document.getElementById('dx-side-toggle');
+    if (!shell || !toggle) return;
+
+    const isWorkspace = shell.classList.contains('dx-app--workspace');
+    const key = isWorkspace ? 'devex:ui:wsSideCollapsed' : 'devex:ui:sideCollapsed';
+    const apply = collapsed => {
+      shell.classList.toggle('is-side-collapsed', collapsed);
+      toggle.setAttribute('aria-expanded', String(!collapsed));
+      toggle.title = collapsed ? 'Expand sidebar (Ctrl/Cmd + B)' : 'Collapse sidebar (Ctrl/Cmd + B)';
+      try { localStorage.setItem(key, collapsed ? '1' : '0'); } catch { /* ignore */ }
+      // Let carousels/editors recalculate layout after sidebar width transition
+      setTimeout(() => window.dispatchEvent(new Event('resize')), 240);
+    };
+
+    setSideCollapsedImpl = apply;
+
+    try {
+      const saved = localStorage.getItem(key);
+      // Workspace defaults to minimized icon-rail; other pages default to expanded.
+      const initialCollapsed = saved !== null ? saved === '1' : isWorkspace;
+      shell.classList.toggle('is-side-collapsed', initialCollapsed);
+      toggle.setAttribute('aria-expanded', String(!initialCollapsed));
+      toggle.title = initialCollapsed ? 'Expand sidebar (Ctrl/Cmd + B)' : 'Collapse sidebar (Ctrl/Cmd + B)';
+    } catch { /* ignore */ }
+
+    if (shell.classList.contains('is-side-init')) {
+      requestAnimationFrame(() => requestAnimationFrame(() => shell.classList.remove('is-side-init')));
+    }
+
+    toggle.addEventListener('click', () => apply(!shell.classList.contains('is-side-collapsed')));
+
+    document.addEventListener('keydown', e => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'b') return;
+      const t = e.target;
+      if (t instanceof Element && t.closest('input, textarea, select, [contenteditable="true"]')) return;
+      e.preventDefault();
+      apply(!shell.classList.contains('is-side-collapsed'));
+    });
+  }
+
+  window.dx = {
+    api,
+    getCsrfToken,
+    clearErrors,
+    showErrors,
+    setBusy,
+    safeReturnUrl,
+    bindPasswordToggles,
+    bindLogout,
+    setSideCollapsed: collapsed => setSideCollapsedImpl(collapsed)
+  };
+  document.addEventListener('DOMContentLoaded', () => { bindPasswordToggles(); bindLogout(); bindSidebar(); });
 })();
