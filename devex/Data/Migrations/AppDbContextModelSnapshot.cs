@@ -18,7 +18,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215143000_AddWorkspaceCodeDrafts";
+    public override string LastMigrationId => "20261218150004_AddTeamFeedMessages";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -336,6 +336,118 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("devex.Data.Entities.TeamFeedMessageEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id")
+                    .HasDefaultValueSql("gen_random_uuid()");
+
+                b.Property<string>("AuthorName")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("author_name");
+
+                b.Property<string>("AuthorTitle")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("author_title");
+
+                b.Property<string>("Blockers")
+                    .HasColumnType("text")
+                    .HasColumnName("blockers");
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("body");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<string>("DedupeKey")
+                    .HasColumnType("text")
+                    .HasColumnName("dedupe_key");
+
+                b.Property<Guid>("EnrollmentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("enrollment_id");
+
+                b.Property<bool>("IsRead")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("is_read");
+
+                b.Property<string>("MessageKind")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("message_kind");
+
+                b.Property<string>("MetadataJson")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("metadata_json")
+                    .HasDefaultValueSql("'{}'::jsonb");
+
+                b.Property<string>("PersonaRole")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("persona_role");
+
+                b.Property<Guid>("ScenarioId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("scenario_id");
+
+                b.Property<string>("StatusBadge")
+                    .HasColumnType("text")
+                    .HasColumnName("status_badge");
+
+                b.Property<string>("TriggerType")
+                    .HasColumnType("text")
+                    .HasColumnName("trigger_type");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ScenarioId");
+
+                b.HasIndex("EnrollmentId", "CreatedAt")
+                    .HasDatabaseName("idx_team_feed_messages_enrollment_created");
+
+                b.HasIndex("EnrollmentId", "DedupeKey")
+                    .IsUnique()
+                    .HasDatabaseName("team_feed_messages_enrollment_dedupe_key")
+                    .HasFilter("dedupe_key IS NOT NULL");
+
+                b.HasIndex("UserId", "IsRead")
+                    .HasDatabaseName("idx_team_feed_messages_user_unread")
+                    .HasFilter("is_read = FALSE");
+
+                b.ToTable("team_feed_messages", "public", t =>
+                    {
+                        t.HasCheckConstraint("team_feed_messages_kind_check", "message_kind IN ('team_update', 'status_report')");
+
+                        t.HasCheckConstraint("team_feed_messages_persona_check", "persona_role IN ('project_manager', 'tech_lead', 'qa_tester', 'learner')");
+
+                        t.HasCheckConstraint("team_feed_messages_status_badge_check", "status_badge IS NULL OR status_badge IN ('on_track', 'blocked', 'ready_for_review')");
+                    });
+            });
+
         modelBuilder.Entity("devex.Data.Entities.WorkspaceCodeDraftEntity", b =>
             {
                 b.Property<Guid>("Id")
@@ -433,6 +545,36 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("simulation_enrollments_user_id_fkey");
 
                 b.Navigation("AuthUser");
+
+                b.Navigation("Scenario");
+            });
+
+        modelBuilder.Entity("devex.Data.Entities.TeamFeedMessageEntity", b =>
+            {
+                b.HasOne("devex.Data.Entities.SimulationEnrollmentEntity", "Enrollment")
+                    .WithMany()
+                    .HasForeignKey("EnrollmentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("team_feed_messages_enrollment_id_fkey");
+
+                b.HasOne("devex.Data.Entities.ScenarioEntity", "Scenario")
+                    .WithMany()
+                    .HasForeignKey("ScenarioId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("team_feed_messages_scenario_id_fkey");
+
+                b.HasOne("devex.Data.Entities.NeonAuthUser", "AuthUser")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("team_feed_messages_user_id_fkey");
+
+                b.Navigation("AuthUser");
+
+                b.Navigation("Enrollment");
 
                 b.Navigation("Scenario");
             });

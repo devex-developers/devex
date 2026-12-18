@@ -10,6 +10,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<ScenarioEntity> Scenarios => Set<ScenarioEntity>();
     public DbSet<SimulationEnrollmentEntity> SimulationEnrollments => Set<SimulationEnrollmentEntity>();
     public DbSet<WorkspaceCodeDraftEntity> WorkspaceCodeDrafts => Set<WorkspaceCodeDraftEntity>();
+    public DbSet<TeamFeedMessageEntity> TeamFeedMessages => Set<TeamFeedMessageEntity>();
 
     /// <summary>
     /// Shared Npgsql EF Core options configuration (used by both runtime DI and design-time factory).
@@ -377,6 +378,131 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 .WithMany()
                 .HasForeignKey(e => e.ScenarioId)
                 .HasConstraintName("workspace_code_drafts_scenario_id_fkey")
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TeamFeedMessageEntity>(entity =>
+        {
+            entity.ToTable("team_feed_messages", "public", t =>
+            {
+                t.HasCheckConstraint(
+                    "team_feed_messages_kind_check",
+                    "message_kind IN ('team_update', 'status_report')");
+                t.HasCheckConstraint(
+                    "team_feed_messages_persona_check",
+                    "persona_role IN ('project_manager', 'tech_lead', 'qa_tester', 'learner')");
+                t.HasCheckConstraint(
+                    "team_feed_messages_status_badge_check",
+                    "status_badge IS NULL OR status_badge IN ('on_track', 'blocked', 'ready_for_review')");
+            });
+
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Id)
+                .HasColumnName("id")
+                .HasDefaultValueSql("gen_random_uuid()");
+
+            entity.Property(e => e.UserId)
+                .HasColumnName("user_id")
+                .IsRequired();
+
+            entity.Property(e => e.ScenarioId)
+                .HasColumnName("scenario_id")
+                .IsRequired();
+
+            entity.Property(e => e.EnrollmentId)
+                .HasColumnName("enrollment_id")
+                .IsRequired();
+
+            entity.Property(e => e.MessageKind)
+                .HasColumnName("message_kind")
+                .HasColumnType("text")
+                .IsRequired();
+
+            entity.Property(e => e.PersonaRole)
+                .HasColumnName("persona_role")
+                .HasColumnType("text")
+                .IsRequired();
+
+            entity.Property(e => e.AuthorName)
+                .HasColumnName("author_name")
+                .HasColumnType("text")
+                .IsRequired();
+
+            entity.Property(e => e.AuthorTitle)
+                .HasColumnName("author_title")
+                .HasColumnType("text")
+                .IsRequired();
+
+            entity.Property(e => e.TriggerType)
+                .HasColumnName("trigger_type")
+                .HasColumnType("text");
+
+            entity.Property(e => e.DedupeKey)
+                .HasColumnName("dedupe_key")
+                .HasColumnType("text");
+
+            entity.Property(e => e.StatusBadge)
+                .HasColumnName("status_badge")
+                .HasColumnType("text");
+
+            entity.Property(e => e.Body)
+                .HasColumnName("body")
+                .HasColumnType("text")
+                .IsRequired();
+
+            entity.Property(e => e.Blockers)
+                .HasColumnName("blockers")
+                .HasColumnType("text");
+
+            entity.Property(e => e.MetadataJson)
+                .HasColumnName("metadata_json")
+                .HasColumnType("jsonb")
+                .HasDefaultValueSql("'{}'::jsonb")
+                .IsRequired();
+
+            entity.Property(e => e.IsRead)
+                .HasColumnName("is_read")
+                .HasDefaultValue(false);
+
+            entity.Property(e => e.CreatedAt)
+                .HasColumnName("created_at")
+                .HasColumnType("timestamp with time zone")
+                .HasDefaultValueSql("NOW()");
+
+            entity.Property(e => e.UpdatedAt)
+                .HasColumnName("updated_at")
+                .HasColumnType("timestamp with time zone")
+                .HasDefaultValueSql("NOW()");
+
+            entity.HasIndex(e => new { e.EnrollmentId, e.DedupeKey })
+                .IsUnique()
+                .HasFilter("dedupe_key IS NOT NULL")
+                .HasDatabaseName("team_feed_messages_enrollment_dedupe_key");
+
+            entity.HasIndex(e => new { e.EnrollmentId, e.CreatedAt })
+                .HasDatabaseName("idx_team_feed_messages_enrollment_created");
+
+            entity.HasIndex(e => new { e.UserId, e.IsRead })
+                .HasFilter("is_read = FALSE")
+                .HasDatabaseName("idx_team_feed_messages_user_unread");
+
+            entity.HasOne(e => e.AuthUser)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .HasConstraintName("team_feed_messages_user_id_fkey")
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Scenario)
+                .WithMany()
+                .HasForeignKey(e => e.ScenarioId)
+                .HasConstraintName("team_feed_messages_scenario_id_fkey")
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Enrollment)
+                .WithMany()
+                .HasForeignKey(e => e.EnrollmentId)
+                .HasConstraintName("team_feed_messages_enrollment_id_fkey")
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }
