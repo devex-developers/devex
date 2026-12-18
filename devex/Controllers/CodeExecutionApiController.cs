@@ -17,15 +17,18 @@ public sealed class CodeExecutionApiController : ControllerBase
     private readonly ScenarioService _scenarioService;
     private readonly TestRunnerService _testRunnerService;
     private readonly CodeExecutionService _executionService;
+    private readonly TeamFeedService _teamFeed;
 
     public CodeExecutionApiController(
         ScenarioService scenarioService,
         TestRunnerService testRunnerService,
-        CodeExecutionService executionService)
+        CodeExecutionService executionService,
+        TeamFeedService teamFeed)
     {
         _scenarioService = scenarioService;
         _testRunnerService = testRunnerService;
         _executionService = executionService;
+        _teamFeed = teamFeed;
     }
 
     [HttpGet("status")]
@@ -76,6 +79,15 @@ public sealed class CodeExecutionApiController : ControllerBase
         try
         {
             var result = await _testRunnerService.RunScenarioCodeAsync(scenario, request.Files, ct);
+            if (userId.HasValue)
+            {
+                var teamUpdate = await _teamFeed.TryTriggerCodeRunResultAsync(userId.Value, scenario, result, ct);
+                if (teamUpdate is not null)
+                {
+                    result = result with { TeamUpdate = teamUpdate };
+                }
+            }
+
             return Ok(result);
         }
         catch (InvalidCodeSubmissionException ex)
@@ -115,6 +127,15 @@ public sealed class CodeExecutionApiController : ControllerBase
         try
         {
             var result = await _testRunnerService.RunScenarioTestsAsync(scenario, request.Files, ct);
+            if (userId.HasValue)
+            {
+                var teamUpdate = await _teamFeed.TryTriggerTestRunResultAsync(userId.Value, scenario, result, ct);
+                if (teamUpdate is not null)
+                {
+                    result = result with { TeamUpdate = teamUpdate };
+                }
+            }
+
             return Ok(result);
         }
         catch (InvalidCodeSubmissionException ex)

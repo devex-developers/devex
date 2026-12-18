@@ -12,10 +12,12 @@ namespace devex.Services;
 public sealed class EnrollmentService
 {
     private readonly AppDbContext _db;
+    private readonly TeamFeedService _teamFeed;
 
-    public EnrollmentService(AppDbContext db)
+    public EnrollmentService(AppDbContext db, TeamFeedService teamFeed)
     {
         _db = db;
+        _teamFeed = teamFeed;
     }
 
     public static bool TryParseStatusFilter(string? value, out EnrollmentStatus? parsed)
@@ -147,6 +149,7 @@ public sealed class EnrollmentService
                 existing.UpdatedAt = now;
 
                 await _db.SaveChangesAsync(ct);
+                await _teamFeed.TryTriggerEnrolledAsync(userId, existing, scenario, clearPriorRun: true, ct);
 
                 return new EnrollmentActionResult(
                     Ok: true,
@@ -208,6 +211,7 @@ public sealed class EnrollmentService
         }
 
         entity.Scenario = scenario;
+        await _teamFeed.TryTriggerEnrolledAsync(userId, entity, scenario, clearPriorRun: false, ct);
 
         return new EnrollmentActionResult(
             Ok: true,
@@ -268,6 +272,7 @@ public sealed class EnrollmentService
         entity.UpdatedAt = now;
 
         await _db.SaveChangesAsync(ct);
+        await _teamFeed.TryTriggerPausedAsync(userId, entity, entity.Scenario, ct);
 
         return new EnrollmentActionResult(
             Ok: true,
@@ -324,6 +329,7 @@ public sealed class EnrollmentService
         entity.UpdatedAt = now;
 
         await _db.SaveChangesAsync(ct);
+        await _teamFeed.TryTriggerResumedAsync(userId, entity, entity.Scenario, ct);
 
         return new EnrollmentActionResult(
             Ok: true,

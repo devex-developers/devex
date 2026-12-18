@@ -28,7 +28,8 @@ public sealed record WorkspaceDraftSaveResponse(
     string Status,
     string ScenarioCode,
     int SavedFileCount,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    TeamUpdateNotificationDto? TeamUpdate = null);
 
 public sealed record WorkspaceDraftResetResponse(
     bool Reset,

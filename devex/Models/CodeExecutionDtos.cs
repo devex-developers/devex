@@ -34,7 +34,8 @@ public sealed record CodeRunResponse(
     long CompileMs,
     long ExecutionMs,
     string Backend,
-    bool Cached);
+    bool Cached,
+    TeamUpdateNotificationDto? TeamUpdate = null);
 
 public sealed record TestCaseMetadataDto(
     string Id,
@@ -64,7 +65,8 @@ public sealed record TestRunResponse(
     long CompileMs,
     long ExecutionMs,
     string Backend,
-    bool Cached);
+    bool Cached,
+    TeamUpdateNotificationDto? TeamUpdate = null);
 
 public sealed record ExecutionStatusDto(
     string ConfiguredMode,
@@ -89,4 +91,5 @@ public sealed record WorkspaceViewModel(
     IReadOnlyList<TestCaseMetadataDto> Tests,
     ExecutionStatusDto ExecutionStatus,
     string PlayerName,
-    string UserId);
+    string UserId,
+    int UnreadTeamUpdatesCount = 0);
