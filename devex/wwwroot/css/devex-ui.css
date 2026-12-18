@@ -82,8 +82,10 @@
 .dx-side-toggle:hover{background:#F0F3F9;color:var(--ink)}
 .dx-side-toggle:focus-visible{outline:3px solid #9DBDF5;outline-offset:2px}
 .dx-nav{display:flex;flex-direction:column;gap:4px}
-.dx-nav-link{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:12px;color:var(--muted)!important;font-weight:500!important;font-size:14px;white-space:nowrap;transition:background .15s,color .15s}
+.dx-nav-link{position:relative;display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:12px;color:var(--muted)!important;font-weight:500!important;font-size:14px;white-space:nowrap;transition:background .15s,color .15s}
 .dx-nav-ico{flex-shrink:0}
+.dx-nav-badge{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--blue);color:#fff;font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;line-height:1}
+.dx-nav-badge[hidden]{display:none!important}
 .dx-nav-link:hover{background:#F3F5F9;text-decoration:none!important}
 .dx-nav-link.is-active{background:var(--blue-soft);color:var(--ink)!important;font-weight:600!important}
 .dx-nav-link.is-active .dx-nav-ico{color:var(--blue)}
@@ -96,6 +98,7 @@
 .dx-app.is-side-collapsed .dx-logout-text{display:none}
 .dx-app.is-side-collapsed .dx-side-toggle svg{transform:rotate(180deg)}
 .dx-app.is-side-collapsed .dx-nav-link{justify-content:center;padding:11px 0;position:relative}
+.dx-app.is-side-collapsed .dx-nav-badge{position:absolute;top:4px;right:6px;margin-left:0;min-width:16px;height:16px;padding:0 4px;font-size:9.5px;border:2px solid #fff}
 .dx-app.is-side-collapsed .dx-logout-btn{padding:0;width:44px;height:44px;margin:0 auto;position:relative}
 .dx-app.is-side-collapsed [data-tooltip]::after{content:attr(data-tooltip);position:absolute;left:calc(100% + 10px);top:50%;transform:translateY(-50%) translateX(-4px);padding:5px 10px;border-radius:8px;background:#0B1220;color:#fff;font-size:12px;font-weight:600;white-space:nowrap;pointer-events:none;opacity:0;box-shadow:0 8px 20px rgba(11,18,32,.25);transition:opacity .12s ease,transform .12s ease;z-index:50}
 .dx-app.is-side-collapsed [data-tooltip]:hover::after,
