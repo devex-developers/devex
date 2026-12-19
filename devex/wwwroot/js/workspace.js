@@ -15,6 +15,7 @@
   const storageKey = `devex:ws:${userId}:${scenarioCode}`;
   const prefsKey = `devex:ws:prefs:v2:${userId}`;
   const draftEndpoint = `/api/workspace/${encodeURIComponent(scenarioCode)}/draft`;
+  const submissionsEndpoint = `/api/workspace/${encodeURIComponent(scenarioCode)}/submissions`;
   const AUTOSAVE_DEBOUNCE_MS = 1750;
   const RETRY_BASE_MS = 3000;
   const MAX_RETRY_ATTEMPTS = 5;
@@ -51,8 +52,25 @@
   const resetCancelBtn = document.getElementById('ws-reset-cancel');
   const resetConfirmBtn = document.getElementById('ws-reset-confirm');
 
+  const submitDialog = document.getElementById('ws-submit-dialog');
+  const submitTitleEl = document.getElementById('ws-submit-title');
+  const submitAttemptPillEl = document.getElementById('ws-submit-attempt-pill');
+  const submitDescEl = document.getElementById('ws-submit-desc');
+  const submitContextEl = document.getElementById('ws-submit-context');
+  const revisionNoteInput = document.getElementById('ws-revision-note-input');
+  const revisionNoteCountEl = document.getElementById('ws-revision-note-count');
+  const submitCancelBtn = document.getElementById('ws-submit-cancel');
+  const submitConfirmBtn = document.getElementById('ws-submit-confirm');
+
+  const restoreDialog = document.getElementById('ws-restore-dialog');
+  const restoreBodyEl = document.getElementById('ws-restore-body');
+  const restoreCancelBtn = document.getElementById('ws-restore-cancel');
+  const restoreConfirmBtn = document.getElementById('ws-restore-confirm');
+
   const runBtn = document.getElementById('ws-run-btn');
   const testBtn = document.getElementById('ws-test-btn');
+  const submitBtn = document.getElementById('ws-submit-btn');
+  const submitBtnLabelEl = document.getElementById('ws-submit-btn-label');
   const resetBtn = document.getElementById('ws-reset-btn');
   const fontDecBtn = document.getElementById('ws-font-dec');
   const fontIncBtn = document.getElementById('ws-font-inc');
@@ -62,6 +80,24 @@
   const leftTabs = Array.from(document.querySelectorAll('[data-left-tab]'));
   const briefPane = document.getElementById('ws-pane-brief');
   const testsPane = document.getElementById('ws-pane-tests');
+  const historyPane = document.getElementById('ws-pane-history');
+  const historyBadgeEl = document.getElementById('ws-history-badge');
+  const revisionBannerEl = document.getElementById('ws-revision-banner');
+  const revisionBannerTextEl = document.getElementById('ws-revision-banner-text');
+  const revisionBannerCloseBtn = document.getElementById('ws-revision-banner-close');
+  const historyListViewEl = document.getElementById('ws-history-list-view');
+  const historyDetailViewEl = document.getElementById('ws-history-detail-view');
+  const historyOverviewEl = document.getElementById('ws-history-overview');
+  const histBestScoreEl = document.getElementById('ws-hist-best-score');
+  const histTotalAttemptsEl = document.getElementById('ws-hist-total-attempts');
+  const histLatestStatusEl = document.getElementById('ws-hist-latest-status');
+  const histBestBarEl = document.getElementById('ws-hist-best-bar');
+  const historyEmptyEl = document.getElementById('ws-history-empty');
+  const histFirstSubmitBtn = document.getElementById('ws-hist-first-submit');
+  const historyListEl = document.getElementById('ws-history-list');
+  const histBackBtn = document.getElementById('ws-hist-back-btn');
+  const histRestoreBtn = document.getElementById('ws-hist-restore-btn');
+  const histDetailContentEl = document.getElementById('ws-hist-detail-content');
   const testBadgeEl = document.getElementById('ws-test-badge');
   const testProgressFillEl = document.getElementById('ws-test-progress-fill');
   const testSummaryEl = document.getElementById('ws-test-summary');
@@ -83,6 +119,13 @@
   const fileState = new Map();
   const starterMap = new Map();
   const monacoModels = new Map();
+  const submissionDetailCache = new Map();
+
+  let historyData = null;
+  let historyLoaded = false;
+  let activeDetailId = null;
+  let revisingFrom = null;
+  let pendingRestoreTarget = null;
 
   let activePath = null;
   let editor = null;
@@ -740,6 +783,10 @@
     });
     if (briefPane) briefPane.hidden = tabName !== 'brief';
     if (testsPane) testsPane.hidden = tabName !== 'tests';
+    if (historyPane) historyPane.hidden = tabName !== 'history';
+    if (tabName === 'history' && !historyLoaded) {
+      void loadSubmissionHistory();
+    }
   }
 
   function switchConsoleTab(tabName) {
@@ -834,18 +881,23 @@
     }
   }
 
-  function setBusy(busy, isTestRun, label) {
+  function setBusy(busy, mode, label) {
     executionInFlight = busy;
+    const resolvedMode = typeof mode === 'boolean' ? (mode ? 'test' : 'run') : mode;
     if (runBtn) {
       runBtn.disabled = busy;
-      runBtn.classList.toggle('is-loading', busy && !isTestRun);
+      runBtn.classList.toggle('is-loading', busy && resolvedMode === 'run');
     }
     if (testBtn) {
       testBtn.disabled = busy;
-      testBtn.classList.toggle('is-loading', busy && isTestRun);
+      testBtn.classList.toggle('is-loading', busy && resolvedMode === 'test');
+    }
+    if (submitBtn) {
+      submitBtn.disabled = busy;
+      submitBtn.classList.toggle('is-loading', busy && resolvedMode === 'submit');
     }
     if (testListEl) {
-      testListEl.classList.toggle('is-running', busy && isTestRun);
+      testListEl.classList.toggle('is-running', busy && (resolvedMode === 'test' || resolvedMode === 'submit'));
     }
     if (consoleMetaEl && label) consoleMetaEl.textContent = label;
   }
@@ -1510,6 +1562,752 @@
     });
   }
 
+  function formatSubmissionStatus(status) {
+    switch (status) {
+      case 'passed': return 'Passed';
+      case 'needs_revision': return 'Needs Revision';
+      case 'compile_error': return 'Build Error';
+      case 'runtime_error': return 'Runtime Error';
+      default: return 'Evaluated';
+    }
+  }
+
+  function formatRelativeTime(iso) {
+    if (!iso) return '';
+    const dt = new Date(iso);
+    if (Number.isNaN(dt.getTime())) return '';
+    const diffSec = Math.max(0, Math.round((Date.now() - dt.getTime()) / 1000));
+    if (diffSec < 45) return 'just now';
+    const diffMin = Math.round(diffSec / 60);
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const diffHr = Math.round(diffMin / 60);
+    if (diffHr < 24) return `${diffHr}h ago`;
+    const diffDay = Math.round(diffHr / 24);
+    if (diffDay < 14) return `${diffDay}d ago`;
+    return dt.toLocaleDateString();
+  }
+
+  function formatFullTime(iso) {
+    if (!iso) return '';
+    const dt = new Date(iso);
+    return Number.isNaN(dt.getTime()) ? '' : dt.toLocaleString();
+  }
+
+  function createDeltaBadge(delta, suffix) {
+    if (typeof delta !== 'number') return null;
+    const span = document.createElement('span');
+    const cls = delta > 0 ? 'is-up' : (delta < 0 ? 'is-down' : 'is-flat');
+    const sign = delta > 0 ? '+' : '';
+    span.className = `dx-ws-sub-delta ${cls}`;
+    span.textContent = `${sign}${delta}${suffix || ''}`;
+    return span;
+  }
+
+  function updateRevisionBanner() {
+    if (!revisionBannerEl || !revisionBannerTextEl) return;
+    if (!revisingFrom) {
+      revisionBannerEl.hidden = true;
+      return;
+    }
+    revisionBannerTextEl.innerHTML = '';
+    const strong = document.createElement('strong');
+    strong.textContent = `Revising from Attempt #${revisingFrom.attemptNumber}`;
+    revisionBannerTextEl.appendChild(strong);
+    revisionBannerTextEl.append(' — edit your code and click Resubmit when ready.');
+    revisionBannerEl.hidden = false;
+  }
+
+  function updateHistoryChrome(data) {
+    const count = data ? Number(data.totalAttempts || 0) : Number(bootstrap.submissionCount || 0);
+    if (historyBadgeEl) {
+      historyBadgeEl.textContent = String(count);
+      historyBadgeEl.classList.toggle('is-pass', Boolean(data && data.hasPassed));
+    }
+    if (submitBtnLabelEl) {
+      submitBtnLabelEl.textContent = count > 0 ? '↻ Resubmit' : '↑ Submit';
+    }
+  }
+
+  function showHistoryListView() {
+    activeDetailId = null;
+    if (historyListViewEl) historyListViewEl.hidden = false;
+    if (historyDetailViewEl) historyDetailViewEl.hidden = true;
+  }
+
+  function renderHistoryList(data) {
+    updateHistoryChrome(data);
+    const submissions = data && Array.isArray(data.submissions) ? data.submissions : [];
+
+    if (historyEmptyEl) historyEmptyEl.hidden = submissions.length > 0;
+    if (historyOverviewEl) historyOverviewEl.hidden = submissions.length === 0;
+
+    if (submissions.length > 0) {
+      const best = typeof data.bestScore === 'number' ? data.bestScore : 0;
+      if (histBestScoreEl) histBestScoreEl.textContent = `${best}/100`;
+      if (histTotalAttemptsEl) histTotalAttemptsEl.textContent = String(data.totalAttempts || submissions.length);
+      if (histLatestStatusEl) {
+        const latestStatus = data.latestStatus || submissions[0].status;
+        histLatestStatusEl.className = `dx-ws-sub-status dx-ws-sub-status--${latestStatus}`;
+        histLatestStatusEl.textContent = formatSubmissionStatus(latestStatus);
+      }
+      if (histBestBarEl) {
+        histBestBarEl.style.width = `${Math.max(0, Math.min(100, best))}%`;
+      }
+    }
+
+    if (!historyListEl) return;
+    historyListEl.innerHTML = '';
+
+    submissions.forEach((item, index) => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'dx-ws-sub-card';
+      card.dataset.submissionId = item.id;
+
+      const top = document.createElement('div');
+      top.className = 'dx-ws-sub-card-top';
+
+      const left = document.createElement('div');
+      left.className = 'dx-ws-sub-card-left';
+
+      const attempt = document.createElement('span');
+      attempt.className = 'dx-mono dx-ws-sub-attempt';
+      attempt.textContent = `#${item.attemptNumber}`;
+      left.appendChild(attempt);
+
+      if (index === 0) {
+        const latestTag = document.createElement('span');
+        latestTag.className = 'dx-ws-sub-latest';
+        latestTag.textContent = 'Latest';
+        left.appendChild(latestTag);
+      }
+
+      const statusPill = document.createElement('span');
+      statusPill.className = `dx-ws-sub-status dx-ws-sub-status--${item.status}`;
+      statusPill.textContent = formatSubmissionStatus(item.status);
+      left.appendChild(statusPill);
+
+      const scoreWrap = document.createElement('div');
+      scoreWrap.className = 'dx-ws-sub-score-wrap';
+      const scoreEl = document.createElement('span');
+      scoreEl.className = 'dx-mono dx-ws-sub-score';
+      scoreEl.textContent = `${item.score}/100`;
+      scoreWrap.appendChild(scoreEl);
+
+      const deltaBadge = createDeltaBadge(item.scoreDelta);
+      if (deltaBadge) scoreWrap.appendChild(deltaBadge);
+
+      top.appendChild(left);
+      top.appendChild(scoreWrap);
+      card.appendChild(top);
+
+      const meta = document.createElement('div');
+      meta.className = 'dx-ws-sub-card-meta';
+      const testsSpan = document.createElement('span');
+      testsSpan.textContent = item.compiled
+        ? `${item.passedTests}/${item.totalTests} tests passed · ${item.rating}`
+        : `Build failed · ${item.rating}`;
+      const timeSpan = document.createElement('span');
+      timeSpan.textContent = formatRelativeTime(item.createdAt);
+      timeSpan.title = formatFullTime(item.createdAt);
+      meta.appendChild(testsSpan);
+      meta.appendChild(timeSpan);
+      card.appendChild(meta);
+
+      if (item.revisionNote) {
+        const note = document.createElement('p');
+        note.className = 'dx-ws-sub-note';
+        note.textContent = item.revisionNote;
+        card.appendChild(note);
+      }
+
+      card.addEventListener('click', () => {
+        void openSubmissionDetail(item.id);
+      });
+      historyListEl.appendChild(card);
+    });
+  }
+
+  async function loadSubmissionHistory() {
+    try {
+      const res = await window.dx.api('GET', submissionsEndpoint);
+      if (res.ok && res.data) {
+        historyData = res.data;
+        historyLoaded = true;
+        renderHistoryList(historyData);
+      }
+    } catch {
+      // keep existing UI state
+    }
+  }
+
+  function renderSubmissionDetail(detail) {
+    if (!histDetailContentEl) return;
+    activeDetailId = detail.id;
+    histDetailContentEl.innerHTML = '';
+
+    if (histRestoreBtn) {
+      histRestoreBtn.disabled = false;
+      histRestoreBtn.dataset.submissionId = detail.id;
+      histRestoreBtn.dataset.attemptNumber = String(detail.attemptNumber);
+      histRestoreBtn.textContent = `↻ Load #${detail.attemptNumber} to Revise`;
+    }
+
+    // Hero card
+    const hero = document.createElement('div');
+    hero.className = 'dx-ws-detail-hero';
+
+    const heroRow = document.createElement('div');
+    heroRow.className = 'dx-ws-detail-hero-row';
+
+    const titleGroup = document.createElement('div');
+    titleGroup.className = 'dx-ws-detail-title-group';
+    const title = document.createElement('h3');
+    title.className = 'dx-ws-detail-attempt-title';
+    title.textContent = `Attempt #${detail.attemptNumber} · ${detail.rating}`;
+    const statusPill = document.createElement('span');
+    statusPill.className = `dx-ws-sub-status dx-ws-sub-status--${detail.status}`;
+    statusPill.textContent = formatSubmissionStatus(detail.status);
+    const ts = document.createElement('span');
+    ts.className = 'dx-ws-detail-timestamp';
+    ts.textContent = formatFullTime(detail.createdAt);
+    titleGroup.appendChild(title);
+    titleGroup.appendChild(statusPill);
+    titleGroup.appendChild(ts);
+
+    const scoreBox = document.createElement('div');
+    scoreBox.className = 'dx-ws-detail-score-box';
+    const scoreNum = document.createElement('div');
+    scoreNum.className = 'dx-mono dx-ws-detail-score-num';
+    scoreNum.textContent = String(detail.score);
+    const scoreMax = document.createElement('span');
+    scoreMax.className = 'dx-ws-detail-score-max';
+    scoreMax.textContent = '/100';
+    scoreNum.appendChild(scoreMax);
+    scoreBox.appendChild(scoreNum);
+
+    const deltaBadge = createDeltaBadge(detail.scoreDelta, ' vs prev');
+    if (deltaBadge) scoreBox.appendChild(deltaBadge);
+
+    heroRow.appendChild(titleGroup);
+    heroRow.appendChild(scoreBox);
+    hero.appendChild(heroRow);
+
+    if (detail.feedback && detail.feedback.summary) {
+      const summary = document.createElement('p');
+      summary.className = 'dx-ws-detail-summary';
+      summary.textContent = detail.feedback.summary;
+      hero.appendChild(summary);
+    }
+
+    if (detail.revisionNote) {
+      const note = document.createElement('p');
+      note.className = 'dx-ws-sub-note';
+      note.textContent = `Note: ${detail.revisionNote}`;
+      hero.appendChild(note);
+    }
+
+    histDetailContentEl.appendChild(hero);
+
+    // Evaluation Criteria Breakdown
+    const criteria = (detail.feedback && Array.isArray(detail.feedback.criteria)) ? detail.feedback.criteria : [];
+    if (criteria.length > 0) {
+      const sec = document.createElement('section');
+      sec.className = 'dx-ws-detail-section';
+      const secTitle = document.createElement('h4');
+      secTitle.className = 'dx-ws-detail-section-title';
+      secTitle.textContent = 'Evaluation Breakdown';
+      sec.appendChild(secTitle);
+
+      const list = document.createElement('div');
+      list.className = 'dx-ws-criteria-list';
+      criteria.forEach(c => {
+        const card = document.createElement('div');
+        card.className = 'dx-ws-criterion';
+        const head = document.createElement('div');
+        head.className = 'dx-ws-criterion-head';
+        const lbl = document.createElement('span');
+        lbl.textContent = c.label;
+        const pts = document.createElement('span');
+        pts.className = 'dx-mono';
+        pts.textContent = `${c.earnedPoints}/${c.maxPoints}`;
+        head.appendChild(lbl);
+        head.appendChild(pts);
+
+        const bar = document.createElement('div');
+        bar.className = 'dx-ws-criterion-bar';
+        const fill = document.createElement('div');
+        fill.className = `dx-ws-criterion-fill is-${c.status || 'partial'}`;
+        const pct = c.maxPoints > 0 ? Math.round((c.earnedPoints / c.maxPoints) * 100) : 0;
+        fill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+        bar.appendChild(fill);
+
+        const det = document.createElement('div');
+        det.className = 'dx-ws-criterion-detail';
+        det.textContent = c.detail || '';
+
+        card.appendChild(head);
+        card.appendChild(bar);
+        card.appendChild(det);
+        list.appendChild(card);
+      });
+      sec.appendChild(list);
+      histDetailContentEl.appendChild(sec);
+    }
+
+    // Improvements / Feedback Log
+    const improvements = (detail.feedback && Array.isArray(detail.feedback.improvements)) ? detail.feedback.improvements : [];
+    const fbSec = document.createElement('section');
+    fbSec.className = 'dx-ws-detail-section';
+    const fbTitle = document.createElement('h4');
+    fbTitle.className = 'dx-ws-detail-section-title';
+    fbTitle.textContent = 'Actionable Feedback';
+    fbSec.appendChild(fbTitle);
+
+    const fbList = document.createElement('ul');
+    fbList.className = 'dx-ws-feedback-list';
+    if (improvements.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'dx-ws-feedback-item is-pass';
+      li.textContent = '✓ Great work! No blocking issues detected in this attempt.';
+      fbList.appendChild(li);
+    } else {
+      improvements.forEach(msg => {
+        const li = document.createElement('li');
+        li.className = 'dx-ws-feedback-item';
+        li.textContent = msg;
+        fbList.appendChild(li);
+      });
+    }
+    fbSec.appendChild(fbList);
+    histDetailContentEl.appendChild(fbSec);
+
+    // Code Quality & Linting Checks
+    const qualityChecks = (detail.feedback && Array.isArray(detail.feedback.qualityChecks)) ? detail.feedback.qualityChecks : [];
+    if (qualityChecks.length > 0) {
+      const qSec = document.createElement('section');
+      qSec.className = 'dx-ws-detail-section';
+      const qTitle = document.createElement('h4');
+      qTitle.className = 'dx-ws-detail-section-title';
+      qTitle.textContent = `Code Quality Notes (${qualityChecks.length})`;
+      qSec.appendChild(qTitle);
+
+      const qList = document.createElement('div');
+      qList.className = 'dx-ws-feedback-list';
+      qualityChecks.forEach(q => {
+        const row = document.createElement('div');
+        row.className = 'dx-ws-quality-item';
+        const rule = document.createElement('span');
+        rule.className = `dx-mono dx-ws-quality-rule ${q.severity === 'warning' || q.severity === 'error' ? 'is-warning' : ''}`;
+        rule.textContent = q.rule || 'LINT';
+        const body = document.createElement('div');
+        const loc = q.filePath ? `${q.filePath}${q.line ? `:${q.line}` : ''} — ` : '';
+        body.textContent = `${loc}${q.message}`;
+        row.appendChild(rule);
+        row.appendChild(body);
+        qList.appendChild(row);
+      });
+      qSec.appendChild(qList);
+      histDetailContentEl.appendChild(qSec);
+    }
+
+    // Historical Test Results
+    const tests = (detail.feedback && Array.isArray(detail.feedback.tests)) ? detail.feedback.tests : [];
+    if (tests.length > 0) {
+      const tSec = document.createElement('section');
+      tSec.className = 'dx-ws-detail-section';
+      const tTitle = document.createElement('h4');
+      tTitle.className = 'dx-ws-detail-section-title';
+      tTitle.textContent = `Test Log (${detail.passedTests}/${detail.totalTests} passed)`;
+      tSec.appendChild(tTitle);
+
+      const tList = document.createElement('div');
+      tList.className = 'dx-ws-test-list';
+      tests.forEach(t => {
+        const item = document.createElement('div');
+        item.className = `dx-ws-test-item ${t.passed ? 'is-pass' : 'is-fail'}`;
+        const icon = document.createElement('span');
+        icon.className = 'dx-ws-test-icon';
+        icon.textContent = t.passed ? '✓' : '✕';
+
+        const info = document.createElement('div');
+        info.className = 'dx-ws-test-info';
+        const head = document.createElement('div');
+        head.className = 'dx-ws-test-head';
+        const idEl = document.createElement('span');
+        idEl.className = 'dx-mono dx-ws-test-id';
+        idEl.textContent = `${t.id} · ${t.durationMs}ms`;
+        const catEl = document.createElement('span');
+        catEl.className = 'dx-ws-test-cat';
+        catEl.textContent = t.category || 'TEST';
+        head.appendChild(idEl);
+        head.appendChild(catEl);
+
+        const nameEl = document.createElement('div');
+        nameEl.className = 'dx-ws-test-name';
+        nameEl.textContent = t.name;
+
+        info.appendChild(head);
+        info.appendChild(nameEl);
+        if (!t.passed && t.message) {
+          const msgEl = document.createElement('div');
+          msgEl.className = 'dx-ws-test-msg';
+          msgEl.textContent = t.message;
+          info.appendChild(msgEl);
+        }
+        item.appendChild(icon);
+        item.appendChild(info);
+        tList.appendChild(item);
+      });
+      tSec.appendChild(tList);
+      histDetailContentEl.appendChild(tSec);
+    }
+
+    // Historical Code Snapshot Viewer
+    const snapshot = Array.isArray(detail.codeSnapshot) ? detail.codeSnapshot : [];
+    if (snapshot.length > 0) {
+      const cSec = document.createElement('section');
+      cSec.className = 'dx-ws-detail-section';
+      const cTitle = document.createElement('h4');
+      cTitle.className = 'dx-ws-detail-section-title';
+      cTitle.textContent = `Submitted Code Snapshot (${snapshot.length} file${snapshot.length === 1 ? '' : 's'})`;
+      cSec.appendChild(cTitle);
+
+      const box = document.createElement('div');
+      box.className = 'dx-ws-snap-box';
+      const tabBar = document.createElement('div');
+      tabBar.className = 'dx-ws-snap-tabs';
+      const pre = document.createElement('pre');
+      pre.className = 'dx-ws-snap-pre dx-mono';
+
+      let activeIdx = 0;
+      const renderSnapTab = idx => {
+        activeIdx = idx;
+        Array.from(tabBar.children).forEach((el, i) => {
+          el.classList.toggle('is-active', i === activeIdx);
+        });
+        pre.textContent = snapshot[activeIdx].content || '';
+      };
+
+      snapshot.forEach((f, idx) => {
+        const tab = document.createElement('button');
+        tab.type = 'button';
+        tab.className = 'dx-ws-snap-tab' + (idx === 0 ? ' is-active' : '');
+        tab.textContent = f.path.split('/').pop() || f.path;
+        tab.title = f.path;
+        tab.addEventListener('click', () => renderSnapTab(idx));
+        tabBar.appendChild(tab);
+      });
+
+      pre.textContent = snapshot[0].content || '';
+      box.appendChild(tabBar);
+      box.appendChild(pre);
+      cSec.appendChild(box);
+      histDetailContentEl.appendChild(cSec);
+    }
+
+    if (historyListViewEl) historyListViewEl.hidden = true;
+    if (historyDetailViewEl) historyDetailViewEl.hidden = false;
+  }
+
+  async function openSubmissionDetail(submissionId) {
+    if (!submissionId) return;
+    if (submissionDetailCache.has(submissionId)) {
+      renderSubmissionDetail(submissionDetailCache.get(submissionId));
+      return;
+    }
+
+    if (histDetailContentEl) {
+      histDetailContentEl.innerHTML = '<p class="dx-ws-muted-note">Loading submission feedback...</p>';
+    }
+    if (historyListViewEl) historyListViewEl.hidden = true;
+    if (historyDetailViewEl) historyDetailViewEl.hidden = false;
+
+    try {
+      const res = await window.dx.api('GET', `${submissionsEndpoint}/${encodeURIComponent(submissionId)}`);
+      if (res.ok && res.data) {
+        submissionDetailCache.set(submissionId, res.data);
+        renderSubmissionDetail(res.data);
+      } else {
+        showToast((res.data && res.data.error) || 'Could not load submission details');
+        showHistoryListView();
+      }
+    } catch {
+      showToast('Could not load submission details');
+      showHistoryListView();
+    }
+  }
+
+  function openSubmitDialog() {
+    if (executionInFlight) return;
+    const totalAttempts = historyData
+      ? Number(historyData.totalAttempts || 0)
+      : Number(bootstrap.submissionCount || 0);
+    const nextAttempt = totalAttempts + 1;
+    const isResubmit = totalAttempts > 0;
+
+    if (submitTitleEl) {
+      submitTitleEl.textContent = isResubmit ? 'Resubmit revision' : 'Submit solution';
+    }
+    if (submitAttemptPillEl) {
+      submitAttemptPillEl.textContent = `Attempt #${nextAttempt}`;
+    }
+    if (submitDescEl) {
+      submitDescEl.textContent = isResubmit
+        ? 'Your revised C# files will be re-evaluated against all predefined unit tests and code quality checks, and appended to your submission history.'
+        : 'Your C# solution will be compiled, evaluated against all predefined unit tests and code quality checks, and saved to your submission history.';
+    }
+    if (submitConfirmBtn) {
+      submitConfirmBtn.textContent = isResubmit ? 'Resubmit & Evaluate' : 'Submit & Evaluate';
+    }
+    if (submitContextEl) {
+      if (revisingFrom) {
+        submitContextEl.textContent = `Revising from Attempt #${revisingFrom.attemptNumber}. Your new submission will be logged as Attempt #${nextAttempt}.`;
+        submitContextEl.hidden = false;
+      } else if (historyData && Array.isArray(historyData.submissions) && historyData.submissions.length > 0) {
+        const prev = historyData.submissions[0];
+        submitContextEl.textContent = `Previous: Attempt #${prev.attemptNumber} · ${prev.score}/100 (${formatSubmissionStatus(prev.status)}, ${prev.passedTests}/${prev.totalTests} tests).`;
+        submitContextEl.hidden = false;
+      } else {
+        submitContextEl.hidden = true;
+      }
+    }
+    if (revisionNoteInput) {
+      revisionNoteInput.value = '';
+    }
+    if (revisionNoteCountEl) {
+      revisionNoteCountEl.textContent = '0/280';
+    }
+
+    if (submitDialog && typeof submitDialog.showModal === 'function') {
+      submitDialog.showModal();
+      if (revisionNoteInput) revisionNoteInput.focus();
+    } else {
+      void performSubmit('');
+    }
+  }
+
+  async function performSubmit(revisionNote) {
+    if (executionInFlight) return;
+    setConsoleCollapsed(false);
+    setBusy(true, 'submit', 'Evaluating submission...');
+    if (stdoutPre) {
+      stdoutPre.className = 'dx-ws-pre dx-mono';
+      stdoutPre.textContent = 'Compiling, running unit tests, and evaluating submission...';
+    }
+
+    try {
+      const payload = {
+        files: collectSubmittedFiles(),
+        revisionNote: revisionNote && revisionNote.trim() ? revisionNote.trim() : null,
+        parentSubmissionId: revisingFrom ? revisingFrom.id : null
+      };
+      const res = await window.dx.api('POST', submissionsEndpoint, payload);
+
+      if (!res.ok || !res.data || !res.data.submission) {
+        const msg = (res.data && res.data.error) || `Submission failed (HTTP ${res.status}).`;
+        if (stdoutPre) {
+          stdoutPre.className = 'dx-ws-pre dx-mono is-err';
+          stdoutPre.textContent = msg;
+        }
+        if (consoleMetaEl) consoleMetaEl.textContent = `Submit error (HTTP ${res.status})`;
+        showToast(msg);
+        return;
+      }
+
+      const { submission, history, teamUpdate } = res.data;
+      historyData = history;
+      historyLoaded = true;
+      submissionDetailCache.set(submission.id, submission);
+      revisingFrom = null;
+      updateRevisionBanner();
+
+      // Sync draft saved state since server also synced drafts
+      fileState.forEach(meta => {
+        if (!meta.isReadOnly) meta.savedContent = meta.content;
+      });
+      lastSavedAtIso = submission.createdAt || new Date().toISOString();
+      setSaveIndicator('saved', 'Saved', lastSavedAtIso);
+      renderFileTabs();
+
+      // Update diagnostics & console & tests pane
+      const fb = submission.feedback || {};
+      renderDiagnostics(fb.diagnostics || []);
+
+      const timingParts = [];
+      if (submission.compileMs > 0) timingParts.push(`build ${submission.compileMs}ms`);
+      if (submission.executionMs > 0) timingParts.push(`run ${submission.executionMs}ms`);
+      const timingSummary = timingParts.join(' · ') || 'evaluated';
+
+      if (submission.compiled && !submission.timedOut && !submission.memoryExceeded) {
+        renderTestResults({
+          tests: fb.tests || [],
+          passedCount: submission.passedTests,
+          totalCount: submission.totalTests,
+          stdout: fb.stdout || '',
+          stderr: fb.stderr || ''
+        }, timingSummary);
+      } else if (stdoutPre) {
+        stdoutPre.className = 'dx-ws-pre dx-mono is-err';
+        stdoutPre.textContent = fb.stderr || fb.summary || 'Submission failed to execute.';
+        if (consoleMetaEl) consoleMetaEl.textContent = `${formatSubmissionStatus(submission.status)} · ${timingSummary}`;
+        if (Array.isArray(fb.diagnostics) && fb.diagnostics.length > 0) {
+          switchConsoleTab('problems');
+        }
+      }
+
+      renderHistoryList(historyData);
+      renderSubmissionDetail(submission);
+      setLeftPaneOpen(true);
+      switchLeftTab('history');
+
+      if (teamUpdate) {
+        handleTeamUpdateNudge(teamUpdate);
+      } else if (submission.status === 'passed') {
+        showToast(`✓ Attempt #${submission.attemptNumber} passed · ${submission.score}/100!`, true);
+      } else {
+        showToast(`Attempt #${submission.attemptNumber} logged · ${submission.score}/100 — review feedback to revise`);
+      }
+    } finally {
+      setBusy(false, 'submit');
+    }
+  }
+
+  async function performRestoreSubmission(submissionId, attemptNumber) {
+    if (!submissionId) return;
+    if (histRestoreBtn) histRestoreBtn.disabled = true;
+
+    try {
+      const res = await window.dx.api('POST', `${submissionsEndpoint}/${encodeURIComponent(submissionId)}/restore`);
+      if (!res.ok || !res.data || !Array.isArray(res.data.files)) {
+        showToast((res.data && res.data.error) || 'Failed to restore submission code');
+        return;
+      }
+
+      const gen = ++saveGeneration;
+      clearTimeout(saveTimer);
+      saveTimer = null;
+      clearTimeout(retryTimer);
+      retryTimer = null;
+      pendingSaveAfterFlight = false;
+      retryAttempt = 0;
+
+      isApplyingExternalChange = true;
+      res.data.files.forEach(restoredFile => {
+        const meta = findFileMetaCaseInsensitive(restoredFile.path);
+        if (meta && !meta.isReadOnly && typeof restoredFile.content === 'string') {
+          meta.content = restoredFile.content;
+          meta.savedContent = restoredFile.content;
+          if (monacoModels.has(meta.virtualPath)) {
+            monacoModels.get(meta.virtualPath).setValue(restoredFile.content);
+          }
+        }
+      });
+      if (usingFallback && fallbackEditorEl && activePath && fileState.has(activePath)) {
+        fallbackEditorEl.value = fileState.get(activePath).content;
+      }
+      isApplyingExternalChange = false;
+
+      if (gen !== saveGeneration) return;
+
+      clearDiagnostics();
+      renderFileTabs();
+      lastSavedAtIso = res.data.updatedAt || new Date().toISOString();
+      setSaveIndicator('saved', 'Saved', lastSavedAtIso);
+
+      revisingFrom = { id: submissionId, attemptNumber: Number(res.data.attemptNumber || attemptNumber) };
+      updateRevisionBanner();
+      showToast(`Loaded Attempt #${revisingFrom.attemptNumber} into editor for revision`, true);
+
+      if (editor) editor.focus();
+    } catch {
+      showToast('Failed to restore submission code');
+    } finally {
+      if (histRestoreBtn) histRestoreBtn.disabled = false;
+    }
+  }
+
+  if (submitBtn) {
+    submitBtn.addEventListener('click', openSubmitDialog);
+  }
+
+  if (histFirstSubmitBtn) {
+    histFirstSubmitBtn.addEventListener('click', openSubmitDialog);
+  }
+
+  if (revisionNoteInput && revisionNoteCountEl) {
+    revisionNoteInput.addEventListener('input', () => {
+      revisionNoteCountEl.textContent = `${revisionNoteInput.value.length}/280`;
+    });
+  }
+
+  if (submitCancelBtn && submitDialog) {
+    submitCancelBtn.addEventListener('click', () => submitDialog.close());
+    submitDialog.addEventListener('click', e => {
+      if (e.target === submitDialog) submitDialog.close();
+    });
+  }
+
+  if (submitConfirmBtn && submitDialog) {
+    submitConfirmBtn.addEventListener('click', () => {
+      const note = revisionNoteInput ? revisionNoteInput.value : '';
+      submitDialog.close();
+      void performSubmit(note);
+    });
+  }
+
+  if (histBackBtn) {
+    histBackBtn.addEventListener('click', showHistoryListView);
+  }
+
+  if (revisionBannerCloseBtn) {
+    revisionBannerCloseBtn.addEventListener('click', () => {
+      revisingFrom = null;
+      updateRevisionBanner();
+    });
+  }
+
+  if (histRestoreBtn) {
+    histRestoreBtn.addEventListener('click', () => {
+      const id = histRestoreBtn.dataset.submissionId || activeDetailId;
+      const attemptNum = Number(histRestoreBtn.dataset.attemptNumber || 0);
+      if (!id) return;
+      pendingRestoreTarget = { id, attemptNumber: attemptNum };
+      if (restoreBodyEl) {
+        restoreBodyEl.textContent = `This will replace your current editable files with the code snapshot from Attempt #${attemptNum} so you can revise and resubmit from it. Your past submissions remain safely logged.`;
+      }
+      if (restoreDialog && typeof restoreDialog.showModal === 'function') {
+        restoreDialog.showModal();
+      } else {
+        void performRestoreSubmission(id, attemptNum);
+      }
+    });
+  }
+
+  if (restoreCancelBtn && restoreDialog) {
+    restoreCancelBtn.addEventListener('click', () => {
+      pendingRestoreTarget = null;
+      restoreDialog.close();
+    });
+    restoreDialog.addEventListener('click', e => {
+      if (e.target === restoreDialog) {
+        pendingRestoreTarget = null;
+        restoreDialog.close();
+      }
+    });
+  }
+
+  if (restoreConfirmBtn && restoreDialog) {
+    restoreConfirmBtn.addEventListener('click', () => {
+      const target = pendingRestoreTarget;
+      pendingRestoreTarget = null;
+      restoreDialog.close();
+      if (target) {
+        void performRestoreSubmission(target.id, target.attemptNumber);
+      }
+    });
+  }
+
   window.addEventListener('beforeunload', flushOnUnload);
   window.addEventListener('pagehide', flushOnUnload);
   window.addEventListener('pageshow', () => { unloadDispatched = false; });
@@ -1519,5 +2317,6 @@
   initSplitters();
   renderFileTabs();
   const hydrationPromise = hydrateInitialDrafts();
+  void loadSubmissionHistory();
   initMonaco(hydrationPromise);
 })();

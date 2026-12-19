@@ -18,7 +18,8 @@
         files = Model.Files,
         tests = Model.Tests,
         executionStatus = Model.ExecutionStatus,
-        unreadTeamUpdatesCount = Model.UnreadTeamUpdatesCount
+        unreadTeamUpdatesCount = Model.UnreadTeamUpdatesCount,
+        submissionCount = Model.SubmissionCount
     }, jsonOptions);
 
     var spec = devex.Models.SpecificationHelper.Parse(Model.Scenario.ProjectBrief);
@@ -76,6 +77,10 @@
                 <span class="dx-ws-btn-label">✓ Test</span>
                 <kbd class="dx-ws-kbd dx-ws-kbd--dark">⇧⌘↵</kbd>
             </button>
+            <button type="button" class="dx-ws-btn dx-ws-btn--submit" id="ws-submit-btn" title="Submit solution for evaluation and log to history">
+                <span class="dx-ws-btn-spinner" aria-hidden="true"></span>
+                <span class="dx-ws-btn-label" id="ws-submit-btn-label">@(Model.SubmissionCount > 0 ? "↻ Resubmit" : "↑ Submit")</span>
+            </button>
         </div>
     </header>
 
@@ -89,6 +94,9 @@
                 </button>
                 <button type="button" class="dx-ws-tab" role="tab" aria-selected="false" data-left-tab="tests">
                     Tests <span class="dx-ws-count" id="ws-test-badge">0/@Model.Tests.Count</span>
+                </button>
+                <button type="button" class="dx-ws-tab" role="tab" aria-selected="false" data-left-tab="history">
+                    History <span class="dx-ws-count" id="ws-history-badge">@Model.SubmissionCount</span>
                 </button>
                 <button type="button" class="dx-ws-brief-collapse" id="ws-brief-collapse" title="Collapse Brief &amp; Tests panel (Ctrl/Cmd + \)" aria-label="Collapse Brief &amp; Tests panel">
                     <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -211,6 +219,67 @@
                     }
                 </div>
             </div>
+
+            <div class="dx-ws-pane-body dx-ws-history-pane" id="ws-pane-history" role="tabpanel" hidden>
+                <div class="dx-ws-revision-banner" id="ws-revision-banner" hidden>
+                    <div class="dx-ws-revision-banner-text" id="ws-revision-banner-text"></div>
+                    <button type="button" class="dx-ws-revision-banner-close" id="ws-revision-banner-close" aria-label="Dismiss revision notice">×</button>
+                </div>
+
+                <div id="ws-history-list-view">
+                    <div class="dx-ws-history-overview" id="ws-history-overview" hidden>
+                        <div class="dx-ws-history-metrics">
+                            <div class="dx-ws-history-metric">
+                                <span class="dx-ws-history-metric-label">Best Score</span>
+                                <span class="dx-mono dx-ws-history-metric-val" id="ws-hist-best-score">—</span>
+                            </div>
+                            <div class="dx-ws-history-metric">
+                                <span class="dx-ws-history-metric-label">Attempts</span>
+                                <span class="dx-mono dx-ws-history-metric-val" id="ws-hist-total-attempts">0</span>
+                            </div>
+                            <div class="dx-ws-history-metric">
+                                <span class="dx-ws-history-metric-label">Status</span>
+                                <span class="dx-ws-sub-status" id="ws-hist-latest-status">—</span>
+                            </div>
+                        </div>
+                        <div class="dx-ws-history-bar" aria-hidden="true">
+                            <div class="dx-ws-history-bar-fill" id="ws-hist-best-bar" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <div class="dx-ws-history-empty" id="ws-history-empty">
+                        <div class="dx-ws-history-empty-ico" aria-hidden="true">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                                <path d="M12 8v4l2.5 2.5M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                        </div>
+                        <h3 class="dx-ws-history-empty-title">No submissions yet</h3>
+                        <p class="dx-ws-history-empty-desc">
+                            Submit your solution to receive a full evaluation score, actionable feedback, and a permanent revision log.
+                        </p>
+                        <button type="button" class="dx-ws-btn dx-ws-btn--submit dx-ws-history-empty-cta" id="ws-hist-first-submit">
+                            ↑ Submit Attempt #1
+                        </button>
+                    </div>
+
+                    <div class="dx-ws-history-list" id="ws-history-list"></div>
+                </div>
+
+                <div id="ws-history-detail-view" hidden>
+                    <div class="dx-ws-detail-topbar">
+                        <button type="button" class="dx-ws-detail-back" id="ws-hist-back-btn">
+                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                            <span>All Attempts</span>
+                        </button>
+                        <button type="button" class="dx-ws-detail-restore-btn" id="ws-hist-restore-btn" title="Load this attempt's code into the editor to revise and resubmit">
+                            ↻ Load to Revise
+                        </button>
+                    </div>
+                    <div class="dx-ws-detail-content" id="ws-hist-detail-content"></div>
+                </div>
+            </div>
         </aside>
 
         <!-- Vertical Splitter (Left Pane <-> Editor) -->
@@ -325,6 +394,46 @@
         <div class="dx-ws-modal-actions">
             <button type="button" class="dx-ws-modal-btn dx-ws-modal-btn--cancel" id="ws-reset-cancel">Cancel</button>
             <button type="button" class="dx-ws-modal-btn dx-ws-modal-btn--danger" id="ws-reset-confirm">Reset files</button>
+        </div>
+    </dialog>
+
+    <dialog class="dx-ws-modal dx-ws-modal--wide" id="ws-submit-dialog" aria-labelledby="ws-submit-title">
+        <div class="dx-ws-modal-head">
+            <h2 id="ws-submit-title">Submit solution</h2>
+            <span class="dx-mono dx-ws-modal-attempt-pill" id="ws-submit-attempt-pill">Attempt #1</span>
+        </div>
+        <p class="dx-ws-modal-body" id="ws-submit-desc">
+            Your C# solution will be compiled, evaluated against all predefined unit tests and code quality checks, and saved to your submission history.
+        </p>
+        <div class="dx-ws-submit-context" id="ws-submit-context" hidden></div>
+        <div class="dx-ws-modal-field">
+            <div class="dx-ws-modal-field-head">
+                <label class="dx-ws-modal-label" for="ws-revision-note-input">Revision note <span class="dx-ws-modal-opt">(optional)</span></label>
+                <span class="dx-mono dx-ws-modal-charcount" id="ws-revision-note-count">0/280</span>
+            </div>
+            <textarea
+                id="ws-revision-note-input"
+                class="dx-ws-modal-textarea"
+                rows="3"
+                maxlength="280"
+                placeholder="Summarize what you implemented, fixed, or refined in this attempt..."></textarea>
+        </div>
+        <div class="dx-ws-modal-actions">
+            <button type="button" class="dx-ws-modal-btn dx-ws-modal-btn--cancel" id="ws-submit-cancel">Cancel</button>
+            <button type="button" class="dx-ws-modal-btn dx-ws-modal-btn--submit" id="ws-submit-confirm">Submit &amp; Evaluate</button>
+        </div>
+    </dialog>
+
+    <dialog class="dx-ws-modal" id="ws-restore-dialog" aria-labelledby="ws-restore-title">
+        <div class="dx-ws-modal-head">
+            <h2 id="ws-restore-title">Load historical attempt?</h2>
+        </div>
+        <p class="dx-ws-modal-body" id="ws-restore-body">
+            This will replace your current editable files with the code snapshot from this attempt so you can revise and resubmit from it. Your past submissions remain safely logged.
+        </p>
+        <div class="dx-ws-modal-actions">
+            <button type="button" class="dx-ws-modal-btn dx-ws-modal-btn--cancel" id="ws-restore-cancel">Cancel</button>
+            <button type="button" class="dx-ws-modal-btn dx-ws-modal-btn--primary" id="ws-restore-confirm">Load into editor</button>
         </div>
     </dialog>
 
