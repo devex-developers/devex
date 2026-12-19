@@ -47,6 +47,21 @@
   const editorStageEl = document.getElementById('ws-editor-stage');
   const toastEl = document.getElementById('ws-toast');
   const squadBadgeEl = document.getElementById('ws-squad-badge');
+  const teamToggleBtn = document.getElementById('ws-team-toggle');
+  const teamBackdropEl = document.getElementById('ws-team-backdrop');
+  const teamDrawerEl = document.getElementById('ws-team-drawer');
+  const teamTitleEl = document.getElementById('ws-team-title');
+  const teamSubEl = document.getElementById('ws-team-sub');
+  const teamMarkReadBtn = document.getElementById('ws-team-mark-read');
+  const teamCloseBtn = document.getElementById('ws-team-close');
+  const teamStreamEl = document.getElementById('ws-team-stream');
+  const teamComposerEl = document.getElementById('ws-team-composer');
+  const teamFormEl = document.getElementById('ws-team-form');
+  const teamSummaryInput = document.getElementById('ws-team-summary');
+  const teamBlockersInput = document.getElementById('ws-team-blockers');
+  const teamErrorEl = document.getElementById('ws-team-error');
+  const teamCharCountEl = document.getElementById('ws-team-char-count');
+  const teamSendBtn = document.getElementById('ws-team-send');
 
   const resetDialog = document.getElementById('ws-reset-dialog');
   const resetCancelBtn = document.getElementById('ws-reset-cancel');
@@ -233,10 +248,19 @@
     msgSpan.innerHTML = `<strong></strong> `;
     msgSpan.firstChild.textContent = `${label}:`;
     msgSpan.append(teamUpdate.preview || 'Posted a team update');
-    const link = document.createElement('a');
+    const link = document.createElement('button');
+    link.type = 'button';
     link.className = 'dx-ws-toast-link';
-    link.href = teamUpdate.dashboardUrl || `/dashboard?scenario=${encodeURIComponent(scenarioCode)}`;
-    link.textContent = 'View in Dashboard';
+    link.style.background = 'none';
+    link.style.border = '0';
+    link.style.padding = '0';
+    link.style.font = 'inherit';
+    link.style.cursor = 'pointer';
+    link.textContent = 'Open Team';
+    link.addEventListener('click', () => {
+      toastEl.hidden = true;
+      setTeamDrawerOpen(true);
+    });
     toastEl.appendChild(msgSpan);
     toastEl.appendChild(link);
     toastEl.className = 'dx-ws-toast is-nudge';
@@ -1624,7 +1648,7 @@
       historyBadgeEl.classList.toggle('is-pass', Boolean(data && data.hasPassed));
     }
     if (submitBtnLabelEl) {
-      submitBtnLabelEl.textContent = count > 0 ? '↻ Resubmit' : '↑ Submit';
+      submitBtnLabelEl.textContent = count > 0 ? 'Resubmit' : 'Submit';
     }
   }
 
@@ -2304,6 +2328,312 @@
       restoreDialog.close();
       if (target) {
         void performRestoreSubmission(target.id, target.attemptNumber);
+      }
+    });
+  }
+
+  // Slide-Over Squad Team Drawer
+  const teamFeedEndpoint = `/api/team-feed/${encodeURIComponent(scenarioCode)}`;
+  let teamDrawerOpen = false;
+  let teamChannelData = null;
+
+  function updateSquadBadge(count) {
+    unreadSquadCount = Math.max(0, Number(count) || 0);
+    if (squadBadgeEl) {
+      squadBadgeEl.textContent = unreadSquadCount > 99 ? '99+' : String(unreadSquadCount);
+      squadBadgeEl.hidden = unreadSquadCount <= 0;
+    }
+    if (teamMarkReadBtn) {
+      teamMarkReadBtn.hidden = unreadSquadCount <= 0;
+    }
+  }
+
+  function getPersonaInitials(name) {
+    const cleaned = String(name || '').replace(/^Dr\.\s*/i, '').trim();
+    const parts = cleaned.split(/\s+/).filter(Boolean);
+    const initials = parts.slice(0, 2).map(w => w[0].toUpperCase()).join('');
+    return initials || 'TM';
+  }
+
+  function formatStatusBadgeLabel(badge) {
+    switch (badge) {
+      case 'blocked': return 'Blocked';
+      case 'ready_for_review': return 'Ready for Review';
+      default: return 'On Track';
+    }
+  }
+
+  function renderTeamDrawerMessages(messages) {
+    if (!teamStreamEl) return;
+    teamStreamEl.innerHTML = '';
+
+    if (!Array.isArray(messages) || messages.length === 0) {
+      const p = document.createElement('p');
+      p.className = 'dx-ws-team-note';
+      p.textContent = 'No messages yet. Post a quick standup update below to check in with your squad.';
+      teamStreamEl.appendChild(p);
+      return;
+    }
+
+    messages.forEach(msg => {
+      const card = document.createElement('article');
+      card.className = `dx-ws-team-msg${!msg.isRead ? ' is-unread' : ''}`;
+
+      const avatar = document.createElement('span');
+      avatar.className = `dx-ws-team-avatar dx-ws-team-avatar--${msg.personaRole || 'project_manager'}`;
+      avatar.textContent = getPersonaInitials(msg.authorName);
+
+      const body = document.createElement('div');
+      body.className = 'dx-ws-team-msg-body';
+
+      const top = document.createElement('div');
+      top.className = 'dx-ws-team-msg-top';
+      const author = document.createElement('span');
+      author.className = 'dx-ws-team-author';
+      author.textContent = msg.authorName || 'Teammate';
+      const time = document.createElement('span');
+      time.className = 'dx-ws-team-time';
+      time.textContent = formatRelativeTime(msg.createdAt);
+      time.title = formatFullTime(msg.createdAt);
+      top.appendChild(author);
+      top.appendChild(time);
+
+      const pills = document.createElement('div');
+      pills.className = 'dx-ws-team-pills';
+      const rolePill = document.createElement('span');
+      rolePill.className = 'dx-ws-team-role-pill';
+      rolePill.textContent = msg.authorTitle || 'Squad';
+      pills.appendChild(rolePill);
+
+      if (msg.messageKind === 'status_report' && msg.statusBadge) {
+        const st = document.createElement('span');
+        st.className = `dx-ws-team-badge-pill dx-ws-team-badge-pill--${msg.statusBadge}`;
+        st.textContent = formatStatusBadgeLabel(msg.statusBadge);
+        pills.appendChild(st);
+      }
+
+      if (!msg.isRead) {
+        const newPill = document.createElement('span');
+        newPill.className = 'dx-ws-team-new-pill';
+        newPill.textContent = 'NEW';
+        pills.appendChild(newPill);
+      }
+
+      const text = document.createElement('p');
+      text.className = 'dx-ws-team-text';
+      text.textContent = msg.body || '';
+
+      body.appendChild(top);
+      body.appendChild(pills);
+      body.appendChild(text);
+
+      if (msg.blockers) {
+        const blocker = document.createElement('div');
+        blocker.className = 'dx-ws-team-blocker';
+        blocker.textContent = `Blocker: ${msg.blockers}`;
+        body.appendChild(blocker);
+      }
+
+      card.appendChild(avatar);
+      card.appendChild(body);
+      teamStreamEl.appendChild(card);
+    });
+
+    teamStreamEl.scrollTop = teamStreamEl.scrollHeight;
+  }
+
+  async function loadTeamDrawerChannel() {
+    if (!teamStreamEl) return;
+    if (!teamChannelData) {
+      teamStreamEl.innerHTML = '<p class="dx-ws-team-note">Loading team channel...</p>';
+    }
+
+    try {
+      const res = await window.dx.api('GET', teamFeedEndpoint);
+      if (res.status === 404) {
+        teamChannelData = null;
+        if (teamComposerEl) teamComposerEl.hidden = true;
+        if (teamMarkReadBtn) teamMarkReadBtn.hidden = true;
+        teamStreamEl.innerHTML = '';
+        const box = document.createElement('div');
+        box.className = 'dx-ws-team-empty';
+        const p = document.createElement('p');
+        p.textContent = 'Enroll in this simulation from the catalog to unlock scripted team updates and post status reports.';
+        const a = document.createElement('a');
+        a.className = 'dx-ws-btn dx-ws-btn--primary';
+        a.href = '/simulations';
+        a.style.textDecoration = 'none';
+        a.textContent = 'Go to Simulations';
+        box.appendChild(p);
+        box.appendChild(a);
+        teamStreamEl.appendChild(box);
+        return;
+      }
+
+      if (!res.ok || !res.data || !res.data.channel) {
+        teamStreamEl.innerHTML = '<p class="dx-ws-team-note">Unable to load team updates right now.</p>';
+        return;
+      }
+
+      teamChannelData = res.data;
+      const ch = res.data.channel;
+      if (teamTitleEl) teamTitleEl.textContent = ch.squadName || 'Squad Channel';
+      if (teamSubEl) teamSubEl.textContent = `${ch.companyName || ''} · ${ch.ticketId || scenarioCode}`;
+      updateSquadBadge(ch.unreadCount);
+      if (teamComposerEl) {
+        teamComposerEl.hidden = ch.enrollmentStatus === 'completed';
+      }
+      renderTeamDrawerMessages(res.data.messages || []);
+    } catch {
+      teamStreamEl.innerHTML = '<p class="dx-ws-team-note">Unable to load team updates right now.</p>';
+    }
+  }
+
+  function setTeamDrawerOpen(open) {
+    teamDrawerOpen = Boolean(open);
+    if (teamDrawerEl) {
+      teamDrawerEl.classList.toggle('is-open', teamDrawerOpen);
+      teamDrawerEl.setAttribute('aria-hidden', String(!teamDrawerOpen));
+    }
+    if (teamBackdropEl) {
+      teamBackdropEl.hidden = !teamDrawerOpen;
+    }
+    if (teamToggleBtn) {
+      teamToggleBtn.setAttribute('aria-expanded', String(teamDrawerOpen));
+    }
+    if (teamDrawerOpen) {
+      void loadTeamDrawerChannel();
+    }
+  }
+
+  if (teamToggleBtn) {
+    teamToggleBtn.addEventListener('click', () => setTeamDrawerOpen(!teamDrawerOpen));
+  }
+
+  if (teamCloseBtn) {
+    teamCloseBtn.addEventListener('click', () => setTeamDrawerOpen(false));
+  }
+
+  if (teamBackdropEl) {
+    teamBackdropEl.addEventListener('click', () => setTeamDrawerOpen(false));
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && teamDrawerOpen) {
+      setTeamDrawerOpen(false);
+    }
+  });
+
+  if (teamMarkReadBtn) {
+    teamMarkReadBtn.addEventListener('click', async () => {
+      teamMarkReadBtn.disabled = true;
+      try {
+        const res = await window.dx.api('POST', `${teamFeedEndpoint}/read`);
+        if (res.ok && res.data) {
+          updateSquadBadge(res.data.channelUnreadCount);
+          if (window.dx && typeof window.dx.setNavUnreadCount === 'function') {
+            window.dx.setNavUnreadCount(res.data.totalUnreadCount);
+          }
+          if (teamChannelData && Array.isArray(teamChannelData.messages)) {
+            teamChannelData.messages.forEach(m => { m.isRead = true; });
+            renderTeamDrawerMessages(teamChannelData.messages);
+          }
+        }
+      } finally {
+        teamMarkReadBtn.disabled = false;
+      }
+    });
+  }
+
+  if (teamFormEl) {
+    const statusRadios = Array.from(teamFormEl.querySelectorAll('input[name="wsTeamStatus"]'));
+    statusRadios.forEach(radio => {
+      radio.addEventListener('change', () => {
+        if (teamBlockersInput) {
+          teamBlockersInput.hidden = radio.value !== 'blocked';
+        }
+      });
+    });
+
+    if (teamSummaryInput && teamCharCountEl) {
+      teamSummaryInput.addEventListener('input', () => {
+        teamCharCountEl.textContent = `${teamSummaryInput.value.length}/1000`;
+      });
+    }
+
+    teamFormEl.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!teamSummaryInput || !teamSendBtn) return;
+
+      const summary = teamSummaryInput.value.trim();
+      const checkedRadio = teamFormEl.querySelector('input[name="wsTeamStatus"]:checked');
+      const statusBadge = checkedRadio ? checkedRadio.value : 'on_track';
+      const blockers = teamBlockersInput && !teamBlockersInput.hidden
+        ? teamBlockersInput.value.trim()
+        : '';
+
+      if (teamErrorEl) {
+        teamErrorEl.hidden = true;
+        teamErrorEl.textContent = '';
+      }
+
+      if (summary.length < 10) {
+        if (teamErrorEl) {
+          teamErrorEl.textContent = 'Please write at least 10 characters for your status update.';
+          teamErrorEl.hidden = false;
+        }
+        return;
+      }
+
+      teamSendBtn.disabled = true;
+      const origLabel = teamSendBtn.textContent;
+      teamSendBtn.textContent = 'Posting...';
+
+      try {
+        const res = await window.dx.api('POST', `${teamFeedEndpoint}/status-reports`, {
+          statusBadge,
+          summary,
+          blockers: blockers || null
+        });
+
+        if (!res.ok || !res.data) {
+          const msg = (res.data && res.data.error) || 'Could not post status update.';
+          if (teamErrorEl) {
+            teamErrorEl.textContent = msg;
+            teamErrorEl.hidden = false;
+          }
+          return;
+        }
+
+        teamSummaryInput.value = '';
+        if (teamCharCountEl) teamCharCountEl.textContent = '0/1000';
+        if (teamBlockersInput) {
+          teamBlockersInput.value = '';
+          teamBlockersInput.hidden = true;
+        }
+        const onTrackRadio = teamFormEl.querySelector('input[name="wsTeamStatus"][value="on_track"]');
+        if (onTrackRadio) onTrackRadio.checked = true;
+
+        if (!teamChannelData) {
+          await loadTeamDrawerChannel();
+        } else {
+          const msgs = Array.isArray(teamChannelData.messages) ? teamChannelData.messages : [];
+          if (res.data.statusReport) msgs.push(res.data.statusReport);
+          if (res.data.teamReply) msgs.push(res.data.teamReply);
+          teamChannelData.messages = msgs;
+          if (res.data.channel) {
+            updateSquadBadge(res.data.channel.unreadCount);
+          }
+          if (res.data.overview && window.dx && typeof window.dx.setNavUnreadCount === 'function') {
+            window.dx.setNavUnreadCount(res.data.overview.totalUnreadCount);
+          }
+          renderTeamDrawerMessages(msgs);
+        }
+
+        showToast('Status report posted to squad', true);
+      } finally {
+        teamSendBtn.disabled = false;
+        teamSendBtn.textContent = origLabel;
       }
     });
   }
