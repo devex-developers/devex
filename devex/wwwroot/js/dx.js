@@ -135,8 +135,33 @@
     if (!badge) return;
     const numeric = Math.max(0, Number(count) || 0);
     badge.dataset.hydrated = '1';
+    badge.dataset.count = String(numeric);
     badge.textContent = numeric > 99 ? '99+' : String(numeric);
     badge.hidden = numeric <= 0;
+  }
+
+  async function refreshNavUnreadCount() {
+    const badge = document.getElementById('dx-nav-unread-badge');
+    if (!badge) return;
+    try {
+      const res = await api('GET', '/api/team-feed/unread-count');
+      if (res.ok && res.data && typeof res.data.unreadCount === 'number') {
+        setNavUnreadCount(res.data.unreadCount);
+      }
+    } catch { /* none happens */ }
+  }
+
+  function incrementNavUnreadCount(delta) {
+    const badge = document.getElementById('dx-nav-unread-badge');
+    if (!badge) return;
+    const step = Number(delta) || 0;
+    if (step <= 0) return;
+    if (badge.dataset.hydrated === '1') {
+      const current = Number(badge.dataset.count) || 0;
+      setNavUnreadCount(current + step);
+    } else {
+      void refreshNavUnreadCount();
+    }
   }
 
   async function hydrateNavUnreadBadge() {
@@ -162,6 +187,8 @@
     bindPasswordToggles,
     bindLogout,
     setNavUnreadCount,
+    incrementNavUnreadCount,
+    refreshNavUnreadCount,
     setSideCollapsed: collapsed => setSideCollapsedImpl(collapsed)
   };
   document.addEventListener('DOMContentLoaded', () => { bindPasswordToggles(); bindLogout(); bindSidebar(); void hydrateNavUnreadBadge(); });

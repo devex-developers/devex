@@ -18,14 +18,9 @@
   const heroWorkspaceCtaEl = document.getElementById('dash-hero-workspace-cta');
 
   const channelListEl = document.getElementById('dash-channel-list');
-  const rosterTicketEl = document.getElementById('dash-roster-ticket');
-  const sprintGoalEl = document.getElementById('dash-sprint-goal');
   const rosterListEl = document.getElementById('dash-roster-list');
-  const workspaceLinkEl = document.getElementById('dash-workspace-link');
 
-  const activeTicketEl = document.getElementById('dash-active-ticket');
   const activeCompanyEl = document.getElementById('dash-active-company');
-  const activeTitleEl = document.getElementById('dash-active-title');
   const markReadBtn = document.getElementById('dash-mark-read-btn');
   const filterUnreadNumEl = document.getElementById('dash-filter-unread-num');
   const filterBtns = Array.from(document.querySelectorAll('[data-feed-filter]'));
@@ -45,6 +40,7 @@
 
   let activeFilter = 'all';
   let autoReadTimer = null;
+  let typingTimer = null;
   let cooldownTimer = null;
   let cooldownRemaining = 0;
   let blockersOverride = null;
@@ -98,10 +94,7 @@
 
   function renderRoster(ch) {
     if (!ch) return;
-    if (rosterTicketEl) rosterTicketEl.textContent = ch.ticketId;
-    if (sprintGoalEl) sprintGoalEl.textContent = ch.sprintGoal;
     const wsUrl = `/simulations/${encodeURIComponent(ch.scenarioCode)}/workspace`;
-    if (workspaceLinkEl) workspaceLinkEl.href = wsUrl;
     if (heroWorkspaceCtaEl) {
       heroWorkspaceCtaEl.href = wsUrl;
       heroWorkspaceCtaEl.textContent = `Open ${ch.ticketId} Workspace →`;
@@ -282,9 +275,7 @@
 
   function renderChannelHeader(ch) {
     if (!ch) return;
-    if (activeTicketEl) activeTicketEl.textContent = ch.ticketId;
-    if (activeCompanyEl) activeCompanyEl.textContent = `${ch.companyName} · ${ch.squadName}`;
-    if (activeTitleEl) activeTitleEl.textContent = ch.scenarioTitle;
+    if (activeCompanyEl) activeCompanyEl.textContent = `${ch.companyName} (${ch.squadName})`;
 
     const unread = ch.unreadCount || 0;
     if (markReadBtn) markReadBtn.hidden = unread <= 0;
@@ -302,6 +293,16 @@
     if (autoReadTimer) {
       clearTimeout(autoReadTimer);
       autoReadTimer = null;
+    }
+  }
+
+  function cancelTypingIndicator() {
+    if (typingTimer) {
+      clearTimeout(typingTimer);
+      typingTimer = null;
+    }
+    if (typingEl) {
+      typingEl.hidden = true;
     }
   }
 
@@ -352,6 +353,7 @@
   async function selectChannel(scenarioCode) {
     if (!scenarioCode || scenarioCode === state.selectedScenarioCode) return;
     cancelHybridAutoRead();
+    cancelTypingIndicator();
 
     try {
       const res = await window.dx.api('GET', `/api/team-feed/${encodeURIComponent(scenarioCode)}`);
@@ -474,12 +476,13 @@
       const summary = summaryEl ? summaryEl.value : '';
       const blockers = blockersWrapEl && !blockersWrapEl.hidden && blockersEl ? blockersEl.value : '';
 
+      const postedScenarioCode = state.selectedScenarioCode;
       window.dx.setBusy(submitBtn, true, 'Posting...');
       let res;
       try {
         res = await window.dx.api(
           'POST',
-          `/api/team-feed/${encodeURIComponent(state.selectedScenarioCode)}/status-reports`,
+          `/api/team-feed/${encodeURIComponent(postedScenarioCode)}/status-reports`,
           { statusBadge, summary, blockers });
       } catch {
         window.dx.setBusy(submitBtn, false);
@@ -502,33 +505,42 @@
         if (idx >= 0) state.channels[idx] = data.channel;
       }
 
-      if (data.statusReport) {
-        state.messages = [...(state.messages || []), data.statusReport];
-      }
-
       if (summaryEl) summaryEl.value = '';
       if (summaryCountEl) summaryCountEl.textContent = '0 / 1000';
       if (blockersEl) blockersEl.value = '';
       blockersOverride = null;
       updateComposerStatusUI();
+      startCooldown(10);
+
+      if (state.selectedScenarioCode !== postedScenarioCode) {
+        renderOverview();
+        renderChannels();
+        return;
+      }
+
+      if (data.statusReport) {
+        state.messages = [...(state.messages || []), data.statusReport];
+      }
 
       renderOverview();
       renderChannels();
       renderChannelHeader(getSelectedChannel());
       renderMessages(true);
-      startCooldown(10);
 
       if (data.teamReply && typingEl && typingTextEl) {
+        cancelTypingIndicator();
         typingTextEl.textContent = `${data.teamReply.authorName} (${data.teamReply.authorTitle}) is typing...`;
         typingEl.hidden = false;
-        setTimeout(() => {
+        typingTimer = setTimeout(() => {
+          typingTimer = null;
           typingEl.hidden = true;
+          if (state.selectedScenarioCode !== postedScenarioCode) return;
           state.messages = [...(state.messages || []), data.teamReply];
           renderOverview();
           renderChannels();
           renderChannelHeader(getSelectedChannel());
           renderMessages(true);
-          scheduleHybridAutoRead(state.selectedScenarioCode);
+          scheduleHybridAutoRead(postedScenarioCode);
         }, 1200);
       }
     });

@@ -171,13 +171,14 @@
 
   function handleTeamUpdateNudge(teamUpdate) {
     if (!teamUpdate || !(teamUpdate.count > 0)) return;
-    unreadSquadCount += Number(teamUpdate.count) || 1;
+    const addedCount = Number(teamUpdate.count) || 1;
+    unreadSquadCount += addedCount;
     if (squadBadgeEl) {
       squadBadgeEl.textContent = unreadSquadCount > 99 ? '99+' : String(unreadSquadCount);
       squadBadgeEl.hidden = unreadSquadCount <= 0;
     }
-    if (window.dx && typeof window.dx.setNavUnreadCount === 'function') {
-      window.dx.setNavUnreadCount(unreadSquadCount);
+    if (window.dx && typeof window.dx.incrementNavUnreadCount === 'function') {
+      window.dx.incrementNavUnreadCount(addedCount);
     }
     if (!toastEl) return;
     toastEl.innerHTML = '';

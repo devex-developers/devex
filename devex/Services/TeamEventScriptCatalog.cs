@@ -106,23 +106,6 @@ public static class TeamEventScriptCatalog
 
     public static string GetTriggerLabel(string? triggerType, JsonElement metadata) => string.Empty;
 
-    private static bool TryReadPassRatio(JsonElement metadata, out string ratio)
-    {
-        if (metadata.ValueKind == JsonValueKind.Object
-            && metadata.TryGetProperty("passedTests", out var passedEl)
-            && metadata.TryGetProperty("totalTests", out var totalEl)
-            && passedEl.TryGetInt32(out var p)
-            && totalEl.TryGetInt32(out var t)
-            && t > 0)
-        {
-            ratio = $"{p}/{t}";
-            return true;
-        }
-
-        ratio = string.Empty;
-        return false;
-    }
-
     private static ScenarioScriptProfile BuildBuiltInProfile(
         string code,
         ScenarioTeamContextDto team,
@@ -133,13 +116,13 @@ public static class TeamEventScriptCatalog
         return code.Trim().ToUpperInvariant() switch
         {
             "SCEN-CS-001" => new ScenarioScriptProfile(
-                ProjectManager: new(TeamFeedConstants.PersonaRoles.ProjectManager, "Victoria Narte", "Project Manager", "CS"),
-                TechLead: new(TeamFeedConstants.PersonaRoles.TechLead, "Izeah Arquillano", leadTitle, "MV"),
+                ProjectManager: new(TeamFeedConstants.PersonaRoles.ProjectManager, "Victoria Narte", "Project Manager", "VN"),
+                TechLead: new(TeamFeedConstants.PersonaRoles.TechLead, "Izeah Arquillano", leadTitle, "IA"),
                 QaTester: new(TeamFeedConstants.PersonaRoles.QaTester, "Nova Santos", "QA Automation Engineer", "NS"),
                 KickoffPm:
                     $"Hey, {team.TicketId} is assigned to you for this sprint. Payroll cut-off is coming up: {team.SprintGoal} Post updates here if you get stuck.",
                 KickoffLead:
-                    $"Hi, I'm Marco. Open Services/PayrollCalculator.cs and Models/ShiftRecord.cs in the workspace. Use decimal for all money math, and watch the holiday rates and 8-hour night diff cap.",
+                    $"Hi, I'm Izeah. Open Services/PayrollCalculator.cs and Models/ShiftRecord.cs in the workspace. Use decimal for all money math, and watch the holiday rates and 8-hour night diff cap.",
                 FirstDraftSaved:
                     $"Saw your first save on {team.TicketId}. Make sure the final payout rounds to 2 decimal places with MidpointRounding.AwayFromZero.",
                 Paused:
@@ -184,13 +167,13 @@ public static class TeamEventScriptCatalog
                 ]),
 
             "SCEN-CS-002" => new ScenarioScriptProfile(
-                ProjectManager: new(TeamFeedConstants.PersonaRoles.ProjectManager, "Patty Ting", "Technical Project Manager", "RP"),
-                TechLead: new(TeamFeedConstants.PersonaRoles.TechLead, "Andi Lim", leadTitle, "CT"),
+                ProjectManager: new(TeamFeedConstants.PersonaRoles.ProjectManager, "Patty Ting", "Technical Project Manager", "PT"),
+                TechLead: new(TeamFeedConstants.PersonaRoles.TechLead, "Andi Lim", leadTitle, "AL"),
                 QaTester: new(TeamFeedConstants.PersonaRoles.QaTester, "Mico Harina", "QA Systems Analyst", "MH"),
                 KickoffPm:
                     $"Hey, {team.TicketId} is yours for {company.Name}. {team.SprintGoal} Post updates here as you go.",
                 KickoffLead:
-                    $"Hi, I'm Clarisse. Check Models/ReconciliationModels.cs, then implement Services/InventoryReconciler.cs. Don't abort on bad lines: log them to `ParsingErrors`, process stock in order, and use LINQ for the summary.",
+                    $"Hi, I'm Andi. Check Models/ReconciliationModels.cs, then implement Services/InventoryReconciler.cs. Don't abort on bad lines: log them to `ParsingErrors`, process stock in order, and use LINQ for the summary.",
                 FirstDraftSaved:
                     $"Saw your first save on {team.TicketId}. Make sure an `OUTBOUND` that would go negative logs an alert and leaves stock unchanged.",
                 Paused:
@@ -333,13 +316,13 @@ public static class TeamEventScriptCatalog
                 ]),
 
             _ => new ScenarioScriptProfile(
-                ProjectManager: new(TeamFeedConstants.PersonaRoles.ProjectManager, "Janice Marie Revilla", "Project Manager", "JR"),
+                ProjectManager: new(TeamFeedConstants.PersonaRoles.ProjectManager, "Janice Marie Revilla", "Project Manager", "JM"),
                 TechLead: new(TeamFeedConstants.PersonaRoles.TechLead, "Patty Ting", leadTitle, "PT"),
-                QaTester: new(TeamFeedConstants.PersonaRoles.QaTester, "Mary Grace Piattos", "QA Automation Engineer", "MP"),
+                QaTester: new(TeamFeedConstants.PersonaRoles.QaTester, "Miguel Ramos", "QA Automation Engineer", "MR"),
                 KickoffPm:
                     $"Hey, {team.TicketId} is assigned to you for {company.Name}. {team.SprintGoal} Post updates here anytime.",
                 KickoffLead:
-                    $"Hi, I'm Alex ({leadTitle}) for {team.TicketId}. Check the starter files and Spec in the workspace, then save your first draft when ready.",
+                    $"Hi, I'm Patty ({leadTitle}) for {team.TicketId}. Check the starter files and Spec in the workspace, then save your first draft when ready.",
                 FirstDraftSaved:
                     $"Saw your first save on {team.TicketId}. Run `✓ Test` when you want QA feedback.",
                 Paused:

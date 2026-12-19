@@ -101,11 +101,7 @@ public sealed class TeamFeedService
                 resolvedCode = match?.ScenarioCode;
             }
 
-            resolvedCode ??= channels
-                .OrderByDescending(c => c.EnrollmentStatus == "active")
-                .ThenByDescending(c => c.LastActivityAt)
-                .First()
-                .ScenarioCode;
+            resolvedCode ??= channels[0].ScenarioCode;
         }
 
         var selectedChannel = resolvedCode is null
