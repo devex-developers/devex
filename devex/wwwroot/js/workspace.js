@@ -45,6 +45,7 @@
   const fallbackEditorEl = document.getElementById('fallback-editor');
   const editorStageEl = document.getElementById('ws-editor-stage');
   const toastEl = document.getElementById('ws-toast');
+  const squadBadgeEl = document.getElementById('ws-squad-badge');
 
   const resetDialog = document.getElementById('ws-reset-dialog');
   const resetCancelBtn = document.getElementById('ws-reset-cancel');
@@ -164,6 +165,43 @@
     toastTimer = setTimeout(() => {
       toastEl.hidden = true;
     }, 2600);
+  }
+
+  let unreadSquadCount = Number(bootstrap.unreadTeamUpdatesCount) || 0;
+
+  function handleTeamUpdateNudge(teamUpdate) {
+    if (!teamUpdate || !(teamUpdate.count > 0)) return;
+    const addedCount = Number(teamUpdate.count) || 1;
+    unreadSquadCount += addedCount;
+    if (squadBadgeEl) {
+      squadBadgeEl.textContent = unreadSquadCount > 99 ? '99+' : String(unreadSquadCount);
+      squadBadgeEl.hidden = unreadSquadCount <= 0;
+    }
+    if (window.dx && typeof window.dx.incrementNavUnreadCount === 'function') {
+      window.dx.incrementNavUnreadCount(addedCount);
+    }
+    if (!toastEl) return;
+    toastEl.innerHTML = '';
+    const msgSpan = document.createElement('span');
+    msgSpan.style.fontWeight = '400';
+    const label = teamUpdate.latestAuthorName
+      ? `${teamUpdate.latestAuthorName} (${teamUpdate.latestAuthorTitle || 'Team'})`
+      : (teamUpdate.latestAuthorTitle || 'Team');
+    msgSpan.innerHTML = `<strong></strong> `;
+    msgSpan.firstChild.textContent = `${label}:`;
+    msgSpan.append(teamUpdate.preview || 'Posted a team update');
+    const link = document.createElement('a');
+    link.className = 'dx-ws-toast-link';
+    link.href = teamUpdate.dashboardUrl || `/dashboard?scenario=${encodeURIComponent(scenarioCode)}`;
+    link.textContent = 'View in Dashboard';
+    toastEl.appendChild(msgSpan);
+    toastEl.appendChild(link);
+    toastEl.className = 'dx-ws-toast is-nudge';
+    toastEl.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastEl.hidden = true;
+    }, 5500);
   }
 
   function relayoutEditor() {
@@ -454,6 +492,9 @@
       }
 
       setSaveIndicator('saved', 'Saved', lastSavedAtIso);
+      if (res.data.teamUpdate) {
+        handleTeamUpdateNudge(res.data.teamUpdate);
+      }
       return true;
     }
 
@@ -865,6 +906,9 @@
           testSummaryEl.className = 'dx-ws-test-summary is-fail';
           testSummaryEl.textContent = 'Build failed — fix compiler errors to run unit tests.';
         }
+        if (data.teamUpdate) {
+          handleTeamUpdateNudge(data.teamUpdate);
+        }
         return;
       }
 
@@ -890,6 +934,10 @@
           consoleMetaEl.textContent = `${data.success ? 'Exited 0' : `Exited ${data.exitCode}`} · ${timingSummary}`;
         }
         switchConsoleTab('output');
+      }
+
+      if (data.teamUpdate) {
+        handleTeamUpdateNudge(data.teamUpdate);
       }
     } finally {
       setBusy(false, isTestRun);
@@ -1447,7 +1495,7 @@
         body: bodyJson,
         credentials: 'same-origin',
         keepalive: byteSize <= 60000
-      }).catch(() => {});
+      }).catch(() => { });
     } catch {
       // ignore unload fetch failures
     }

@@ -171,3 +171,49 @@ CREATE TRIGGER trg_workspace_code_drafts_updated_at
   BEFORE UPDATE ON public.workspace_code_drafts
   FOR EACH ROW
   EXECUTE FUNCTION public.set_updated_at();
+
+CREATE TABLE IF NOT EXISTS public.team_feed_messages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
+  scenario_id UUID NOT NULL REFERENCES public.scenarios(id) ON DELETE CASCADE,
+  enrollment_id UUID NOT NULL REFERENCES public.simulation_enrollments(id) ON DELETE CASCADE,
+  message_kind TEXT NOT NULL,
+  persona_role TEXT NOT NULL,
+  author_name TEXT NOT NULL,
+  author_title TEXT NOT NULL,
+  trigger_type TEXT,
+  dedupe_key TEXT,
+  status_badge TEXT,
+  body TEXT NOT NULL,
+  blockers TEXT,
+  metadata_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  is_read BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT team_feed_messages_kind_check CHECK (
+    message_kind IN ('team_update', 'status_report')
+  ),
+  CONSTRAINT team_feed_messages_persona_check CHECK (
+    persona_role IN ('project_manager', 'tech_lead', 'qa_tester', 'learner')
+  ),
+  CONSTRAINT team_feed_messages_status_badge_check CHECK (
+    status_badge IS NULL OR status_badge IN ('on_track', 'blocked', 'ready_for_review')
+  )
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS team_feed_messages_enrollment_dedupe_key
+  ON public.team_feed_messages (enrollment_id, dedupe_key)
+  WHERE dedupe_key IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_team_feed_messages_enrollment_created
+  ON public.team_feed_messages (enrollment_id, created_at);
+
+CREATE INDEX IF NOT EXISTS idx_team_feed_messages_user_unread
+  ON public.team_feed_messages (user_id, is_read)
+  WHERE is_read = FALSE;
+
+DROP TRIGGER IF EXISTS trg_team_feed_messages_updated_at ON public.team_feed_messages;
+CREATE TRIGGER trg_team_feed_messages_updated_at
+  BEFORE UPDATE ON public.team_feed_messages
+  FOR EACH ROW
+  EXECUTE FUNCTION public.set_updated_at();

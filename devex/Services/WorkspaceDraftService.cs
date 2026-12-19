@@ -22,17 +22,20 @@ public sealed class WorkspaceDraftService
     private readonly ScenarioService _scenarioService;
     private readonly TestRunnerService _testRunnerService;
     private readonly CodeExecutionOptions _options;
+    private readonly TeamFeedService _teamFeed;
 
     public WorkspaceDraftService(
         AppDbContext db,
         ScenarioService scenarioService,
         TestRunnerService testRunnerService,
-        IOptions<CodeExecutionOptions> options)
+        IOptions<CodeExecutionOptions> options,
+        TeamFeedService teamFeed)
     {
         _db = db;
         _scenarioService = scenarioService;
         _testRunnerService = testRunnerService;
         _options = options.Value;
+        _teamFeed = teamFeed;
     }
 
     public async Task<WorkspaceDraftLoadResponse?> GetDraftAsync(
@@ -158,6 +161,9 @@ public sealed class WorkspaceDraftService
         }
 
         var now = DateTimeOffset.UtcNow;
+        var hadExistingDraft = await _db.WorkspaceCodeDrafts
+            .AsNoTracking()
+            .AnyAsync(d => d.UserId == userId && d.ScenarioId == scenario.Id, ct);
 
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
         foreach (var item in editableFiles)
@@ -178,6 +184,12 @@ public sealed class WorkspaceDraftService
 
         await tx.CommitAsync(ct);
 
+        TeamUpdateNotificationDto? teamUpdate = null;
+        if (!hadExistingDraft)
+        {
+            teamUpdate = await _teamFeed.TryTriggerDraftSavedAsync(userId, scenario.Id, ct);
+        }
+
         var persistedUpdatedAt = await _db.WorkspaceCodeDrafts
             .AsNoTracking()
             .Where(d => d.UserId == userId && d.ScenarioId == scenario.Id)
@@ -188,7 +200,8 @@ public sealed class WorkspaceDraftService
             Status: "saved",
             ScenarioCode: scenario.Code,
             SavedFileCount: editableFiles.Count,
-            UpdatedAt: (persistedUpdatedAt ?? now).ToUniversalTime());
+            UpdatedAt: (persistedUpdatedAt ?? now).ToUniversalTime(),
+            TeamUpdate: teamUpdate);
     }
 
     public async Task<WorkspaceDraftResetResponse?> ResetDraftAsync(

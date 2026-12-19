@@ -1,0 +1,360 @@
+using System.Text.Json;
+using devex.Data.Entities;
+using devex.Models;
+
+namespace devex.Services;
+
+/// <summary>
+/// Resolves persona rosters and scripted event templates per scenario,
+/// supporting C#-backed defaults plus optional `scenarios.team_context.teamScripts` JSONB overrides.
+/// </summary>
+public static class TeamEventScriptCatalog
+{
+    public sealed record BlockedHintRule(IReadOnlyList<string> Keywords, string Reply);
+
+    public sealed record ScenarioScriptProfile(
+        TeamPersonaDto ProjectManager,
+        TeamPersonaDto TechLead,
+        TeamPersonaDto QaTester,
+        string KickoffPm,
+        string KickoffLead,
+        string FirstDraftSaved,
+        string Paused,
+        string Resumed,
+        string CompileError,
+        string TestsFailed,
+        string TestsPartial,
+        string AllTestsPassedQa,
+        string AllTestsPassedLead,
+        IReadOnlyList<string> ReplyOnTrack,
+        string ReplyReadyPassed,
+        string ReplyReadyIncomplete,
+        IReadOnlyList<BlockedHintRule> BlockedHints,
+        IReadOnlyList<string> BlockedFallbackHints);
+
+    public static ScenarioScriptProfile ResolveProfile(
+        ScenarioEntity scenario,
+        ScenarioTeamContextDto teamContext,
+        ScenarioCompanyContextDto companyContext)
+    {
+        return BuildBuiltInProfile(scenario.Code, teamContext, companyContext);
+    }
+
+    public static string Interpolate(
+        string template,
+        ScenarioEntity scenario,
+        ScenarioTeamContextDto teamContext,
+        ScenarioCompanyContextDto companyContext,
+        int passedCount = 0,
+        int totalCount = 0,
+        string? firstDiagnostic = null)
+    {
+        return template
+            .Replace("{ScenarioCode}", scenario.Code, StringComparison.Ordinal)
+            .Replace("{ScenarioTitle}", scenario.Title, StringComparison.Ordinal)
+            .Replace("{CompanyName}", companyContext.Name, StringComparison.Ordinal)
+            .Replace("{SquadName}", teamContext.SquadName, StringComparison.Ordinal)
+            .Replace("{TicketId}", teamContext.TicketId, StringComparison.Ordinal)
+            .Replace("{LeadRole}", teamContext.LeadRole, StringComparison.Ordinal)
+            .Replace("{SprintGoal}", teamContext.SprintGoal, StringComparison.Ordinal)
+            .Replace("{PassedCount}", passedCount.ToString(), StringComparison.Ordinal)
+            .Replace("{TotalCount}", totalCount.ToString(), StringComparison.Ordinal)
+            .Replace("{FirstDiagnostic}", firstDiagnostic ?? "a compiler error", StringComparison.Ordinal);
+    }
+
+    public static string? MatchBlockedReply(
+        ScenarioScriptProfile profile,
+        string? summary,
+        string? blockers,
+        int priorBlockedCount)
+    {
+        var combined = $"{summary ?? string.Empty} {blockers ?? string.Empty}".Trim();
+        if (!string.IsNullOrEmpty(combined))
+        {
+            foreach (var rule in profile.BlockedHints)
+            {
+                if (rule.Keywords.Any(k => combined.Contains(k, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return rule.Reply;
+                }
+            }
+        }
+
+        if (profile.BlockedFallbackHints.Count == 0)
+        {
+            return null;
+        }
+
+        var index = Math.Abs(priorBlockedCount) % profile.BlockedFallbackHints.Count;
+        return profile.BlockedFallbackHints[index];
+    }
+
+    public static string ComputeInitials(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return "TM";
+        }
+
+        var parts = name
+            .Replace("Dr.", "", StringComparison.OrdinalIgnoreCase)
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+        var initials = string.Concat(parts.Take(2).Select(p => char.ToUpperInvariant(p[0])));
+        return string.IsNullOrEmpty(initials) ? "TM" : initials;
+    }
+
+    public static string GetTriggerLabel(string? triggerType, JsonElement metadata) => string.Empty;
+
+    private static ScenarioScriptProfile BuildBuiltInProfile(
+        string code,
+        ScenarioTeamContextDto team,
+        ScenarioCompanyContextDto company)
+    {
+        var leadTitle = string.IsNullOrWhiteSpace(team.LeadRole) ? "Senior .NET Engineer" : team.LeadRole;
+
+        return code.Trim().ToUpperInvariant() switch
+        {
+            "SCEN-CS-001" => new ScenarioScriptProfile(
+                ProjectManager: new(TeamFeedConstants.PersonaRoles.ProjectManager, "Victoria Narte", "Project Manager", "VN"),
+                TechLead: new(TeamFeedConstants.PersonaRoles.TechLead, "Izeah Arquillano", leadTitle, "IA"),
+                QaTester: new(TeamFeedConstants.PersonaRoles.QaTester, "Nova Santos", "QA Automation Engineer", "NS"),
+                KickoffPm:
+                    $"Hey, {team.TicketId} is assigned to you for this sprint. Payroll cut-off is coming up: {team.SprintGoal} Post updates here if you get stuck.",
+                KickoffLead:
+                    $"Hi, I'm Izeah. Open Services/PayrollCalculator.cs and Models/ShiftRecord.cs in the workspace. Use decimal for all money math, and watch the holiday rates and 8-hour night diff cap.",
+                FirstDraftSaved:
+                    $"Saw your first save on {team.TicketId}. Make sure the final payout rounds to 2 decimal places with MidpointRounding.AwayFromZero.",
+                Paused:
+                    $"Marked {team.TicketId} as paused. Your draft is saved, so pick it up whenever you're back.",
+                Resumed:
+                    $"Welcome back. Continue in Services/PayrollCalculator.cs and run the tests (`⇧⌘↵`) to check where you're at.",
+                CompileError:
+                    "Build failed on {FirstDiagnostic}. Check the Problems tab for the exact line, then fix and re-run.",
+                TestsFailed:
+                    $"Ran the payroll tests for {team.TicketId}: 0/{{TotalCount}} passed. Open the Tests tab to see expected vs. actual payouts, starting with regular and overtime hours.",
+                TestsPartial:
+                    "{PassedCount}/{TotalCount} payroll tests passing on {TicketId}. Check the remaining failures in the Tests tab (usually holiday OT 260% or input validation).",
+                AllTestsPassedQa:
+                    "All {TotalCount}/{TotalCount} payroll tests passed. Regular, overtime, holiday, night diff, and validation checks are all green.",
+                AllTestsPassedLead:
+                    $"All tests are passing on {team.TicketId}. Post a Ready for Review update here when you're ready.",
+                ReplyOnTrack:
+                [
+                    $"Thanks for the update on {team.TicketId}. Keep going.",
+                    $"Noted. Let us know if you hit any blockers."
+                ],
+                ReplyReadyPassed:
+                    $"All {team.TicketId} tests are green. Looks good for final review.",
+                ReplyReadyIncomplete:
+                    $"Saw your Ready for Review post on {team.TicketId}, but not all unit tests are passing yet. Run `✓ Test` in the workspace first.",
+                BlockedHints:
+                [
+                    new(["round", "decimal", "midpoint", "awayfromzero", "precision", "centavo"],
+                        "Use `decimal` literals (`1.25m`, `2.00m`, `2.60m`, `0.10m`) and call `Math.Round(total, 2, MidpointRounding.AwayFromZero)` at the end."),
+                    new(["holiday", "200", "260", "overtime", "ot", "8"],
+                        "Split hours at 8: `baseHours = Math.Min(hoursWorked, 8m)` and `otHours = Math.Max(0m, hoursWorked - 8m)`. Regular holidays use `2.00m` base and `2.60m` OT."),
+                    new(["night", "diff", "10%", "differential", "cap"],
+                        "Cap night hours at `Math.Min(nightHours, 8m)` and add `0.10m * hourlyRate * cappedNightHours`."),
+                    new(["exception", "negative", "24", "argument", "outofrange", "validation", "t0"],
+                        "Throw `ArgumentOutOfRangeException` if `hourlyRate < 0`, `hoursWorked < 0 || hoursWorked > 24`, or `nightHours < 0 || nightHours > hoursWorked`.")
+                ],
+                BlockedFallbackHints:
+                [
+                    "Validate inputs first (`ArgumentOutOfRangeException` for negative rates or >24h shifts) before computing pay.",
+                    "Keep base pay (<= 8h), overtime (> 8h), and night diff (<= 8h at 10% of HourlyRate) separate, then sum and round.",
+                    "Run `✓ Test` and filter to 'Failed only' to compare expected vs. actual payouts."
+                ]),
+
+            "SCEN-CS-002" => new ScenarioScriptProfile(
+                ProjectManager: new(TeamFeedConstants.PersonaRoles.ProjectManager, "Patty Ting", "Technical Project Manager", "PT"),
+                TechLead: new(TeamFeedConstants.PersonaRoles.TechLead, "Andi Lim", leadTitle, "AL"),
+                QaTester: new(TeamFeedConstants.PersonaRoles.QaTester, "Mico Harina", "QA Systems Analyst", "MH"),
+                KickoffPm:
+                    $"Hey, {team.TicketId} is yours for {company.Name}. {team.SprintGoal} Post updates here as you go.",
+                KickoffLead:
+                    $"Hi, I'm Andi. Check Models/ReconciliationModels.cs, then implement Services/InventoryReconciler.cs. Don't abort on bad lines: log them to `ParsingErrors`, process stock in order, and use LINQ for the summary.",
+                FirstDraftSaved:
+                    $"Saw your first save on {team.TicketId}. Make sure an `OUTBOUND` that would go negative logs an alert and leaves stock unchanged.",
+                Paused:
+                    $"Paused {team.TicketId}. Your code is saved until you're back.",
+                Resumed:
+                    $"Welcome back to {team.TicketId}. Pick up in `InventoryReconciler.cs` and run the tests.",
+                CompileError:
+                    "Build failed on {FirstDiagnostic}. Check the Problems tab and your types in `Models/ReconciliationModels.cs`.",
+                TestsFailed:
+                    "0/{TotalCount} tests passed on {TicketId}. Check how `TIMESTAMP|SKU|ACTION|QUANTITY` lines are split and validated.",
+                TestsPartial:
+                    "{PassedCount}/{TotalCount} tests passing on {TicketId}. Check the remaining failures (likely negative-stock `OUTBOUND` handling or LINQ sorting).",
+                AllTestsPassedQa:
+                    "All {TotalCount}/{TotalCount} inventory reconciliation tests passed.",
+                AllTestsPassedLead:
+                    $"Tests are green on {team.TicketId}. Post a Ready for Review update when you're done.",
+                ReplyOnTrack:
+                [
+                    $"Thanks for the update on {team.TicketId}.",
+                    $"Noted. Ping us if you run into any issues."
+                ],
+                ReplyReadyPassed:
+                    $"All {team.TicketId} tests passed. Ready for review.",
+                ReplyReadyIncomplete:
+                    $"Saw your Ready for Review update on {team.TicketId}, but some tests are still failing. Run `✓ Test` in the workspace first.",
+                BlockedHints:
+                [
+                    new(["parse", "pipe", "split", "malformed", "parsingerror", "format", "timestamp"],
+                        "Split each line by `'|'`, check for 4 parts, parse timestamp and positive int quantity with `TryParse`, and verify `ACTION` is `INBOUND`, `OUTBOUND`, or `ADJUSTMENT`. On failure, add to `ParsingErrors` and `continue`."),
+                    new(["negative", "insufficient", "outbound", "stock", "alert", "sequential"],
+                        "Process valid rows in order using a `Dictionary<string, int>`. If `ACTION == \"OUTBOUND\"` and `currentStock - qty < 0`, don't subtract; add an `InsufficientStockAlert` instead."),
+                    new(["linq", "top", "3", "below", "10", "low", "summary", "projection"],
+                        "Track outbound volume per SKU for valid outbounds, take top 3 with `.OrderByDescending(...).Take(3)`, and filter final stock `< 10` for low-stock SKUs.")
+                ],
+                BlockedFallbackHints:
+                [
+                    "Split the work into 3 steps: parse lines into `ParsingErrors`, update stock sequentially, then build the LINQ summary.",
+                    "Make sure `OUTBOUND` doesn't mutate stock when `currentStock - qty < 0`.",
+                    "Run `✓ Test` with 'Failed only' to see which section (Parsing, Reconciliation, or LINQ) is failing."
+                ]),
+
+            "SCEN-CS-003" => new ScenarioScriptProfile(
+                ProjectManager: new(TeamFeedConstants.PersonaRoles.ProjectManager, "Andrea Lim", "Product Delivery Lead", "AL"),
+                TechLead: new(TeamFeedConstants.PersonaRoles.TechLead, "Rafael Cruz", leadTitle, "RC"),
+                QaTester: new(TeamFeedConstants.PersonaRoles.QaTester, "Trisha Gomez", "QA Release Engineer", "TG"),
+                KickoffPm:
+                    $"Hey, {team.TicketId} is blocking the payday sale. {team.SprintGoal} Post updates here as you work through the fixes.",
+                KickoffLead:
+                    $"Hi, I'm Rafael. Check CheckoutController.cs, CheckoutRequest.cs, and DiscountCacheService.cs. Look at DI lifetimes, `DeliveryNotes` nullability, and duplicate POSTs on refresh.",
+                FirstDraftSaved:
+                    $"Saw your first save on {team.TicketId}. Check `DiscountCacheService`: a singleton holding a scoped `DbContext` will throw at runtime.",
+                Paused:
+                    $"Paused {team.TicketId}. Your fixes are saved.",
+                Resumed:
+                    $"Welcome back to {team.TicketId}. Run the test suite to check DI, model binding, and PRG.",
+                CompileError:
+                    "Build failed on {FirstDiagnostic}. Check the Problems tab for the exact file and line.",
+                TestsFailed:
+                    "0/{TotalCount} tests passed on {TicketId}. Check DI lifetimes, `DeliveryNotes` nullability, and Post-Redirect-Get.",
+                TestsPartial:
+                    "{PassedCount}/{TotalCount} tests passing on {TicketId}. Check the Tests tab for the remaining failures.",
+                AllTestsPassedQa:
+                    "All {TotalCount}/{TotalCount} checkout tests passed.",
+                AllTestsPassedLead:
+                    $"All tests are green on {team.TicketId}. Post a Ready for Review update when you're ready.",
+                ReplyOnTrack:
+                [
+                    $"Thanks for the {team.TicketId} update.",
+                    $"Noted. Let us know if you hit any blockers."
+                ],
+                ReplyReadyPassed:
+                    $"All {team.TicketId} checkout tests are green. Ready for PR review.",
+                ReplyReadyIncomplete:
+                    $"Saw your Ready for Review update on {team.TicketId}, but some tests aren't passing yet. Run `✓ Test` in the workspace first.",
+                BlockedHints:
+                [
+                    new(["di", "singleton", "scoped", "captive", "dbcontext", "lifetime", "service", "scope"],
+                        "A Singleton (`DiscountCacheService`) can't directly inject a Scoped `DbContext`. Use `IServiceScopeFactory` to create a scope per refresh, or register it as Scoped."),
+                    new(["null", "nullable", "deliverynotes", "deliveryaddress", "model", "binding", "required"],
+                        "In `CheckoutRequest.cs`, make `DeliveryNotes` nullable (`string?`) without `[Required]`, and keep `DeliveryAddress` `[Required]`."),
+                    new(["prg", "redirect", "promo", "refresh", "stack", "duplicate", "idempoten"],
+                        "Return `RedirectToAction(...)` after a valid checkout POST (PRG), and guard against applying the same promo code twice.")
+                ],
+                BlockedFallbackHints:
+                [
+                    "Check `DiscountCacheService.cs` for a Scoped dependency injected into a Singleton.",
+                    "Check `CheckoutRequest.cs`: non-nullable `string` properties are treated as required by MVC model binding unless marked `string?`.",
+                    "Check `CheckoutController.cs` POST: use `RedirectToAction` (PRG) and prevent duplicate promo-code application."
+                ]),
+
+            "SCEN-CS-004" => new ScenarioScriptProfile(
+                ProjectManager: new(TeamFeedConstants.PersonaRoles.ProjectManager, "Miguel Soriano", "Engineering Program Manager", "MS"),
+                TechLead: new(TeamFeedConstants.PersonaRoles.TechLead, "Dr. Hannah Aquino", leadTitle, "HA"),
+                QaTester: new(TeamFeedConstants.PersonaRoles.QaTester, "Kevin Dela Rosa", "Performance & QA Engineer", "KD"),
+                KickoffPm:
+                    $"Hey, {team.TicketId} is our priority for the flash sale. {team.SprintGoal} Post updates here as you go.",
+                KickoffLead:
+                    $"Hi, I'm Hannah. Open ReservationModels.cs and ReservationsController.cs. Focus on quantity <= 4, a 3-attempt concurrency retry returning 409, 10-minute hold expiration, and `Idempotency-Key`.",
+                FirstDraftSaved:
+                    $"Saw your first save on {team.TicketId}. Pass `CancellationToken` through async calls and exclude expired (>10 min) `PendingPayment` holds when checking availability.",
+                Paused:
+                    $"Paused {team.TicketId}. Your draft is saved.",
+                Resumed:
+                    $"Welcome back to {team.TicketId}. Open `ReservationsController.cs` and run `✓ Test`.",
+                CompileError:
+                    "Build failed on {FirstDiagnostic}. Check `async Task<...>` return types and `Models/ReservationModels.cs` in the Problems tab.",
+                TestsFailed:
+                    "0/{TotalCount} tests passed on {TicketId}. Check quantity bounds (1..4), availability math, and retry handling.",
+                TestsPartial:
+                    "{PassedCount}/{TotalCount} tests passing on {TicketId}. Check the remaining failures (409 conflict, 10-min hold expiry, or `Idempotency-Key`).",
+                AllTestsPassedQa:
+                    "All {TotalCount}/{TotalCount} flash-sale concurrency and idempotency tests passed.",
+                AllTestsPassedLead:
+                    $"All tests are green on {team.TicketId}. Post a Ready for Review update when you're ready.",
+                ReplyOnTrack:
+                [
+                    $"Thanks for the update on {team.TicketId}.",
+                    $"Noted. Ping Hannah with a Blocked update if you hit any concurrency issues."
+                ],
+                ReplyReadyPassed:
+                    $"All {team.TicketId} tests passed. Ready for review.",
+                ReplyReadyIncomplete:
+                    $"Saw your Ready for Review update on {team.TicketId}, but some tests are still failing. Run `✓ Test` in the workspace first.",
+                BlockedHints:
+                [
+                    new(["quantity", "4", "cap", "max", "badrequest", "0"],
+                        "Reject `Quantity <= 0 || Quantity > 4` with 400 BadRequest before querying or reserving."),
+                    new(["concurrency", "retry", "409", "conflict", "attempt", "3", "dbupdate"],
+                        "Loop up to 3 attempts on concurrency conflicts, reload available seats, and return `Conflict(...)` (409) if all 3 fail."),
+                    new(["expire", "10", "hold", "pendingpayment", "minute", "availability"],
+                        "A `PendingPayment` hold is active only if `CreatedAt > now - TimeSpan.FromMinutes(10)` (or `ExpiresAt > now`). Exclude older holds from availability."),
+                    new(["idempoten", "header", "key", "duplicate", "replay"],
+                        "Check for an existing reservation with the same `Idempotency-Key` before deducting inventory, and return the stored result if found.")
+                ],
+                BlockedFallbackHints:
+                [
+                    "Validate `Quantity` (1..4) and check `Idempotency-Key` before starting the 3-attempt retry loop.",
+                    "Compute availability from confirmed reservations plus non-expired (<= 10 min) `PendingPayment` holds.",
+                    "Return HTTP 409 Conflict cleanly if all 3 concurrency retries fail."
+                ]),
+
+            _ => new ScenarioScriptProfile(
+                ProjectManager: new(TeamFeedConstants.PersonaRoles.ProjectManager, "Janice Marie Revilla", "Project Manager", "JM"),
+                TechLead: new(TeamFeedConstants.PersonaRoles.TechLead, "Patty Ting", leadTitle, "PT"),
+                QaTester: new(TeamFeedConstants.PersonaRoles.QaTester, "Miguel Ramos", "QA Automation Engineer", "MR"),
+                KickoffPm:
+                    $"Hey, {team.TicketId} is assigned to you for {company.Name}. {team.SprintGoal} Post updates here anytime.",
+                KickoffLead:
+                    $"Hi, I'm Patty ({leadTitle}) for {team.TicketId}. Check the starter files and Spec in the workspace, then save your first draft when ready.",
+                FirstDraftSaved:
+                    $"Saw your first save on {team.TicketId}. Run `✓ Test` when you want QA feedback.",
+                Paused:
+                    $"Paused {team.TicketId}. Your code is saved until you resume.",
+                Resumed:
+                    $"Welcome back to {team.TicketId}. Pick up from your saved draft in the workspace.",
+                CompileError:
+                    "Build failed on {FirstDiagnostic}. Check the Problems tab and re-run.",
+                TestsFailed:
+                    "0/{TotalCount} tests passed on {TicketId}. Check the failing assertions in the Tests tab.",
+                TestsPartial:
+                    "{PassedCount}/{TotalCount} tests passing on {TicketId}. Check the remaining cases in the Tests tab.",
+                AllTestsPassedQa:
+                    "All {TotalCount}/{TotalCount} unit tests passed for {TicketId}.",
+                AllTestsPassedLead:
+                    $"All tests are green on {team.TicketId}. Post a Ready for Review update when you're ready.",
+                ReplyOnTrack:
+                [
+                    $"Thanks for the update on {team.TicketId}.",
+                    $"Noted. Let us know if you hit any blockers."
+                ],
+                ReplyReadyPassed:
+                    $"All {team.TicketId} tests are green. Ready for review.",
+                ReplyReadyIncomplete:
+                    $"Saw your Ready for Review update on {team.TicketId}, but some tests aren't passing yet. Run `✓ Test` in the workspace first.",
+                BlockedHints: [],
+                BlockedFallbackHints:
+                [
+                    "Re-read the functional requirements and acceptance criteria in the Spec tab.",
+                    "Run `✓ Test` and filter to 'Failed only' to compare expected vs. actual results.",
+                    "Check edge cases (null inputs, boundary limits, and exception types) in your entry-point method."
+                ])
+        };
+    }
+}

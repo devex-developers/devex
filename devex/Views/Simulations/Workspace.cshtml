@@ -17,7 +17,8 @@
         userId = Model.UserId,
         files = Model.Files,
         tests = Model.Tests,
-        executionStatus = Model.ExecutionStatus
+        executionStatus = Model.ExecutionStatus,
+        unreadTeamUpdatesCount = Model.UnreadTeamUpdatesCount
     }, jsonOptions);
 
     var spec = devex.Models.SpecificationHelper.Parse(Model.Scenario.ProjectBrief);
@@ -46,6 +47,11 @@
         </div>
 
         <div class="dx-ws-top-right">
+            <a class="dx-ws-squad-link" id="ws-squad-link" href="/dashboard?scenario=@Uri.EscapeDataString(Model.Scenario.Code)" title="View Team Updates &amp; Post Status Reports on Dashboard">
+                <span>Team</span>
+                <span class="dx-ws-squad-badge" id="ws-squad-badge" @(Model.UnreadTeamUpdatesCount > 0 ? "" : "hidden")>@Model.UnreadTeamUpdatesCount</span>
+            </a>
+
             <button type="button" class="dx-ws-icon-btn" id="ws-zen-toggle" title="Toggle Focus Mode (hide Brief &amp; Console)" aria-label="Toggle Focus Mode" aria-pressed="false">
                 <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                     <path d="M6 2.5H2.5V6M10 2.5H13.5V6M13.5 10V13.5H10M2.5 10V13.5H6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />

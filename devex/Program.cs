@@ -60,6 +60,7 @@ builder.Services.AddScoped<AuthSessionService>();
 builder.Services.AddScoped<ScenarioService>();
 builder.Services.AddScoped<EnrollmentService>();
 builder.Services.AddScoped<WorkspaceDraftService>();
+builder.Services.AddScoped<TeamFeedService>();
 
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {

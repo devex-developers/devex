@@ -14,15 +14,18 @@ public sealed class SimulationsController : Controller
     private readonly ScenarioService _scenarioService;
     private readonly TestRunnerService _testRunnerService;
     private readonly CodeExecutionService _executionService;
+    private readonly TeamFeedService _teamFeed;
 
     public SimulationsController(
         ScenarioService scenarioService,
         TestRunnerService testRunnerService,
-        CodeExecutionService executionService)
+        CodeExecutionService executionService,
+        TeamFeedService teamFeed)
     {
         _scenarioService = scenarioService;
         _testRunnerService = testRunnerService;
         _executionService = executionService;
+        _teamFeed = teamFeed;
     }
 
     [HttpGet("")]
@@ -100,6 +103,9 @@ public sealed class SimulationsController : Controller
         var files = _testRunnerService.LoadStarterFiles(scenario);
         var tests = _testRunnerService.GetScenarioTestMetadata(scenario.Code);
         var status = _executionService.GetStatus();
+        var unreadCount = userId.HasValue
+            ? await _teamFeed.GetChannelUnreadCountAsync(userId.Value, scenario.Code, ct)
+            : 0;
 
         var vm = new WorkspaceViewModel(
             scenario,
@@ -107,7 +113,8 @@ public sealed class SimulationsController : Controller
             tests,
             status,
             auth.Profile.DisplayName,
-            auth.User.Id);
+            auth.User.Id,
+            unreadCount);
 
         return View(vm);
     }

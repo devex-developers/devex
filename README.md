@@ -86,6 +86,11 @@ dotnet run --project devex/devex.csproj
 | `POST` | `/api/enrollments/{idOrCode}/pause` | Pause an `active` simulation enrollment and record elapsed time (FR-07) |
 | `POST` | `/api/enrollments/{idOrCode}/resume` | Resume a `paused` simulation enrollment back to `active` (FR-07) |
 | `POST` | `/api/enrollments/{idOrCode}/drop` | Drop an `active` or `paused` simulation enrollment (allows re-enrolling later) |
+| `GET` | `/api/team-feed` | Load Dashboard overview metrics, enrolled squad channels, and selected channel feed (DEVEX-84, DEVEX-114, FR-22, FR-23) |
+| `GET` | `/api/team-feed/unread-count` | Get total unread scripted team updates across enrolled squads (DEVEX-84, DEVEX-113, DEVEX-114) |
+| `GET` | `/api/team-feed/{code}` | Read channel metadata and filtered team updates/status reports for a scenario (DEVEX-84, DEVEX-113, DEVEX-114, FR-22, FR-23) |
+| `POST` | `/api/team-feed/{code}/status-reports` | Post a structured learner standup/status report and trigger a contextual teammate reply (DEVEX-84, DEVEX-113, FR-23) |
+| `POST` | `/api/team-feed/{code}/read` | Mark unread team updates in a squad channel as read (DEVEX-84, DEVEX-114, FR-22) |
 
 ## Deploy on Vercel (Container Runtime)
 
