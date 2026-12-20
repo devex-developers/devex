@@ -2185,6 +2185,14 @@
       setLeftPaneOpen(true);
       switchLeftTab('history');
 
+      if (window.dxFeedbackModal) {
+        window.dxFeedbackModal.open(submission, history, {
+          opener: submitBtn,
+          onRevise: () => { setLeftPaneOpen(false); if (editor) editor.focus(); },
+          onHistory: () => { setLeftPaneOpen(true); switchLeftTab('history'); }
+        });
+      }
+
       if (teamUpdate) {
         handleTeamUpdateNudge(teamUpdate);
       } else if (submission.status === 'passed') {
