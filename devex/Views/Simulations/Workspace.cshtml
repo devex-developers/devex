@@ -525,17 +525,21 @@
     </aside>
 
     <div class="dx-ws-pr-backdrop" id="ws-pr-backdrop" hidden></div>
-    <aside class="dx-ws-pr-drawer" id="ws-pr-drawer" aria-label="Simulated Pull Request and Code Review" aria-hidden="true">
+    <aside class="dx-ws-pr-drawer" id="ws-pr-drawer" aria-label="Pull Request" aria-hidden="true">
         <header class="dx-ws-pr-drawer-head">
-            <div class="dx-ws-pr-drawer-head-info">
-                <h2 class="dx-ws-pr-drawer-title">Pull Request &amp; Code Review</h2>
-                <span class="dx-ws-pr-drawer-sub">@Model.Scenario.TeamContext.TicketId · @Model.Scenario.Title</span>
-            </div>
+            <h2 class="dx-ws-pr-drawer-title" id="ws-pr-drawer-title">Pull Request</h2>
             <button type="button" class="dx-ws-pr-drawer-close" id="ws-pr-close" aria-label="Close Pull Request drawer">×</button>
         </header>
 
         <div class="dx-ws-pr-pane" id="ws-pane-pr">
             <div class="dx-ws-pr-error" id="ws-pr-error" role="alert" hidden></div>
+
+            <div class="dx-ws-pr-loading" id="ws-pr-loading" hidden aria-live="polite">
+                <div class="dx-ws-pr-skel dx-ws-pr-skel--title"></div>
+                <div class="dx-ws-pr-skel dx-ws-pr-skel--meta"></div>
+                <div class="dx-ws-pr-skel dx-ws-pr-skel--card"></div>
+                <div class="dx-ws-pr-skel dx-ws-pr-skel--card"></div>
+            </div>
 
             <div class="dx-ws-pr-open" id="ws-pr-open-view" hidden>
                 <div class="dx-ws-pr-branch-row">
@@ -543,15 +547,11 @@
                     <span aria-hidden="true">→</span>
                     <span class="dx-mono dx-ws-pr-branch">main</span>
                 </div>
-                <h3 class="dx-ws-pr-heading">Open Pull Request</h3>
-                <p class="dx-ws-pr-note">
-                    Submit your current branch for automated checks and Tech Lead code review.
-                </p>
                 <form id="ws-pr-open-form" class="dx-ws-pr-form">
                     <label class="dx-ws-pr-label" for="ws-pr-title-input">Title</label>
                     <input type="text" id="ws-pr-title-input" class="dx-ws-pr-input" maxlength="120" required />
                     <label class="dx-ws-pr-label" for="ws-pr-desc-input">Summary (optional)</label>
-                    <textarea id="ws-pr-desc-input" class="dx-ws-pr-textarea" rows="3" maxlength="2000" placeholder="Briefly describe what you fixed..."></textarea>
+                    <textarea id="ws-pr-desc-input" class="dx-ws-pr-textarea" rows="3" maxlength="2000" placeholder="Briefly describe your changes..."></textarea>
                     <button type="submit" class="dx-ws-btn dx-ws-btn--submit dx-ws-pr-submit" id="ws-pr-open-submit">
                         Open Pull Request
                     </button>
@@ -560,20 +560,28 @@
 
             <div class="dx-ws-pr-active" id="ws-pr-active-view" hidden>
                 <div class="dx-ws-pr-header" id="ws-pr-header"></div>
-                <div class="dx-ws-pr-actions">
+                <div class="dx-ws-pr-merged-banner" id="ws-pr-merged-banner" hidden></div>
+                <div class="dx-ws-pr-actions" id="ws-pr-actions">
                     <button type="button" class="dx-ws-pr-action-btn dx-ws-pr-action-btn--primary" id="ws-pr-push-btn">Push latest code</button>
                     <button type="button" class="dx-ws-pr-action-btn dx-ws-pr-action-btn--merge" id="ws-pr-merge-btn" disabled>Merge pull request</button>
                 </div>
                 <div class="dx-ws-pr-ci-bar" id="ws-pr-ci-bar" hidden></div>
                 <div class="dx-ws-pr-subtabs" role="tablist">
-                    <button type="button" class="dx-ws-pr-subtab is-active" data-pr-subtab="review">Review</button>
-                    <button type="button" class="dx-ws-pr-subtab" data-pr-subtab="diff">Files Changed</button>
+                    <button type="button" class="dx-ws-pr-subtab is-active" data-pr-subtab="review">
+                        <span>Review</span>
+                        <span class="dx-ws-pr-subtab-pill" id="ws-pr-review-pill" hidden></span>
+                    </button>
+                    <button type="button" class="dx-ws-pr-subtab" data-pr-subtab="diff">
+                        <span>Files Changed</span>
+                        <span class="dx-ws-pr-subtab-pill" id="ws-pr-diff-pill" hidden></span>
+                    </button>
                 </div>
                 <div id="ws-pr-review-view">
                     <div class="dx-ws-pr-comments" id="ws-pr-comments"></div>
                     <form id="ws-pr-comment-form" class="dx-ws-pr-comment-form">
-                        <textarea id="ws-pr-comment-input" class="dx-ws-pr-textarea" rows="3" maxlength="1000" placeholder="Reply to the review or ask a question..."></textarea>
+                        <textarea id="ws-pr-comment-input" class="dx-ws-pr-textarea" rows="2" maxlength="1000" placeholder="Add a comment..."></textarea>
                         <div class="dx-ws-pr-comment-actions">
+                            <span class="dx-ws-pr-kbd-hint">⌘/Ctrl + Enter</span>
                             <button type="submit" class="dx-ws-pr-action-btn" id="ws-pr-comment-submit">Post comment</button>
                         </div>
                     </form>

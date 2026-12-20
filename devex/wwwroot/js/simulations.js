@@ -735,6 +735,7 @@
   async function openBrief(code) {
     if (!dialog) return;
     currentModalScenario = null;
+    delete dialog.dataset.difficulty;
     briefBadges.innerHTML = '';
     briefTitle.textContent = 'Loading specification...';
     briefSubtitle.textContent = '';
@@ -762,6 +763,7 @@
 
     const s = res.data.scenario;
     currentModalScenario = s;
+    dialog.dataset.difficulty = (s.difficultyLevel || '').toLowerCase();
 
     briefBadges.innerHTML = '';
     if (s.teamContext && s.teamContext.ticketId) {
@@ -925,9 +927,25 @@
     }
     main.appendChild(conSec);
 
+    function syncScrollMask(scroller) {
+      const canScroll = scroller.scrollHeight - scroller.clientHeight > 6;
+      const atTop = scroller.scrollTop <= 4;
+      const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
+      scroller.dataset.scrollTop = String(canScroll && !atTop);
+      scroller.dataset.scrollBottom = String(canScroll && !atBottom);
+    }
+
+    rail.addEventListener('scroll', () => syncScrollMask(rail), { passive: true });
+    main.addEventListener('scroll', () => syncScrollMask(main), { passive: true });
+
     split.appendChild(rail);
     split.appendChild(main);
     briefBody.appendChild(split);
+
+    requestAnimationFrame(() => {
+      syncScrollMask(rail);
+      syncScrollMask(main);
+    });
   }
 
   form.addEventListener('submit', e => {
