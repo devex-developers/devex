@@ -148,7 +148,7 @@ public sealed partial class TaskSubmissionService
             .FirstOrDefaultAsync(ct);
 
         // Resolve parent submission lineage
-        Guid? parentSubmissionId = null;
+        Guid? validatedParentId = null;
         if (request.ParentSubmissionId.HasValue)
         {
             var validParent = await _db.TaskSubmissions
@@ -160,7 +160,7 @@ public sealed partial class TaskSubmissionService
                     ct);
             if (validParent)
             {
-                parentSubmissionId = request.ParentSubmissionId.Value;
+                validatedParentId = request.ParentSubmissionId.Value;
             }
         }
 
@@ -171,7 +171,7 @@ public sealed partial class TaskSubmissionService
             .Select(s => new { s.Id, s.AttemptNumber, s.Score })
             .FirstOrDefaultAsync(ct);
 
-        parentSubmissionId ??= latestPrior?.Id;
+        var parentSubmissionId = validatedParentId ?? latestPrior?.Id;
         var nextAttempt = (latestPrior?.AttemptNumber ?? 0) + 1;
         int? scoreDelta = latestPrior is not null ? evaluation.Score - latestPrior.Score : null;
 
@@ -213,7 +213,7 @@ public sealed partial class TaskSubmissionService
                     .FirstOrDefaultAsync(ct);
 
                 nextAttempt = (refreshedLatest?.AttemptNumber ?? 0) + 1;
-                parentSubmissionId = request.ParentSubmissionId ?? refreshedLatest?.Id;
+                parentSubmissionId = validatedParentId ?? refreshedLatest?.Id;
                 scoreDelta = refreshedLatest is not null ? evaluation.Score - refreshedLatest.Score : null;
 
                 entity = CreateEntity(
@@ -537,6 +537,11 @@ public sealed partial class TaskSubmissionService
                 summary = qualityChecks.Count == 0
                     ? $"All {total} unit tests passed with a clean build and no code quality issues."
                     : $"All {total} unit tests passed! Consider addressing {qualityChecks.Count} code quality note{(qualityChecks.Count == 1 ? "" : "s")} in a polish revision.";
+            }
+            else if (total == 0)
+            {
+                status = TaskSubmissionConstants.Statuses.NeedsRevision;
+                summary = "Your code compiled, but no unit tests are configured for this scenario yet.";
             }
             else
             {
