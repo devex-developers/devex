@@ -33,6 +33,7 @@
 }
 
 <link rel="stylesheet" href="~/css/workspace.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/feedback-modal.css" asp-append-version="true" />
 
 <section class="dx-ws" id="workspace-root" data-scenario-code="@Model.Scenario.Code">
     <!-- Compact 48px Command Topbar (3-Zone IDE Layout) -->
@@ -517,5 +518,6 @@
 <script type="application/json" id="workspace-bootstrap">@Html.Raw(bootstrapJson)</script>
 
 @section Scripts {
+    <script src="~/js/feedback-modal.js" asp-append-version="true"></script>
     <script src="~/js/workspace.js" asp-append-version="true"></script>
 }
