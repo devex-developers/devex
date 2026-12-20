@@ -36,6 +36,7 @@
 
   let currentAttempt = state.selectedAttempt || null;
   let activeFileIdx = 0;
+  let activeAttemptRequestId = 0;
 
   function h(tag, cls, text) {
     const el = document.createElement(tag);
@@ -329,8 +330,27 @@
     });
   }
 
+  function showAttemptError(message) {
+    if (!evalBody) return;
+    let errEl = evalBody.querySelector('.dx-dr-attempt-error');
+    if (!errEl) {
+      errEl = h('p', 'dx-form-error dx-dr-attempt-error');
+      errEl.setAttribute('role', 'alert');
+      evalBody.prepend(errEl);
+    }
+    errEl.textContent = message;
+  }
+
+  function clearAttemptError() {
+    const errEl = evalBody && evalBody.querySelector('.dx-dr-attempt-error');
+    if (errEl) errEl.remove();
+  }
+
   async function selectAttempt(submissionId) {
     if (!submissionId || (currentAttempt && currentAttempt.id === submissionId)) return;
+    const requestId = ++activeAttemptRequestId;
+    const previousId = currentAttempt && currentAttempt.id;
+    clearAttemptError();
     syncAttemptSelection(submissionId);
 
     const applyAttempt = detail => {
@@ -356,13 +376,24 @@
       const res = await window.dx.api(
         'GET',
         `/api/dashboard/results/${encodeURIComponent(state.scenarioCode)}/attempts/${encodeURIComponent(submissionId)}`);
+      if (requestId !== activeAttemptRequestId) return;
+
       if (res.ok && res.data) {
         detailCache.set(submissionId, res.data);
         applyAttempt(res.data);
+      } else {
+        if (previousId) syncAttemptSelection(previousId);
+        showAttemptError((res.data && res.data.error) || 'Could not load attempt details. Please try again.');
       }
+    } catch {
+      if (requestId !== activeAttemptRequestId) return;
+      if (previousId) syncAttemptSelection(previousId);
+      showAttemptError('Network error while loading attempt details. Please try again.');
     } finally {
-      if (evalPanel) evalPanel.classList.remove('is-loading');
-      if (codePanel) codePanel.classList.remove('is-loading');
+      if (requestId === activeAttemptRequestId) {
+        if (evalPanel) evalPanel.classList.remove('is-loading');
+        if (codePanel) codePanel.classList.remove('is-loading');
+      }
     }
   }
 
@@ -419,6 +450,26 @@
       updateScoreRing(initialScore, 'pass');
     }));
   }
+
+  // Localize server-rendered UTC timestamps into the browser timezone
+  function localizeTimestamps() {
+    document.querySelectorAll('#result-drilldown-root time[datetime]').forEach(el => {
+      const iso = el.getAttribute('datetime');
+      if (!iso) return;
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return;
+      const fmt = el.dataset.timeFormat || 'short';
+      if (fmt === 'date') {
+        el.textContent = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+      } else if (fmt === 'full') {
+        el.textContent = d.toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+      } else {
+        el.textContent = d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      }
+    });
+  }
+
+  localizeTimestamps();
 
   // Wire initial details toggle text updates for server-rendered details
   document.querySelectorAll('#dr-eval-body .dx-dr-details').forEach(det => {

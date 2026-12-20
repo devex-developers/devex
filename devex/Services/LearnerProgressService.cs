@@ -153,8 +153,9 @@ public sealed class LearnerProgressService
         var activeCount = inProgress.Count(i => i.EnrollmentStatus == "active");
         var pausedCount = inProgress.Count(i => i.EnrollmentStatus == "paused");
         var completedCount = completed.Count;
-        var completionRate = totalPublished > 0
-            ? (int)Math.Round(100.0 * completedCount / totalPublished, MidpointRounding.AwayFromZero)
+        var denominatorScenarios = Math.Max(totalPublished, completedCount);
+        var completionRate = denominatorScenarios > 0
+            ? (int)Math.Round(100.0 * completedCount / denominatorScenarios, MidpointRounding.AwayFromZero)
             : 0;
         var earnedXp = completed.Sum(i => i.XpReward);
         var totalSubmissions = submissionRows.Count;
@@ -190,7 +191,7 @@ public sealed class LearnerProgressService
             PausedCount: pausedCount,
             InProgressCount: inProgress.Count,
             CompletedCount: completedCount,
-            TotalPublishedScenarios: totalPublished,
+            TotalPublishedScenarios: denominatorScenarios,
             CompletionRatePercent: Math.Clamp(completionRate, 0, 100),
             EarnedXp: earnedXp,
             TotalPossibleXp: totalPossibleXp,
@@ -240,10 +241,28 @@ public sealed class LearnerProgressService
                 ScenarioTitle: scenario.Title);
         }
 
+        // Lightweight projection to avoid loading CodeSnapshotJson and FeedbackJson for every historical attempt.
         var submissions = await _db.TaskSubmissions
             .AsNoTracking()
             .Where(s => s.UserId == userId && s.ScenarioId == scenario.Id)
             .OrderBy(s => s.AttemptNumber)
+            .Select(s => new SubmissionSummaryRow(
+                s.Id,
+                s.ScenarioId,
+                s.AttemptNumber,
+                s.ParentSubmissionId,
+                s.RevisionNote,
+                s.Status,
+                s.Score,
+                s.Rating,
+                s.Compiled,
+                s.TimedOut,
+                s.MemoryExceeded,
+                s.PassedTests,
+                s.TotalTests,
+                s.CompileMs,
+                s.ExecutionMs,
+                s.CreatedAt))
             .ToListAsync(ct);
 
         var pr = await _db.SimulatedPullRequests
@@ -327,18 +346,41 @@ public sealed class LearnerProgressService
             lastDraftAt,
             DateTimeOffset.UtcNow);
 
-        var summaries = new List<TaskSubmissionSummaryDto>(submissions.Count);
+        Guid? selectedSubmissionId = null;
+        if (submissions.Count > 0)
+        {
+            if (attemptId.HasValue && submissions.Any(s => s.Id == attemptId.Value))
+            {
+                selectedSubmissionId = attemptId.Value;
+            }
+            selectedSubmissionId ??= submissions[^1].Id;
+        }
+
+        TaskSubmissionEntity? selectedEntity = selectedSubmissionId.HasValue
+            ? await _db.TaskSubmissions
+                .AsNoTracking()
+                .FirstOrDefaultAsync(
+                    s => s.Id == selectedSubmissionId.Value && s.UserId == userId && s.ScenarioId == scenario.Id,
+                    ct)
+            : null;
+
         var deltasById = new Dictionary<Guid, int?>(submissions.Count);
         int? previousScore = null;
-
         foreach (var row in submissions)
         {
             int? delta = previousScore.HasValue ? row.Score - previousScore.Value : null;
             previousScore = row.Score;
             deltasById[row.Id] = delta;
+        }
 
-            var snapshot = DeserializeCodeSnapshot(row.CodeSnapshotJson);
-            var feedback = DeserializeFeedback(row.FeedbackJson);
+        TaskSubmissionDetailDto? selectedDetail = selectedEntity is null
+            ? null
+            : MapSubmissionDetail(selectedEntity, scenario.Code, deltasById.GetValueOrDefault(selectedEntity.Id));
+
+        var summaries = new List<TaskSubmissionSummaryDto>(submissions.Count);
+        foreach (var row in submissions)
+        {
+            var isSelected = selectedDetail is not null && row.Id == selectedDetail.Id;
 
             summaries.Add(new TaskSubmissionSummaryDto(
                 Id: row.Id,
@@ -347,7 +389,7 @@ public sealed class LearnerProgressService
                 RevisionNote: row.RevisionNote,
                 Status: row.Status,
                 Score: row.Score,
-                ScoreDelta: delta,
+                ScoreDelta: deltasById.GetValueOrDefault(row.Id),
                 Rating: row.Rating,
                 Compiled: row.Compiled,
                 TimedOut: row.TimedOut,
@@ -356,26 +398,12 @@ public sealed class LearnerProgressService
                 TotalTests: row.TotalTests,
                 CompileMs: row.CompileMs,
                 ExecutionMs: row.ExecutionMs,
-                FileCount: snapshot.Count,
-                FeedbackSummary: feedback.Summary,
+                FileCount: isSelected ? selectedDetail!.CodeSnapshot.Count : 0,
+                FeedbackSummary: isSelected ? selectedDetail!.Feedback.Summary : string.Empty,
                 CreatedAt: row.CreatedAt.ToUniversalTime()));
         }
 
         summaries.Reverse(); // Newest attempt first
-
-        TaskSubmissionEntity? selectedEntity = null;
-        if (submissions.Count > 0)
-        {
-            if (attemptId.HasValue)
-            {
-                selectedEntity = submissions.FirstOrDefault(s => s.Id == attemptId.Value);
-            }
-            selectedEntity ??= submissions[^1];
-        }
-
-        TaskSubmissionDetailDto? selectedDetail = selectedEntity is null
-            ? null
-            : MapSubmissionDetail(selectedEntity, scenario.Code, deltasById.GetValueOrDefault(selectedEntity.Id));
 
         var bestRow = submissions.OrderByDescending(s => s.Score).ThenByDescending(s => s.AttemptNumber).FirstOrDefault();
         int? firstScore = submissions.Count > 0 ? submissions[0].Score : null;
@@ -708,6 +736,24 @@ public sealed class LearnerProgressService
         string Rating,
         int PassedTests,
         int TotalTests,
+        DateTimeOffset CreatedAt);
+
+    private sealed record SubmissionSummaryRow(
+        Guid Id,
+        Guid ScenarioId,
+        int AttemptNumber,
+        Guid? ParentSubmissionId,
+        string? RevisionNote,
+        string Status,
+        int Score,
+        string Rating,
+        bool Compiled,
+        bool TimedOut,
+        bool MemoryExceeded,
+        int PassedTests,
+        int TotalTests,
+        long CompileMs,
+        long ExecutionMs,
         DateTimeOffset CreatedAt);
 
     private sealed record PullRequestLightRow(

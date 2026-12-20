@@ -114,7 +114,8 @@
         var sim = res.Simulation;
         var selected = res.SelectedAttempt;
         var pr = res.PullRequest;
-        var completedAt = (sim.CompletedAt ?? sim.LastActivityAt).ToLocalTime().ToString("MMM d, yyyy · h:mm tt");
+        var completedAtUtc = (sim.CompletedAt ?? sim.LastActivityAt).ToUniversalTime();
+        var completedAt = completedAtUtc.ToString("MMM d, yyyy HH:mm 'UTC'");
 
         var initialScore = selected?.Score ?? res.BestScore ?? 0;
         var initialTone = selected is not null ? StatusTone(selected.Status) : "pass";
@@ -148,7 +149,7 @@
                     </p>
 
                     <div class="dx-dr-hero-meta">
-                        <span>@completedAt</span>
+                        <time datetime="@completedAtUtc.ToString("O")" data-time-format="full">@completedAt</time>
                         <span class="dx-dr-sep">·</span>
                         <span>Duration <strong class="dx-mono">@FormatDuration(sim.ElapsedSeconds)</strong></span>
                         @if (res.ScoreImprovement.HasValue && res.ScoreImprovement.Value != 0)
@@ -265,7 +266,7 @@
                                     }
 
                                     <time class="dx-dash-time" datetime="@att.CreatedAt.ToString("O")">
-                                        @att.CreatedAt.ToLocalTime().ToString("MMM d, h:mm tt")
+                                        @att.CreatedAt.ToUniversalTime().ToString("MMM d, HH:mm 'UTC'")
                                     </time>
                                 </button>
                             }
@@ -521,7 +522,7 @@
                                 @pr.PushCount @(pr.PushCount == 1 ? "push" : "pushes")
                                 @if (pr.MergedAt.HasValue)
                                 {
-                                    @:· Merged @pr.MergedAt.Value.ToLocalTime().ToString("MMM d, yyyy")
+                                    @:Merged <time datetime="@pr.MergedAt.Value.ToString("O")" data-time-format="date">@pr.MergedAt.Value.ToUniversalTime().ToString("MMM d, yyyy")</time>
                                 }
                             </span>
                         </div>
@@ -564,7 +565,7 @@
                                                     }
                                                 </div>
                                                 <time class="dx-dash-time" datetime="@comment.CreatedAt.ToString("O")">
-                                                    @comment.CreatedAt.ToLocalTime().ToString("MMM d, h:mm tt")
+                                                    @comment.CreatedAt.ToUniversalTime().ToString("MMM d, HH:mm 'UTC'")
                                                 </time>
                                             </div>
 

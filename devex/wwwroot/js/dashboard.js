@@ -201,21 +201,42 @@
     rows.forEach(row => completedListEl.appendChild(row));
   }
 
+  function showCardToggleError(card, message) {
+    if (!card) return;
+    let errEl = card.querySelector('.dx-prog-error');
+    if (!errEl) {
+      errEl = document.createElement('p');
+      errEl.className = 'dx-form-error dx-prog-error';
+      errEl.setAttribute('role', 'alert');
+      errEl.style.marginTop = '8px';
+      errEl.style.marginBottom = '0';
+      card.appendChild(errEl);
+    }
+    errEl.textContent = message;
+  }
+
+  function clearCardToggleError(card) {
+    const errEl = card && card.querySelector('.dx-prog-error');
+    if (errEl) errEl.remove();
+  }
+
   async function toggleEnrollmentPauseResume(btn) {
     const code = btn.dataset.enrollmentToggle;
     const action = btn.dataset.nextAction;
     if (!code || (action !== 'pause' && action !== 'resume')) return;
 
+    const card = btn.closest('.dx-prog-card');
+    clearCardToggleError(card);
     window.dx.setBusy(btn, true, action === 'pause' ? 'Pausing...' : 'Resuming...');
     try {
       const res = await window.dx.api('POST', `/api/enrollments/${encodeURIComponent(code)}/${action}`);
       if (!res.ok) {
         window.dx.setBusy(btn, false);
+        showCardToggleError(card, (res.data && res.data.error) || `Unable to ${action} simulation. Please try again.`);
         return;
       }
 
       const nextStatus = action === 'pause' ? 'paused' : 'active';
-      const card = btn.closest('.dx-prog-card');
       if (card) {
         card.dataset.simStatus = nextStatus;
         card.classList.toggle('dx-prog-card--active', nextStatus === 'active');
@@ -278,6 +299,7 @@
       applyInProgressFilter();
     } catch {
       window.dx.setBusy(btn, false);
+      showCardToggleError(card, `Network error while trying to ${action} simulation.`);
     }
   }
 
@@ -809,6 +831,23 @@
     }
   });
 
+  // Localize server-rendered UTC timestamps into the browser timezone
+  function localizeTimestamps() {
+    document.querySelectorAll('time[datetime]').forEach(el => {
+      const iso = el.getAttribute('datetime');
+      if (!iso) return;
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return;
+      const prefix = el.dataset.timePrefix || '';
+      const fmt = el.dataset.timeFormat || 'short';
+      const formatted = fmt === 'date'
+        ? d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+        : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      el.textContent = `${prefix}${formatted}`;
+    });
+  }
+
+  localizeTimestamps();
   renderOverview();
   renderProgressMetrics();
   renderChannels();

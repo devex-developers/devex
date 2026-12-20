@@ -235,31 +235,28 @@
                                     var scoreText = sim.BestScore.HasValue ? $"{sim.BestScore}/100" : "—";
 
                                     <article class="dx-prog-card dx-prog-card--@sim.EnrollmentStatus" data-sim-status="@sim.EnrollmentStatus" data-sim-code="@sim.ScenarioCode">
-                                        <div class="dx-prog-card-top">
-                                            <div class="dx-prog-badges">
-                                                <span class="dx-mono dx-dash-ticket">@sim.TicketId</span>
-                                                <span class="dx-badge dx-badge--@sim.DifficultyLevel">@FormatDifficulty(sim.DifficultyLevel)</span>
-                                                <span class="dx-st dx-st--@sim.EnrollmentStatus">@statusLabel</span>
-                                            </div>
-                                            <span class="dx-xp-pill">+@sim.XpReward XP</span>
-                                        </div>
-
-                                        <div class="dx-prog-body">
-                                            <h3 class="dx-prog-title">
-                                                <a href="@wsUrl">@sim.ScenarioTitle</a>
-                                            </h3>
-                                            <p class="dx-prog-meta">
-                                                @sim.CompanyName<span class="dx-dot">·</span>@sim.SquadName<span class="dx-dot">·</span>@sim.RoleTrack
-                                            </p>
-                                        </div>
-
-                                        <div class="dx-prog-track-wrap">
-                                            <div class="dx-prog-track-head">
-                                                <span class="dx-prog-stage">@sim.CurrentStageLabel</span>
+                                        <div class="dx-prog-lead">
+                                            <div class="dx-prog-pct-box" aria-hidden="true">
                                                 <span class="dx-mono dx-prog-pct">@sim.ProgressPercent%</span>
+                                                <span class="dx-prog-pct-cap">DONE</span>
                                             </div>
-                                            <div class="dx-prog-track" role="progressbar" aria-valuenow="@sim.ProgressPercent" aria-valuemin="0" aria-valuemax="100" aria-label="Simulation workflow progress">
-                                                <i style="width: @(sim.ProgressPercent)%"></i>
+
+                                            <div class="dx-prog-body">
+                                                <div class="dx-prog-badges">
+                                                    <span class="dx-mono dx-dash-ticket">@sim.TicketId</span>
+                                                    <span class="dx-badge dx-badge--@sim.DifficultyLevel">@FormatDifficulty(sim.DifficultyLevel)</span>
+                                                    <span class="dx-st dx-st--@sim.EnrollmentStatus">@statusLabel</span>
+                                                    <span class="dx-xp-pill">+@sim.XpReward XP</span>
+                                                </div>
+                                                <h3 class="dx-prog-title">
+                                                    <a href="@wsUrl">@sim.ScenarioTitle</a>
+                                                </h3>
+                                                <p class="dx-prog-meta">
+                                                    @sim.CompanyName<span class="dx-dot">·</span><span class="dx-prog-stage">@sim.CurrentStageLabel</span><span class="dx-dot">·</span><time class="dx-dash-time" datetime="@sim.LastActivityAt.ToString("O")" data-time-prefix="Updated ">Updated @sim.LastActivityAt.ToUniversalTime().ToString("MMM d, HH:mm 'UTC'")</time>
+                                                </p>
+                                                <div class="dx-prog-track" role="progressbar" aria-valuenow="@sim.ProgressPercent" aria-valuemin="0" aria-valuemax="100" aria-label="Simulation workflow progress">
+                                                    <i style="width: @(sim.ProgressPercent)%"></i>
+                                                </div>
                                             </div>
                                         </div>
 
@@ -282,28 +279,20 @@
                                             </div>
                                         </dl>
 
-                                        <div class="dx-prog-foot">
-                                            <div class="dx-prog-foot-left">
-                                                <time class="dx-dash-time" datetime="@sim.LastActivityAt.ToString("O")">
-                                                    Updated @sim.LastActivityAt.ToLocalTime().ToString("MMM d, h:mm tt")
-                                                </time>
-                                            </div>
-
-                                            <div class="dx-prog-actions">
-                                                @if (Model.CanManageEnrollments)
-                                                {
-                                                    <button
-                                                        type="button"
-                                                        class="dx-dash-btn-sub"
-                                                        data-enrollment-toggle="@sim.ScenarioCode"
-                                                        data-next-action="@(isPaused ? "resume" : "pause")">
-                                                        @(isPaused ? "Resume" : "Pause")
-                                                    </button>
-                                                }
-                                                <a class="dx-dash-btn-primary" href="@wsUrl">
-                                                    Open Workspace →
-                                                </a>
-                                            </div>
+                                        <div class="dx-prog-actions">
+                                            @if (Model.CanManageEnrollments)
+                                            {
+                                                <button
+                                                    type="button"
+                                                    class="dx-dash-btn-sub"
+                                                    data-enrollment-toggle="@sim.ScenarioCode"
+                                                    data-next-action="@(isPaused ? "resume" : "pause")">
+                                                    @(isPaused ? "Resume" : "Pause")
+                                                </button>
+                                            }
+                                            <a class="dx-dash-btn-primary" href="@wsUrl">
+                                                Open Workspace
+                                            </a>
                                         </div>
                                     </article>
                                 }
@@ -349,7 +338,8 @@
                                     var wsUrl = $"/simulations/{Uri.EscapeDataString(sim.ScenarioCode)}/workspace";
                                     var scoreVal = sim.BestScore ?? sim.LatestScore;
                                     var tone = ScoreTone(scoreVal);
-                                    var completedDate = (sim.CompletedAt ?? sim.LastActivityAt).ToLocalTime().ToString("MMM d, yyyy");
+                                    var completedAtUtc = (sim.CompletedAt ?? sim.LastActivityAt).ToUniversalTime();
+                                    var completedDate = completedAtUtc.ToString("MMM d, yyyy");
                                     var testsText = sim.LatestTotalTests > 0 ? $"{sim.LatestPassedTests}/{sim.LatestTotalTests}" : "—";
 
                                     <article
@@ -372,7 +362,7 @@
                                                     <a href="@resultUrl">@sim.ScenarioTitle</a>
                                                 </h3>
                                                 <p class="dx-res-sub">
-                                                    @sim.CompanyName<span class="dx-dot">·</span>@completedDate
+                                                    @sim.CompanyName<span class="dx-dot">·</span><time datetime="@completedAtUtc.ToString("O")" data-time-format="date">@completedDate</time>
                                                 </p>
                                             </div>
                                         </div>
@@ -557,7 +547,7 @@
                                                 <span class="dx-dash-new-pill">NEW</span>
                                             }
                                         </div>
-                                        <time class="dx-dash-time" datetime="@msg.CreatedAt.ToString("O")">@msg.CreatedAt.ToLocalTime().ToString("MMM d, h:mm tt")</time>
+                                        <time class="dx-dash-time" datetime="@msg.CreatedAt.ToString("O")">@msg.CreatedAt.ToUniversalTime().ToString("MMM d, HH:mm 'UTC'")</time>
                                     </div>
                                     <p class="dx-dash-msg-text">@msg.Body</p>
                                     @if (!string.IsNullOrWhiteSpace(msg.Blockers))
