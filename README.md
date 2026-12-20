@@ -91,6 +91,10 @@ dotnet run --project devex/devex.csproj
 | `GET` | `/api/team-feed/{code}` | Read channel metadata and filtered team updates/status reports for a scenario (DEVEX-84, DEVEX-113, DEVEX-114, FR-22, FR-23) |
 | `POST` | `/api/team-feed/{code}/status-reports` | Post a structured learner standup/status report and trigger a contextual teammate reply (DEVEX-84, DEVEX-113, FR-23) |
 | `POST` | `/api/team-feed/{code}/read` | Mark unread team updates in a squad channel as read (DEVEX-84, DEVEX-114, FR-22) |
+| `GET` | `/api/workspace/{idOrCode}/submissions` | List authenticated learner's historical submissions and score summary for a scenario (DEVEX-87, FR-29) |
+| `GET` | `/api/workspace/{idOrCode}/submissions/{submissionId}` | Inspect a historical submission's code snapshot, evaluation score, and feedback log (DEVEX-87, FR-29) |
+| `POST` | `/api/workspace/{idOrCode}/submissions` | Evaluate and persist a new task submission or revision attempt (DEVEX-87, FR-28, FR-29) |
+| `POST` | `/api/workspace/{idOrCode}/submissions/{submissionId}/restore` | Restore a historical submission's code snapshot into the active workspace draft for revision (DEVEX-87, FR-28) |
 
 ## Deploy on Vercel (Container Runtime)
 

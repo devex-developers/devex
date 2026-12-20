@@ -11,6 +11,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<SimulationEnrollmentEntity> SimulationEnrollments => Set<SimulationEnrollmentEntity>();
     public DbSet<WorkspaceCodeDraftEntity> WorkspaceCodeDrafts => Set<WorkspaceCodeDraftEntity>();
     public DbSet<TeamFeedMessageEntity> TeamFeedMessages => Set<TeamFeedMessageEntity>();
+    public DbSet<TaskSubmissionEntity> TaskSubmissions => Set<TaskSubmissionEntity>();
 
     /// <summary>
     /// Shared Npgsql EF Core options configuration (used by both runtime DI and design-time factory).
@@ -504,6 +505,151 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 .HasForeignKey(e => e.EnrollmentId)
                 .HasConstraintName("team_feed_messages_enrollment_id_fkey")
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TaskSubmissionEntity>(entity =>
+        {
+            entity.ToTable("task_submissions", "public", t =>
+            {
+                t.HasCheckConstraint(
+                    "task_submissions_attempt_positive",
+                    "attempt_number >= 1");
+                t.HasCheckConstraint(
+                    "task_submissions_score_range",
+                    "score >= 0 AND score <= 100");
+                t.HasCheckConstraint(
+                    "task_submissions_status_check",
+                    "status IN ('passed', 'needs_revision', 'compile_error', 'runtime_error')");
+                t.HasCheckConstraint(
+                    "task_submissions_tests_non_negative",
+                    "passed_tests >= 0 AND total_tests >= 0 AND passed_tests <= total_tests");
+            });
+
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Id)
+                .HasColumnName("id")
+                .HasDefaultValueSql("gen_random_uuid()");
+
+            entity.Property(e => e.UserId)
+                .HasColumnName("user_id")
+                .IsRequired();
+
+            entity.Property(e => e.ScenarioId)
+                .HasColumnName("scenario_id")
+                .IsRequired();
+
+            entity.Property(e => e.EnrollmentId)
+                .HasColumnName("enrollment_id");
+
+            entity.Property(e => e.AttemptNumber)
+                .HasColumnName("attempt_number")
+                .IsRequired();
+
+            entity.Property(e => e.ParentSubmissionId)
+                .HasColumnName("parent_submission_id");
+
+            entity.Property(e => e.RevisionNote)
+                .HasColumnName("revision_note")
+                .HasColumnType("text");
+
+            entity.Property(e => e.Status)
+                .HasColumnName("status")
+                .HasColumnType("text")
+                .IsRequired();
+
+            entity.Property(e => e.Score)
+                .HasColumnName("score")
+                .IsRequired();
+
+            entity.Property(e => e.Rating)
+                .HasColumnName("rating")
+                .HasColumnType("text")
+                .IsRequired();
+
+            entity.Property(e => e.Compiled)
+                .HasColumnName("compiled")
+                .HasDefaultValue(false);
+
+            entity.Property(e => e.TimedOut)
+                .HasColumnName("timed_out")
+                .HasDefaultValue(false);
+
+            entity.Property(e => e.MemoryExceeded)
+                .HasColumnName("memory_exceeded")
+                .HasDefaultValue(false);
+
+            entity.Property(e => e.PassedTests)
+                .HasColumnName("passed_tests")
+                .HasDefaultValue(0);
+
+            entity.Property(e => e.TotalTests)
+                .HasColumnName("total_tests")
+                .HasDefaultValue(0);
+
+            entity.Property(e => e.CompileMs)
+                .HasColumnName("compile_ms")
+                .HasDefaultValue(0L);
+
+            entity.Property(e => e.ExecutionMs)
+                .HasColumnName("execution_ms")
+                .HasDefaultValue(0L);
+
+            entity.Property(e => e.CodeSnapshotJson)
+                .HasColumnName("code_snapshot_json")
+                .HasColumnType("jsonb")
+                .HasDefaultValueSql("'[]'::jsonb")
+                .IsRequired();
+
+            entity.Property(e => e.FeedbackJson)
+                .HasColumnName("feedback_json")
+                .HasColumnType("jsonb")
+                .HasDefaultValueSql("'{}'::jsonb")
+                .IsRequired();
+
+            entity.Property(e => e.CreatedAt)
+                .HasColumnName("created_at")
+                .HasColumnType("timestamp with time zone")
+                .HasDefaultValueSql("NOW()");
+
+            entity.Property(e => e.UpdatedAt)
+                .HasColumnName("updated_at")
+                .HasColumnType("timestamp with time zone")
+                .HasDefaultValueSql("NOW()");
+
+            entity.HasIndex(e => new { e.UserId, e.ScenarioId, e.AttemptNumber })
+                .IsUnique()
+                .HasDatabaseName("task_submissions_user_scenario_attempt_key");
+
+            entity.HasIndex(e => new { e.UserId, e.ScenarioId, e.CreatedAt })
+                .HasDatabaseName("idx_task_submissions_user_scenario_created");
+
+            entity.HasIndex(e => e.ScenarioId)
+                .HasDatabaseName("idx_task_submissions_scenario_id");
+
+            entity.HasOne(e => e.AuthUser)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .HasConstraintName("task_submissions_user_id_fkey")
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Scenario)
+                .WithMany()
+                .HasForeignKey(e => e.ScenarioId)
+                .HasConstraintName("task_submissions_scenario_id_fkey")
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Enrollment)
+                .WithMany()
+                .HasForeignKey(e => e.EnrollmentId)
+                .HasConstraintName("task_submissions_enrollment_id_fkey")
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.ParentSubmission)
+                .WithMany()
+                .HasForeignKey(e => e.ParentSubmissionId)
+                .HasConstraintName("task_submissions_parent_submission_id_fkey")
+                .OnDelete(DeleteBehavior.SetNull);
         });
     }
 }

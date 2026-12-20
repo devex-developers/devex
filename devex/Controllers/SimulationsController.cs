@@ -15,17 +15,20 @@ public sealed class SimulationsController : Controller
     private readonly TestRunnerService _testRunnerService;
     private readonly CodeExecutionService _executionService;
     private readonly TeamFeedService _teamFeed;
+    private readonly TaskSubmissionService _submissionService;
 
     public SimulationsController(
         ScenarioService scenarioService,
         TestRunnerService testRunnerService,
         CodeExecutionService executionService,
-        TeamFeedService teamFeed)
+        TeamFeedService teamFeed,
+        TaskSubmissionService submissionService)
     {
         _scenarioService = scenarioService;
         _testRunnerService = testRunnerService;
         _executionService = executionService;
         _teamFeed = teamFeed;
+        _submissionService = submissionService;
     }
 
     [HttpGet("")]
@@ -106,6 +109,9 @@ public sealed class SimulationsController : Controller
         var unreadCount = userId.HasValue
             ? await _teamFeed.GetChannelUnreadCountAsync(userId.Value, scenario.Code, ct)
             : 0;
+        var submissionCount = userId.HasValue
+            ? await _submissionService.GetSubmissionCountAsync(userId.Value, scenario.Id, ct)
+            : 0;
 
         var vm = new WorkspaceViewModel(
             scenario,
@@ -114,7 +120,8 @@ public sealed class SimulationsController : Controller
             status,
             auth.Profile.DisplayName,
             auth.User.Id,
-            unreadCount);
+            unreadCount,
+            submissionCount);
 
         return View(vm);
     }

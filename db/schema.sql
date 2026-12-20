@@ -217,3 +217,48 @@ CREATE TRIGGER trg_team_feed_messages_updated_at
   BEFORE UPDATE ON public.team_feed_messages
   FOR EACH ROW
   EXECUTE FUNCTION public.set_updated_at();
+
+CREATE TABLE IF NOT EXISTS public.task_submissions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
+  scenario_id UUID NOT NULL REFERENCES public.scenarios(id) ON DELETE CASCADE,
+  enrollment_id UUID REFERENCES public.simulation_enrollments(id) ON DELETE SET NULL,
+  attempt_number INTEGER NOT NULL,
+  parent_submission_id UUID REFERENCES public.task_submissions(id) ON DELETE SET NULL,
+  revision_note TEXT,
+  status TEXT NOT NULL,
+  score INTEGER NOT NULL,
+  rating TEXT NOT NULL,
+  compiled BOOLEAN NOT NULL DEFAULT FALSE,
+  timed_out BOOLEAN NOT NULL DEFAULT FALSE,
+  memory_exceeded BOOLEAN NOT NULL DEFAULT FALSE,
+  passed_tests INTEGER NOT NULL DEFAULT 0,
+  total_tests INTEGER NOT NULL DEFAULT 0,
+  compile_ms BIGINT NOT NULL DEFAULT 0,
+  execution_ms BIGINT NOT NULL DEFAULT 0,
+  code_snapshot_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  feedback_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT task_submissions_user_scenario_attempt_key UNIQUE (user_id, scenario_id, attempt_number),
+  CONSTRAINT task_submissions_attempt_positive CHECK (attempt_number >= 1),
+  CONSTRAINT task_submissions_score_range CHECK (score >= 0 AND score <= 100),
+  CONSTRAINT task_submissions_status_check CHECK (
+    status IN ('passed', 'needs_revision', 'compile_error', 'runtime_error')
+  ),
+  CONSTRAINT task_submissions_tests_non_negative CHECK (
+    passed_tests >= 0 AND total_tests >= 0 AND passed_tests <= total_tests
+  )
+);
+
+CREATE INDEX IF NOT EXISTS idx_task_submissions_user_scenario_created
+  ON public.task_submissions (user_id, scenario_id, created_at);
+
+CREATE INDEX IF NOT EXISTS idx_task_submissions_scenario_id
+  ON public.task_submissions (scenario_id);
+
+DROP TRIGGER IF EXISTS trg_task_submissions_updated_at ON public.task_submissions;
+CREATE TRIGGER trg_task_submissions_updated_at
+  BEFORE UPDATE ON public.task_submissions
+  FOR EACH ROW
+  EXECUTE FUNCTION public.set_updated_at();

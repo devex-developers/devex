@@ -18,7 +18,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218150004_AddTeamFeedMessages";
+    public override string LastMigrationId => "20261219133705_AddTaskSubmissions";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -336,6 +336,148 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("devex.Data.Entities.TaskSubmissionEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id")
+                    .HasDefaultValueSql("gen_random_uuid()");
+
+                b.Property<int>("AttemptNumber")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempt_number");
+
+                b.Property<string>("CodeSnapshotJson")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("code_snapshot_json")
+                    .HasDefaultValueSql("'[]'::jsonb");
+
+                b.Property<long>("CompileMs")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasDefaultValue(0L)
+                    .HasColumnName("compile_ms");
+
+                b.Property<bool>("Compiled")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("compiled");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<Guid?>("EnrollmentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("enrollment_id");
+
+                b.Property<long>("ExecutionMs")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasDefaultValue(0L)
+                    .HasColumnName("execution_ms");
+
+                b.Property<string>("FeedbackJson")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("feedback_json")
+                    .HasDefaultValueSql("'{}'::jsonb");
+
+                b.Property<bool>("MemoryExceeded")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("memory_exceeded");
+
+                b.Property<Guid?>("ParentSubmissionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("parent_submission_id");
+
+                b.Property<int>("PassedTests")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("passed_tests");
+
+                b.Property<string>("Rating")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("rating");
+
+                b.Property<string>("RevisionNote")
+                    .HasColumnType("text")
+                    .HasColumnName("revision_note");
+
+                b.Property<Guid>("ScenarioId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("scenario_id");
+
+                b.Property<int>("Score")
+                    .HasColumnType("integer")
+                    .HasColumnName("score");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("status");
+
+                b.Property<bool>("TimedOut")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("timed_out");
+
+                b.Property<int>("TotalTests")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("total_tests");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EnrollmentId");
+
+                b.HasIndex("ParentSubmissionId");
+
+                b.HasIndex("ScenarioId")
+                    .HasDatabaseName("idx_task_submissions_scenario_id");
+
+                b.HasIndex("UserId", "ScenarioId", "AttemptNumber")
+                    .IsUnique()
+                    .HasDatabaseName("task_submissions_user_scenario_attempt_key");
+
+                b.HasIndex("UserId", "ScenarioId", "CreatedAt")
+                    .HasDatabaseName("idx_task_submissions_user_scenario_created");
+
+                b.ToTable("task_submissions", "public", t =>
+                    {
+                        t.HasCheckConstraint("task_submissions_attempt_positive", "attempt_number >= 1");
+
+                        t.HasCheckConstraint("task_submissions_score_range", "score >= 0 AND score <= 100");
+
+                        t.HasCheckConstraint("task_submissions_status_check", "status IN ('passed', 'needs_revision', 'compile_error', 'runtime_error')");
+
+                        t.HasCheckConstraint("task_submissions_tests_non_negative", "passed_tests >= 0 AND total_tests >= 0 AND passed_tests <= total_tests");
+                    });
+            });
+
         modelBuilder.Entity("devex.Data.Entities.TeamFeedMessageEntity", b =>
             {
                 b.Property<Guid>("Id")
@@ -545,6 +687,43 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("simulation_enrollments_user_id_fkey");
 
                 b.Navigation("AuthUser");
+
+                b.Navigation("Scenario");
+            });
+
+        modelBuilder.Entity("devex.Data.Entities.TaskSubmissionEntity", b =>
+            {
+                b.HasOne("devex.Data.Entities.SimulationEnrollmentEntity", "Enrollment")
+                    .WithMany()
+                    .HasForeignKey("EnrollmentId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("task_submissions_enrollment_id_fkey");
+
+                b.HasOne("devex.Data.Entities.TaskSubmissionEntity", "ParentSubmission")
+                    .WithMany()
+                    .HasForeignKey("ParentSubmissionId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("task_submissions_parent_submission_id_fkey");
+
+                b.HasOne("devex.Data.Entities.ScenarioEntity", "Scenario")
+                    .WithMany()
+                    .HasForeignKey("ScenarioId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("task_submissions_scenario_id_fkey");
+
+                b.HasOne("devex.Data.Entities.NeonAuthUser", "AuthUser")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("task_submissions_user_id_fkey");
+
+                b.Navigation("AuthUser");
+
+                b.Navigation("Enrollment");
+
+                b.Navigation("ParentSubmission");
 
                 b.Navigation("Scenario");
             });

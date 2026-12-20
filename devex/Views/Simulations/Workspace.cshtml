@@ -18,7 +18,8 @@
         files = Model.Files,
         tests = Model.Tests,
         executionStatus = Model.ExecutionStatus,
-        unreadTeamUpdatesCount = Model.UnreadTeamUpdatesCount
+        unreadTeamUpdatesCount = Model.UnreadTeamUpdatesCount,
+        submissionCount = Model.SubmissionCount
     }, jsonOptions);
 
     var spec = devex.Models.SpecificationHelper.Parse(Model.Scenario.ProjectBrief);
@@ -34,7 +35,7 @@
 <link rel="stylesheet" href="~/css/workspace.css" asp-append-version="true" />
 
 <section class="dx-ws" id="workspace-root" data-scenario-code="@Model.Scenario.Code">
-    <!-- Compact 48px Command Topbar -->
+    <!-- Compact 48px Command Topbar (3-Zone IDE Layout) -->
     <header class="dx-ws-topbar">
         <div class="dx-ws-top-left">
             <a class="dx-ws-brand" href="/simulations" title="Back to Simulations">
@@ -46,17 +47,44 @@
             <span class="dx-ws-diff dx-ws-diff--@Model.Scenario.DifficultyLevel">@diffLabel</span>
         </div>
 
+        <div class="dx-ws-top-center" role="group" aria-label="Code execution and submission">
+            <div class="dx-ws-exec-group">
+                <button type="button" class="dx-ws-seg-btn" id="ws-run-btn" title="Compile &amp; Run sample harness (Ctrl/Cmd + Enter)">
+                    <span class="dx-ws-btn-spinner" aria-hidden="true"></span>
+                    <svg class="dx-ws-btn-ico" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M4.2 3.1L12.8 8L4.2 12.9V3.1Z" fill="currentColor" />
+                    </svg>
+                    <span class="dx-ws-btn-label">Run</span>
+                </button>
+                <span class="dx-ws-seg-sep" aria-hidden="true"></span>
+                <button type="button" class="dx-ws-seg-btn" id="ws-test-btn" title="Run predefined unit tests (Ctrl/Cmd + Shift + Enter)">
+                    <span class="dx-ws-btn-spinner" aria-hidden="true"></span>
+                    <svg class="dx-ws-btn-ico" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M3.2 8.4L6.4 11.6L12.8 4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <span class="dx-ws-btn-label">Test</span>
+                </button>
+            </div>
+
+            <button type="button" class="dx-ws-btn dx-ws-btn--submit" id="ws-submit-btn" title="Submit solution for evaluation and log to history">
+                <span class="dx-ws-btn-spinner" aria-hidden="true"></span>
+                <svg class="dx-ws-btn-ico" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M8 11.5V3.5M8 3.5L4.8 6.7M8 3.5L11.2 6.7M3 13H13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span class="dx-ws-btn-label" id="ws-submit-btn-label">@(Model.SubmissionCount > 0 ? "Resubmit" : "Submit")</span>
+            </button>
+        </div>
+
         <div class="dx-ws-top-right">
-            <a class="dx-ws-squad-link" id="ws-squad-link" href="/dashboard?scenario=@Uri.EscapeDataString(Model.Scenario.Code)" title="View Team Updates &amp; Post Status Reports on Dashboard">
+            <button type="button" class="dx-ws-squad-link" id="ws-team-toggle" aria-expanded="false" aria-controls="ws-team-drawer" title="Open Team Chat &amp; Status Reports">
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M2.5 3.5h11a1 1 0 0 1 1 1v6.2a1 1 0 0 1-1 1H6.2L3 14v-2.3h-.5a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+                </svg>
                 <span>Team</span>
                 <span class="dx-ws-squad-badge" id="ws-squad-badge" @(Model.UnreadTeamUpdatesCount > 0 ? "" : "hidden")>@Model.UnreadTeamUpdatesCount</span>
-            </a>
-
-            <button type="button" class="dx-ws-icon-btn" id="ws-zen-toggle" title="Toggle Focus Mode (hide Brief &amp; Console)" aria-label="Toggle Focus Mode" aria-pressed="false">
-                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path d="M6 2.5H2.5V6M10 2.5H13.5V6M13.5 10V13.5H10M2.5 10V13.5H6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
             </button>
+
+            <div class="dx-ws-divider" aria-hidden="true"></div>
 
             <button type="button" class="dx-ws-icon-btn" id="ws-reset-btn" title="Reset editable files to starter code" aria-label="Reset starter code">
                 <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -64,17 +92,10 @@
                 </svg>
             </button>
 
-            <div class="dx-ws-divider" aria-hidden="true"></div>
-
-            <button type="button" class="dx-ws-btn dx-ws-btn--secondary" id="ws-run-btn" title="Compile &amp; Run sample harness (Ctrl/Cmd + Enter)">
-                <span class="dx-ws-btn-spinner" aria-hidden="true"></span>
-                <span class="dx-ws-btn-label">▶ Run</span>
-                <kbd class="dx-ws-kbd">⌘↵</kbd>
-            </button>
-            <button type="button" class="dx-ws-btn dx-ws-btn--primary" id="ws-test-btn" title="Run predefined unit tests (Ctrl/Cmd + Shift + Enter)">
-                <span class="dx-ws-btn-spinner" aria-hidden="true"></span>
-                <span class="dx-ws-btn-label">✓ Test</span>
-                <kbd class="dx-ws-kbd dx-ws-kbd--dark">⇧⌘↵</kbd>
+            <button type="button" class="dx-ws-icon-btn" id="ws-zen-toggle" title="Toggle Focus Mode (hide Brief &amp; Console)" aria-label="Toggle Focus Mode" aria-pressed="false">
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M6 2.5H2.5V6M10 2.5H13.5V6M13.5 10V13.5H10M2.5 10V13.5H6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
             </button>
         </div>
     </header>
@@ -89,6 +110,9 @@
                 </button>
                 <button type="button" class="dx-ws-tab" role="tab" aria-selected="false" data-left-tab="tests">
                     Tests <span class="dx-ws-count" id="ws-test-badge">0/@Model.Tests.Count</span>
+                </button>
+                <button type="button" class="dx-ws-tab" role="tab" aria-selected="false" data-left-tab="history">
+                    History <span class="dx-ws-count" id="ws-history-badge">@Model.SubmissionCount</span>
                 </button>
                 <button type="button" class="dx-ws-brief-collapse" id="ws-brief-collapse" title="Collapse Brief &amp; Tests panel (Ctrl/Cmd + \)" aria-label="Collapse Brief &amp; Tests panel">
                     <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -211,6 +235,67 @@
                     }
                 </div>
             </div>
+
+            <div class="dx-ws-pane-body dx-ws-history-pane" id="ws-pane-history" role="tabpanel" hidden>
+                <div class="dx-ws-revision-banner" id="ws-revision-banner" hidden>
+                    <div class="dx-ws-revision-banner-text" id="ws-revision-banner-text"></div>
+                    <button type="button" class="dx-ws-revision-banner-close" id="ws-revision-banner-close" aria-label="Dismiss revision notice">×</button>
+                </div>
+
+                <div id="ws-history-list-view">
+                    <div class="dx-ws-history-overview" id="ws-history-overview" hidden>
+                        <div class="dx-ws-history-metrics">
+                            <div class="dx-ws-history-metric">
+                                <span class="dx-ws-history-metric-label">Best Score</span>
+                                <span class="dx-mono dx-ws-history-metric-val" id="ws-hist-best-score">—</span>
+                            </div>
+                            <div class="dx-ws-history-metric">
+                                <span class="dx-ws-history-metric-label">Attempts</span>
+                                <span class="dx-mono dx-ws-history-metric-val" id="ws-hist-total-attempts">0</span>
+                            </div>
+                            <div class="dx-ws-history-metric">
+                                <span class="dx-ws-history-metric-label">Status</span>
+                                <span class="dx-ws-sub-status" id="ws-hist-latest-status">—</span>
+                            </div>
+                        </div>
+                        <div class="dx-ws-history-bar" aria-hidden="true">
+                            <div class="dx-ws-history-bar-fill" id="ws-hist-best-bar" style="width: 0%"></div>
+                        </div>
+                    </div>
+
+                    <div class="dx-ws-history-empty" id="ws-history-empty">
+                        <div class="dx-ws-history-empty-ico" aria-hidden="true">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+                                <path d="M12 8v4l2.5 2.5M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                        </div>
+                        <h3 class="dx-ws-history-empty-title">No submissions yet</h3>
+                        <p class="dx-ws-history-empty-desc">
+                            Submit your solution to receive a full evaluation score, actionable feedback, and a permanent revision log.
+                        </p>
+                        <button type="button" class="dx-ws-btn dx-ws-btn--submit dx-ws-history-empty-cta" id="ws-hist-first-submit">
+                            ↑ Submit Attempt #1
+                        </button>
+                    </div>
+
+                    <div class="dx-ws-history-list" id="ws-history-list"></div>
+                </div>
+
+                <div id="ws-history-detail-view" hidden>
+                    <div class="dx-ws-detail-topbar">
+                        <button type="button" class="dx-ws-detail-back" id="ws-hist-back-btn">
+                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                            <span>All Attempts</span>
+                        </button>
+                        <button type="button" class="dx-ws-detail-restore-btn" id="ws-hist-restore-btn" title="Load this attempt's code into the editor to revise and resubmit">
+                            ↻ Load to Revise
+                        </button>
+                    </div>
+                    <div class="dx-ws-detail-content" id="ws-hist-detail-content"></div>
+                </div>
+            </div>
         </aside>
 
         <!-- Vertical Splitter (Left Pane <-> Editor) -->
@@ -327,6 +412,104 @@
             <button type="button" class="dx-ws-modal-btn dx-ws-modal-btn--danger" id="ws-reset-confirm">Reset files</button>
         </div>
     </dialog>
+
+    <dialog class="dx-ws-modal dx-ws-modal--wide" id="ws-submit-dialog" aria-labelledby="ws-submit-title">
+        <div class="dx-ws-modal-head">
+            <h2 id="ws-submit-title">Submit solution</h2>
+            <span class="dx-mono dx-ws-modal-attempt-pill" id="ws-submit-attempt-pill">Attempt #1</span>
+        </div>
+        <p class="dx-ws-modal-body" id="ws-submit-desc">
+            Your C# solution will be compiled, evaluated against all predefined unit tests and code quality checks, and saved to your submission history.
+        </p>
+        <div class="dx-ws-submit-context" id="ws-submit-context" hidden></div>
+        <div class="dx-ws-modal-field">
+            <div class="dx-ws-modal-field-head">
+                <label class="dx-ws-modal-label" for="ws-revision-note-input">Revision note <span class="dx-ws-modal-opt">(optional)</span></label>
+                <span class="dx-mono dx-ws-modal-charcount" id="ws-revision-note-count">0/280</span>
+            </div>
+            <textarea
+                id="ws-revision-note-input"
+                class="dx-ws-modal-textarea"
+                rows="3"
+                maxlength="280"
+                placeholder="Summarize what you implemented, fixed, or refined in this attempt..."></textarea>
+        </div>
+        <div class="dx-ws-modal-actions">
+            <button type="button" class="dx-ws-modal-btn dx-ws-modal-btn--cancel" id="ws-submit-cancel">Cancel</button>
+            <button type="button" class="dx-ws-modal-btn dx-ws-modal-btn--submit" id="ws-submit-confirm">Submit &amp; Evaluate</button>
+        </div>
+    </dialog>
+
+    <dialog class="dx-ws-modal" id="ws-restore-dialog" aria-labelledby="ws-restore-title">
+        <div class="dx-ws-modal-head">
+            <h2 id="ws-restore-title">Load historical attempt?</h2>
+        </div>
+        <p class="dx-ws-modal-body" id="ws-restore-body">
+            This will replace your current editable files with the code snapshot from this attempt so you can revise and resubmit from it. Your past submissions remain safely logged.
+        </p>
+        <div class="dx-ws-modal-actions">
+            <button type="button" class="dx-ws-modal-btn dx-ws-modal-btn--cancel" id="ws-restore-cancel">Cancel</button>
+            <button type="button" class="dx-ws-modal-btn dx-ws-modal-btn--primary" id="ws-restore-confirm">Load into editor</button>
+        </div>
+    </dialog>
+
+    <div class="dx-ws-team-backdrop" id="ws-team-backdrop" hidden></div>
+    <aside class="dx-ws-team-drawer" id="ws-team-drawer" aria-label="Squad team chat and status reports" aria-hidden="true">
+        <header class="dx-ws-team-head">
+            <div class="dx-ws-team-head-info">
+                <h2 class="dx-ws-team-title" id="ws-team-title">@Model.Scenario.TeamContext.SquadName</h2>
+                <span class="dx-ws-team-sub" id="ws-team-sub">@Model.Scenario.CompanyContext.Name · @Model.Scenario.TeamContext.TicketId</span>
+            </div>
+            <div class="dx-ws-team-head-actions">
+                <button type="button" class="dx-ws-team-action" id="ws-team-mark-read" hidden>Mark all as read</button>
+                <a class="dx-ws-team-action dx-ws-team-hub-link" href="/dashboard?scenario=@Uri.EscapeDataString(Model.Scenario.Code)" title="Open full Team Hub on Dashboard">Hub ↗</a>
+                <button type="button" class="dx-ws-team-close" id="ws-team-close" aria-label="Close Team drawer">×</button>
+            </div>
+        </header>
+
+        <div class="dx-ws-team-stream" id="ws-team-stream" role="log" aria-live="polite">
+            <p class="dx-ws-team-note">Loading team channel...</p>
+        </div>
+
+        <div class="dx-ws-team-composer" id="ws-team-composer" hidden>
+            <form id="ws-team-form" novalidate>
+                <div class="dx-ws-team-status-row" role="radiogroup" aria-label="Sprint status">
+                    <label class="dx-ws-team-status-opt">
+                        <input type="radio" name="wsTeamStatus" value="on_track" checked />
+                        <span>On Track</span>
+                    </label>
+                    <label class="dx-ws-team-status-opt">
+                        <input type="radio" name="wsTeamStatus" value="blocked" />
+                        <span>Blocked</span>
+                    </label>
+                    <label class="dx-ws-team-status-opt">
+                        <input type="radio" name="wsTeamStatus" value="ready_for_review" />
+                        <span>Ready</span>
+                    </label>
+                </div>
+                <textarea
+                    id="ws-team-summary"
+                    class="dx-ws-team-input"
+                    rows="2"
+                    maxlength="1000"
+                    placeholder="Post a quick standup update to your squad..."></textarea>
+                <input
+                    type="text"
+                    id="ws-team-blockers"
+                    class="dx-ws-team-blockers"
+                    maxlength="600"
+                    placeholder="Optional blocker or question for your Tech Lead..."
+                    hidden />
+                <div class="dx-ws-team-error" id="ws-team-error" role="alert" hidden></div>
+                <div class="dx-ws-team-foot">
+                    <span class="dx-mono dx-ws-team-count" id="ws-team-char-count">0/1000</span>
+                    <button type="submit" class="dx-ws-btn dx-ws-btn--primary dx-ws-team-send" id="ws-team-send">
+                        Post Update
+                    </button>
+                </div>
+            </form>
+        </div>
+    </aside>
 
     <div class="dx-ws-toast" id="ws-toast" role="status" aria-live="polite" hidden></div>
 </section>

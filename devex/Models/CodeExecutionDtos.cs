@@ -92,4 +92,5 @@ public sealed record WorkspaceViewModel(
     ExecutionStatusDto ExecutionStatus,
     string PlayerName,
     string UserId,
-    int UnreadTeamUpdatesCount = 0);
+    int UnreadTeamUpdatesCount = 0,
+    int SubmissionCount = 0);
