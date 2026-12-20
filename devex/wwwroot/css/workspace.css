@@ -2189,8 +2189,8 @@
 }
 
 .dx-ws:not(.is-editor-light) .dx-ws-diff--beginner {
-  background: rgba(0, 184, 163, 0.15);
-  color: #00B8A3;
+  background: rgba(44, 187, 93, 0.16);
+  color: #4ADE80;
 }
 
 .dx-ws:not(.is-editor-light) .dx-ws-diff--intermediate {
@@ -4042,7 +4042,7 @@ button.dx-ws-squad-link[aria-expanded="true"] {
   gap: 12px;
   background: var(--pr-bg);
   color: var(--pr-fg);
-  font-family: Inter, system-ui, -apple-system, sans-serif;
+  font-family: inherit;
   font-size: 13px;
   line-height: 1.45;
   scrollbar-color: var(--pr-border-strong) transparent;
@@ -4776,7 +4776,7 @@ a.dx-ws-pr-merged-link:hover {
 
 .dx-ws-pr-diff-stats .is-unchanged {
   color: var(--pr-fg-muted);
-  font-family: Inter, system-ui, -apple-system, sans-serif;
+  font-family: inherit;
   font-size: 11px;
 }
 
@@ -4812,7 +4812,7 @@ a.dx-ws-pr-merged-link:hover {
 
 .dx-ws-pr-diff-hunk {
   padding: 4px 12px;
-  font-family: Inter, system-ui, -apple-system, sans-serif;
+  font-family: inherit;
   font-size: 11px;
   color: var(--pr-fg-muted);
   background: var(--pr-surface-subtle);
@@ -4825,7 +4825,7 @@ a.dx-ws-pr-merged-link:hover {
   padding: 6px 10px;
   margin: 4px 8px;
   border-radius: 6px;
-  font-family: Inter, system-ui, -apple-system, sans-serif;
+  font-family: inherit;
   font-size: 12px;
   background: var(--pr-surface);
   color: var(--pr-fg-body);
