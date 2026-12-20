@@ -1125,6 +1125,7 @@
 .dx-ws-test-head {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 2px;
 }
@@ -1149,6 +1150,8 @@
   font-weight: 600;
   color: var(--ink);
   line-height: 1.35;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .dx-ws-test-msg {
@@ -1160,6 +1163,7 @@
   font-family: "JetBrains Mono", ui-monospace, monospace;
   font-size: 11px;
   line-height: 1.45;
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 

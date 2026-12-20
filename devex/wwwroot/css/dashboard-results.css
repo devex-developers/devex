@@ -692,6 +692,9 @@
   font-size: 13.5px;
   font-weight: 600;
   color: var(--ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .dx-dr-test-cat {
@@ -708,6 +711,7 @@
   font: 12px/1.5 "JetBrains Mono", ui-monospace, monospace;
   color: #33405A;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 
