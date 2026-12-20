@@ -422,7 +422,7 @@ public sealed class PullRequestService
         pr.UpdatedAt = now;
 
         var enrollment = await _db.SimulationEnrollments
-            .FirstOrDefaultAsync(e => e.UserId == userId && e.ScenarioId == scenario.Id && e.Status != EnrollmentStatus.Dropped, ct);
+            .FirstOrDefaultAsync(e => e.UserId == userId && e.ScenarioId == scenario.Id, ct);
 
         if (enrollment is null)
         {
@@ -451,6 +451,7 @@ public sealed class PullRequestService
             enrollment.Status = EnrollmentStatus.Completed;
             enrollment.CompletedAt = now;
             enrollment.PausedAt = null;
+            enrollment.DroppedAt = null;
             enrollment.UpdatedAt = now;
         }
 
@@ -751,15 +752,20 @@ public sealed class PullRequestService
                             "Use `decimal` instead of `double`/`float` for payroll calculations to avoid binary rounding errors."));
                     }
 
-                    if (line.Contains("Math.Round(", StringComparison.Ordinal) &&
-                        !line.Contains("MidpointRounding.AwayFromZero", StringComparison.Ordinal))
+                    if (line.Contains("Math.Round(", StringComparison.Ordinal))
                     {
-                        findings.Add(new ReviewFinding(
-                            PullRequestConstants.Severities.Blocking,
-                            file.Path,
-                            lineNo,
-                            trimmed,
-                            "Pass `MidpointRounding.AwayFromZero` to `Math.Round` so half-centavos round up consistently."));
+                        var statementWindow = string.Join(' ', lines.Skip(i).Take(6));
+                        var closeParen = statementWindow.IndexOf(')', statementWindow.IndexOf("Math.Round(", StringComparison.Ordinal));
+                        var roundCall = closeParen >= 0 ? statementWindow[..(closeParen + 1)] : statementWindow;
+                        if (!roundCall.Contains("MidpointRounding.AwayFromZero", StringComparison.Ordinal))
+                        {
+                            findings.Add(new ReviewFinding(
+                                PullRequestConstants.Severities.Blocking,
+                                file.Path,
+                                lineNo,
+                                trimmed,
+                                "Pass `MidpointRounding.AwayFromZero` to `Math.Round` so half-centavos round up consistently."));
+                        }
                     }
                 }
                 else if (normalizedCode == "SCEN-CS-002" && submission.PassedTests < submission.TotalTests)

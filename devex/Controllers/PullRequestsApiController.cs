@@ -131,6 +131,11 @@ public sealed class PullRequestsApiController : ControllerBase
         {
             return BadRequest(new { error = ex.Message });
         }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to add PR comment for {Scenario} and user {UserId}.", idOrCode, userId);
+            return StatusCode(StatusCodes.Status500InternalServerError, new { error = "Failed to post pull request comment." });
+        }
     }
 
     [HttpPost("merge")]
@@ -154,6 +159,11 @@ public sealed class PullRequestsApiController : ControllerBase
         catch (PullRequestConflictException ex)
         {
             return Conflict(new { error = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to merge PR for {Scenario} and user {UserId}.", idOrCode, userId);
+            return StatusCode(StatusCodes.Status500InternalServerError, new { error = "Failed to merge pull request." });
         }
     }
 }

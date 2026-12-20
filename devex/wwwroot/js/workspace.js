@@ -2217,7 +2217,7 @@
 
       if (window.dxFeedbackModal) {
         window.dxFeedbackModal.open(submission, history, {
-          opener: submitBtn,
+          opener: prTopBtn || null,
           onRevise: () => { setLeftPaneOpen(false); if (editor) editor.focus(); },
           onHistory: () => { setLeftPaneOpen(true); switchLeftTab('history'); },
           onClose: showPostSubmitNotice
@@ -3171,7 +3171,7 @@
       } catch {
         setPrError('Network error while posting comment.');
       } finally {
-        prCommentSubmitBtn.disabled = false;
+        prCommentSubmitBtn.disabled = !prCommentInputEl.value.trim();
       }
     });
   }

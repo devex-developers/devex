@@ -26,3 +26,4 @@ Thumbs.db
 Library/
 .local/
 .nuget/
+.env*
