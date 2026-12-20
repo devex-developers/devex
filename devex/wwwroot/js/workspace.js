@@ -94,10 +94,11 @@
   const briefPane = document.getElementById('ws-pane-brief');
   const testsPane = document.getElementById('ws-pane-tests');
   const historyPane = document.getElementById('ws-pane-history');
-  const prPane = document.getElementById('ws-pane-pr');
+  const prDrawerEl = document.getElementById('ws-pr-drawer');
+  const prBackdropEl = document.getElementById('ws-pr-backdrop');
+  const prCloseBtn = document.getElementById('ws-pr-close');
   const prTopBtn = document.getElementById('ws-pr-top-btn');
   const prTopLabelEl = document.getElementById('ws-pr-top-label');
-  const prBadgeEl = document.getElementById('ws-pr-badge');
   const prErrorEl = document.getElementById('ws-pr-error');
   const prOpenViewEl = document.getElementById('ws-pr-open-view');
   const prDefaultBranchEl = document.getElementById('ws-pr-default-branch');
@@ -117,6 +118,7 @@
   const prCommentInputEl = document.getElementById('ws-pr-comment-input');
   const prCommentSubmitBtn = document.getElementById('ws-pr-comment-submit');
   const prEndpoint = `/api/workspace/${encodeURIComponent(scenarioCode)}/pull-request`;
+  let prDrawerOpen = false;
   let prLoaded = false;
   let prData = null;
   const historyBadgeEl = document.getElementById('ws-history-badge');
@@ -827,16 +829,15 @@
       const active = t.dataset.leftTab === tabName;
       t.classList.toggle('is-active', active);
       t.setAttribute('aria-selected', String(active));
+      if (active && typeof t.scrollIntoView === 'function') {
+        t.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
     });
     if (briefPane) briefPane.hidden = tabName !== 'brief';
     if (testsPane) testsPane.hidden = tabName !== 'tests';
     if (historyPane) historyPane.hidden = tabName !== 'history';
-    if (prPane) prPane.hidden = tabName !== 'pr';
     if (tabName === 'history' && !historyLoaded) {
       void loadSubmissionHistory();
-    }
-    if (tabName === 'pr' && !prLoaded) {
-      void loadPullRequestState();
     }
   }
 
@@ -2286,8 +2287,7 @@
 
   if (histFirstPrBtn) {
     histFirstPrBtn.addEventListener('click', () => {
-      setLeftPaneOpen(true);
-      switchLeftTab('pr');
+      setPrDrawerOpen(true);
     });
   }
 
@@ -2523,6 +2523,9 @@
 
   function setTeamDrawerOpen(open) {
     teamDrawerOpen = Boolean(open);
+    if (teamDrawerOpen && prDrawerOpen) {
+      setPrDrawerOpen(false);
+    }
     if (teamDrawerEl) {
       teamDrawerEl.classList.toggle('is-open', teamDrawerOpen);
       teamDrawerEl.setAttribute('aria-hidden', String(!teamDrawerOpen));
@@ -2684,12 +2687,25 @@
         : status === 'changes_requested' ? 'PR · Changes'
         : 'Open PR';
     }
-    if (prBadgeEl) {
-      prBadgeEl.textContent = status === 'approved' ? 'OK'
-        : status === 'merged' ? 'Merged'
-        : status === 'changes_requested' ? 'Revise'
-        : '0';
-      prBadgeEl.classList.toggle('is-pass', status === 'approved' || status === 'merged');
+  }
+
+  function setPrDrawerOpen(open) {
+    prDrawerOpen = Boolean(open);
+    if (prDrawerOpen && teamDrawerOpen) {
+      setTeamDrawerOpen(false);
+    }
+    if (prDrawerEl) {
+      prDrawerEl.classList.toggle('is-open', prDrawerOpen);
+      prDrawerEl.setAttribute('aria-hidden', String(!prDrawerOpen));
+    }
+    if (prBackdropEl) {
+      prBackdropEl.hidden = !prDrawerOpen;
+    }
+    if (prTopBtn) {
+      prTopBtn.setAttribute('aria-expanded', String(prDrawerOpen));
+    }
+    if (prDrawerOpen && !prLoaded) {
+      void loadPullRequestState();
     }
   }
 
@@ -2996,6 +3012,7 @@
           locBtn.textContent = c.lineNumber ? `${c.filePath}:${c.lineNumber}` : c.filePath;
           locBtn.addEventListener('click', () => {
             if (fileState.has(c.filePath)) {
+              setPrDrawerOpen(false);
               selectFile(c.filePath, c.lineNumber || 1, 1);
             }
           });
@@ -3093,10 +3110,23 @@
 
   if (prTopBtn) {
     prTopBtn.addEventListener('click', () => {
-      setLeftPaneOpen(true);
-      switchLeftTab('pr');
+      setPrDrawerOpen(!prDrawerOpen);
     });
   }
+
+  if (prCloseBtn) {
+    prCloseBtn.addEventListener('click', () => setPrDrawerOpen(false));
+  }
+
+  if (prBackdropEl) {
+    prBackdropEl.addEventListener('click', () => setPrDrawerOpen(false));
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && prDrawerOpen) {
+      setPrDrawerOpen(false);
+    }
+  });
 
   prSubtabBtns.forEach(btn => {
     btn.addEventListener('click', () => {
