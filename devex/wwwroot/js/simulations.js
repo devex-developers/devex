@@ -47,6 +47,7 @@
   const briefBody = document.getElementById('brief-body');
   const briefReward = document.getElementById('brief-reward');
   const briefDropBtn = document.getElementById('brief-drop-btn');
+  const briefBoardBtn = document.getElementById('brief-board-btn');
   const briefWorkspaceBtn = document.getElementById('brief-workspace-btn');
   const briefPrimaryBtn = document.getElementById('brief-primary-btn');
   const briefClose = document.getElementById('brief-close');
@@ -334,6 +335,10 @@
       briefBtn.dataset.viewBrief = s.code;
       actions.appendChild(briefBtn);
 
+      const boardLink = el('a', 'dx-btn-brief-ghost', 'Board');
+      boardLink.href = `/simulations/${encodeURIComponent(s.code)}/board`;
+      actions.appendChild(boardLink);
+
       const ideLink = el('a', 'dx-btn-workspace');
       ideLink.href = `/simulations/${encodeURIComponent(s.code)}/workspace`;
       ideLink.appendChild(document.createTextNode('Continue Coding '));
@@ -352,6 +357,10 @@
       briefBtn.type = 'button';
       briefBtn.dataset.viewBrief = s.code;
       actions.appendChild(briefBtn);
+
+      const boardLink = el('a', 'dx-btn-brief-ghost', 'Board');
+      boardLink.href = `/simulations/${encodeURIComponent(s.code)}/board`;
+      actions.appendChild(boardLink);
     } else {
       const viewBtn = el('button', 'dx-btn dx-btn--sm dx-btn-mission');
       viewBtn.type = 'button';
@@ -588,6 +597,14 @@
       const canDrop = canEnroll && (status === 'active' || status === 'paused');
       briefDropBtn.hidden = !canDrop;
       briefDropBtn.disabled = !canDrop;
+    }
+
+    if (briefBoardBtn) {
+      const showBoard = Boolean(canEnroll && scenario && scenario.code && (status === 'active' || status === 'paused' || status === 'completed'));
+      briefBoardBtn.hidden = !showBoard;
+      if (showBoard) {
+        briefBoardBtn.href = `/simulations/${encodeURIComponent(scenario.code)}/board`;
+      }
     }
 
     if (briefWorkspaceBtn) {

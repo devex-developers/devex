@@ -14,6 +14,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<TaskSubmissionEntity> TaskSubmissions => Set<TaskSubmissionEntity>();
     public DbSet<SimulatedPullRequestEntity> SimulatedPullRequests => Set<SimulatedPullRequestEntity>();
     public DbSet<PullRequestCommentEntity> PullRequestComments => Set<PullRequestCommentEntity>();
+    public DbSet<SimulationTaskEntity> SimulationTasks => Set<SimulationTaskEntity>();
+    public DbSet<TaskStatusHistoryEntity> TaskStatusHistory => Set<TaskStatusHistoryEntity>();
 
     /// <summary>
     /// Shared Npgsql EF Core options configuration (used by both runtime DI and design-time factory).
@@ -778,6 +780,108 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 .WithMany()
                 .HasForeignKey(e => e.ParentCommentId)
                 .HasConstraintName("pull_request_comments_parent_comment_id_fkey")
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<SimulationTaskEntity>(entity =>
+        {
+            entity.ToTable("simulation_tasks", "public", t =>
+            {
+                t.HasCheckConstraint(
+                    "simulation_tasks_status_check",
+                    "status IN ('todo', 'in_progress', 'in_review', 'done')");
+            });
+
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Id)
+                .HasColumnName("id")
+                .HasDefaultValueSql("gen_random_uuid()");
+
+            entity.Property(e => e.EnrollmentId).HasColumnName("enrollment_id").IsRequired();
+            entity.Property(e => e.UserId).HasColumnName("user_id").IsRequired();
+            entity.Property(e => e.ScenarioId).HasColumnName("scenario_id").IsRequired();
+            entity.Property(e => e.RequirementId).HasColumnName("requirement_id").HasColumnType("text").IsRequired();
+            entity.Property(e => e.TaskKey).HasColumnName("task_key").HasColumnType("text").IsRequired();
+            entity.Property(e => e.Title).HasColumnName("title").HasColumnType("text").IsRequired();
+            entity.Property(e => e.Description).HasColumnName("description").HasColumnType("text").IsRequired();
+            entity.Property(e => e.AcceptanceCriteria).HasColumnName("acceptance_criteria").HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").IsRequired();
+            entity.Property(e => e.Status).HasColumnName("status").HasColumnType("text").HasDefaultValue("todo").IsRequired();
+            entity.Property(e => e.SortOrder).HasColumnName("sort_order").HasDefaultValue(0);
+            entity.Property(e => e.DueAt).HasColumnName("due_at").HasColumnType("timestamp with time zone").IsRequired();
+            entity.Property(e => e.AssignedAt).HasColumnName("assigned_at").HasColumnType("timestamp with time zone").HasDefaultValueSql("NOW()");
+            entity.Property(e => e.StatusChangedAt).HasColumnName("status_changed_at").HasColumnType("timestamp with time zone").HasDefaultValueSql("NOW()");
+            entity.Property(e => e.CompletedAt).HasColumnName("completed_at").HasColumnType("timestamp with time zone");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone").HasDefaultValueSql("NOW()");
+            entity.Property(e => e.UpdatedAt).HasColumnName("updated_at").HasColumnType("timestamp with time zone").HasDefaultValueSql("NOW()");
+
+            entity.HasIndex(e => new { e.EnrollmentId, e.RequirementId })
+                .IsUnique()
+                .HasDatabaseName("simulation_tasks_enrollment_requirement_key");
+
+            entity.HasIndex(e => new { e.UserId, e.ScenarioId, e.SortOrder })
+                .HasDatabaseName("idx_simulation_tasks_user_scenario_sort");
+
+            entity.HasIndex(e => new { e.EnrollmentId, e.Status })
+                .HasDatabaseName("idx_simulation_tasks_enrollment_status");
+
+            entity.HasOne(e => e.Enrollment)
+                .WithMany()
+                .HasForeignKey(e => e.EnrollmentId)
+                .HasConstraintName("simulation_tasks_enrollment_id_fkey")
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.AuthUser)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .HasConstraintName("simulation_tasks_user_id_fkey")
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Scenario)
+                .WithMany()
+                .HasForeignKey(e => e.ScenarioId)
+                .HasConstraintName("simulation_tasks_scenario_id_fkey")
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TaskStatusHistoryEntity>(entity =>
+        {
+            entity.ToTable("task_status_history", "public", t =>
+            {
+                t.HasCheckConstraint(
+                    "task_status_history_from_status_check",
+                    "from_status IS NULL OR from_status IN ('todo', 'in_progress', 'in_review', 'done')");
+                t.HasCheckConstraint(
+                    "task_status_history_to_status_check",
+                    "to_status IN ('todo', 'in_progress', 'in_review', 'done')");
+            });
+
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Id)
+                .HasColumnName("id")
+                .HasDefaultValueSql("gen_random_uuid()");
+
+            entity.Property(e => e.TaskId).HasColumnName("task_id").IsRequired();
+            entity.Property(e => e.UserId).HasColumnName("user_id").IsRequired();
+            entity.Property(e => e.FromStatus).HasColumnName("from_status").HasColumnType("text");
+            entity.Property(e => e.ToStatus).HasColumnName("to_status").HasColumnType("text").IsRequired();
+            entity.Property(e => e.ChangedAt).HasColumnName("changed_at").HasColumnType("timestamp with time zone").HasDefaultValueSql("NOW()");
+            entity.Property(e => e.Note).HasColumnName("note").HasColumnType("text");
+
+            entity.HasIndex(e => new { e.TaskId, e.ChangedAt })
+                .HasDatabaseName("idx_task_status_history_task_changed");
+
+            entity.HasOne(e => e.Task)
+                .WithMany()
+                .HasForeignKey(e => e.TaskId)
+                .HasConstraintName("task_status_history_task_id_fkey")
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.AuthUser)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .HasConstraintName("task_status_history_user_id_fkey")
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

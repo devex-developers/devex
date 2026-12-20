@@ -262,12 +262,14 @@
                             {
                                 <button type="button" class="dx-btn-outline dx-btn--sm dx-btn-state-pause" data-enrollment-action="pause" data-code="@s.Code">⏸ Pause</button>
                                 <button type="button" class="dx-btn-brief-ghost" data-view-brief="@s.Code">Brief</button>
+                                <a class="dx-btn-brief-ghost" href="/simulations/@s.Code/board">Board</a>
                                 <a class="dx-btn-workspace" href="/simulations/@s.Code/workspace">Continue Coding <span class="dx-arrow" aria-hidden="true">→</span></a>
                             }
                             else if (Model.CanEnroll && enrollmentStatus == "paused")
                             {
                                 <button type="button" class="dx-btn dx-btn--sm dx-btn-state-resume" data-enrollment-action="resume" data-code="@s.Code">▶ Resume</button>
                                 <button type="button" class="dx-btn-brief-ghost" data-view-brief="@s.Code">Brief</button>
+                                <a class="dx-btn-brief-ghost" href="/simulations/@s.Code/board">Board</a>
                             }
                             else
                             {
@@ -321,6 +323,7 @@
         <div class="dx-dialog-actions" id="brief-actions">
             <button type="button" class="dx-spec-btn dx-spec-btn--danger-ghost" id="brief-drop-btn" hidden>Drop</button>
             <button type="button" class="dx-spec-btn dx-spec-btn--primary" id="brief-primary-btn">Start Simulation →</button>
+            <a class="dx-spec-btn dx-spec-btn--secondary" id="brief-board-btn" href="#" hidden>Task Board</a>
             <a class="dx-spec-btn dx-spec-btn--primary" id="brief-workspace-btn" href="#" hidden>Open Workspace <span class="dx-arrow" aria-hidden="true">→</span></a>
         </div>
     </footer>

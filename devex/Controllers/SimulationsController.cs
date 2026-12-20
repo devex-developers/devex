@@ -17,6 +17,7 @@ public sealed class SimulationsController : Controller
     private readonly TeamFeedService _teamFeed;
     private readonly TaskSubmissionService _submissionService;
     private readonly PullRequestService _pullRequestService;
+    private readonly SimulationTaskService _taskService;
 
     public SimulationsController(
         ScenarioService scenarioService,
@@ -24,7 +25,8 @@ public sealed class SimulationsController : Controller
         CodeExecutionService executionService,
         TeamFeedService teamFeed,
         TaskSubmissionService submissionService,
-        PullRequestService pullRequestService)
+        PullRequestService pullRequestService,
+        SimulationTaskService taskService)
     {
         _scenarioService = scenarioService;
         _testRunnerService = testRunnerService;
@@ -32,6 +34,7 @@ public sealed class SimulationsController : Controller
         _teamFeed = teamFeed;
         _submissionService = submissionService;
         _pullRequestService = pullRequestService;
+        _taskService = taskService;
     }
 
     [HttpGet("")]
@@ -118,6 +121,9 @@ public sealed class SimulationsController : Controller
         var prStatus = userId.HasValue
             ? await _pullRequestService.GetPullRequestStatusAsync(userId.Value, scenario.Id, ct)
             : null;
+        var taskProgress = userId.HasValue
+            ? await _taskService.GetProgressSummaryAsync(userId.Value, scenario.Id, ct)
+            : null;
 
         var vm = new WorkspaceViewModel(
             scenario,
@@ -128,8 +134,42 @@ public sealed class SimulationsController : Controller
             auth.User.Id,
             unreadCount,
             submissionCount,
-            prStatus);
+            prStatus,
+            taskProgress);
 
+        return View(vm);
+    }
+
+    [HttpGet("{code}/board")]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public async Task<IActionResult> Board(string code, CancellationToken ct)
+    {
+        var auth = HttpContext.GetDevExAuth();
+        if (auth is null)
+        {
+            var returnUrl = Uri.EscapeDataString($"/simulations/{code}/board");
+            return Redirect($"/auth/sign-in?returnUrl={returnUrl}");
+        }
+
+        if (!Guid.TryParse(auth.User.Id, out var userId))
+        {
+            return Redirect("/simulations");
+        }
+
+        var board = await _taskService.GetBoardAsync(userId, code, ct);
+        if (board is null)
+        {
+            return Redirect("/simulations");
+        }
+
+        var roleLabel = auth.Profile.Role switch
+        {
+            "content_creator" => "Content Creator",
+            "admin" => "Admin",
+            _ => "Learner"
+        };
+
+        var vm = new TaskBoardViewModel(board, auth.Profile.DisplayName, roleLabel);
         return View(vm);
     }
 }
