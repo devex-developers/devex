@@ -14,6 +14,7 @@
 
   let dialog = null;
   let current = { opts: {} };
+  let restoreFocus = true;
 
   function h(tag, cls, text) {
     const n = document.createElement(tag);
@@ -37,8 +38,14 @@
     dialog.setAttribute('aria-labelledby', 'fbm-title');
     dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
     dialog.addEventListener('close', () => {
-      const back = current.opts && current.opts.opener;
-      if (back && typeof back.focus === 'function') back.focus();
+      const shouldRestore = restoreFocus;
+      restoreFocus = true;
+      const onClose = current.opts && current.opts.onClose;
+      if (shouldRestore) {
+        const back = current.opts && current.opts.opener;
+        if (back && typeof back.focus === 'function') back.focus();
+      }
+      if (typeof onClose === 'function') onClose();
     });
     (document.getElementById('workspace-root') || document.body).appendChild(dialog);
     return dialog;
@@ -142,7 +149,12 @@
     if (passed.length) {
       const det = h('details', 'fbm-more');
       det.open = failed.length === 0;
-      det.appendChild(h('summary', '', (failed.length ? 'Show ' : 'Hide ') + passed.length + ' passed test' + (passed.length === 1 ? '' : 's')));
+      const suffix = passed.length + ' passed test' + (passed.length === 1 ? '' : 's');
+      const sum = h('summary', '', (det.open ? 'Hide ' : 'Show ') + suffix);
+      det.addEventListener('toggle', () => {
+        sum.textContent = (det.open ? 'Hide ' : 'Show ') + suffix;
+      });
+      det.appendChild(sum);
       const ul = h('ul', 'fbm-list');
       passed.forEach(t => ul.appendChild(testItem(t)));
       det.appendChild(ul);
@@ -204,7 +216,11 @@
     const passed = sub.status === 'passed';
     const primary = h('button', 'fbm-btn fbm-btn--primary', passed ? 'Done' : 'Revise & resubmit');
     primary.type = 'button'; primary.autofocus = true;
-    primary.addEventListener('click', () => { dialog.close(); if (!passed && current.opts.onRevise) current.opts.onRevise(); });
+    primary.addEventListener('click', () => {
+      if (!passed) restoreFocus = false;
+      dialog.close();
+      if (!passed && current.opts.onRevise) current.opts.onRevise();
+    });
     f.appendChild(history); f.appendChild(close); f.appendChild(primary);
     return f;
   }
@@ -212,6 +228,7 @@
   function open(sub, history, opts) {
     if (!sub) return;
     current = { sub, history, opts: opts || {} };
+    restoreFocus = true;
     const d = ensureDialog();
     const info = STATUS[sub.status] || { label: 'Evaluated', tone: 'warn', headline: 'Evaluation complete' };
     const fb = sub.feedback || {};

@@ -2185,20 +2185,25 @@
       setLeftPaneOpen(true);
       switchLeftTab('history');
 
+      const showPostSubmitNotice = () => {
+        if (teamUpdate) {
+          handleTeamUpdateNudge(teamUpdate);
+        } else if (submission.status === 'passed') {
+          showToast(`✓ Attempt #${submission.attemptNumber} passed · ${submission.score}/100!`, true);
+        } else {
+          showToast(`Attempt #${submission.attemptNumber} logged · ${submission.score}/100 — review feedback to revise`);
+        }
+      };
+
       if (window.dxFeedbackModal) {
         window.dxFeedbackModal.open(submission, history, {
           opener: submitBtn,
           onRevise: () => { setLeftPaneOpen(false); if (editor) editor.focus(); },
-          onHistory: () => { setLeftPaneOpen(true); switchLeftTab('history'); }
+          onHistory: () => { setLeftPaneOpen(true); switchLeftTab('history'); },
+          onClose: showPostSubmitNotice
         });
-      }
-
-      if (teamUpdate) {
-        handleTeamUpdateNudge(teamUpdate);
-      } else if (submission.status === 'passed') {
-        showToast(`✓ Attempt #${submission.attemptNumber} passed · ${submission.score}/100!`, true);
       } else {
-        showToast(`Attempt #${submission.attemptNumber} logged · ${submission.score}/100 — review feedback to revise`);
+        showPostSubmitNotice();
       }
     } finally {
       setBusy(false, 'submit');
