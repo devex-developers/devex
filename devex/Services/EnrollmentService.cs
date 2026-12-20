@@ -149,7 +149,7 @@ public sealed class EnrollmentService
                 existing.UpdatedAt = now;
 
                 await _db.SaveChangesAsync(ct);
-                await _teamFeed.TryTriggerEnrolledAsync(userId, existing, scenario, clearPriorRun: true, ct);
+                await _teamFeed.TryTriggerEnrolledAsync(userId, existing, scenario, clearPriorRun: false, ct);
 
                 return new EnrollmentActionResult(
                     Ok: true,
