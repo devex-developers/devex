@@ -666,6 +666,107 @@ public sealed class TeamFeedService
         }
     }
 
+    public async Task<TeamUpdateNotificationDto?> TryTriggerPullRequestReviewAsync(
+        Guid userId,
+        ScenarioEntity scenario,
+        Guid pullRequestId,
+        int prNumber,
+        int pushCount,
+        bool approved,
+        int passedTests,
+        int totalTests,
+        bool isNewPr,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            var enrollment = await _db.SimulationEnrollments
+                .AsNoTracking()
+                .FirstOrDefaultAsync(
+                    e => e.UserId == userId
+                         && e.ScenarioId == scenario.Id
+                         && e.Status != EnrollmentStatus.Dropped,
+                    ct);
+
+            if (enrollment is null)
+            {
+                return null;
+            }
+
+            var (company, team) = ParseContexts(scenario);
+            var profile = TeamEventScriptCatalog.ResolveProfile(scenario, team, company);
+            var action = isNewPr ? $"opened PR #{prNumber}" : $"pushed update #{pushCount} to PR #{prNumber}";
+            var body = approved
+                ? $"Approved after you {action} on {team.TicketId} ({passedTests}/{totalTests} tests passing). Ready to merge."
+                : $"Requested changes after you {action} on {team.TicketId} ({passedTests}/{totalTests} tests passing). Check the PR tab for details.";
+
+            var msg = await TryInsertMessageAsync(
+                userId,
+                scenario.Id,
+                enrollment.Id,
+                profile.TechLead,
+                triggerType: approved ? "pr_approved" : "pr_changes_requested",
+                dedupeKey: $"pr:{pullRequestId}:push:{pushCount}",
+                body: body,
+                metadataJson: JsonSerializer.Serialize(new { ticketId = team.TicketId, prNumber, pushCount, approved }),
+                createdAt: DateTimeOffset.UtcNow,
+                ct);
+
+            return msg is null ? null : BuildNotification(scenario.Code, [msg]);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to trigger PR review message for user {UserId}, scenario {ScenarioCode}.", userId, scenario.Code);
+            return null;
+        }
+    }
+
+    public async Task<TeamUpdateNotificationDto?> TryTriggerPullRequestMergedAsync(
+        Guid userId,
+        ScenarioEntity scenario,
+        Guid pullRequestId,
+        int prNumber,
+        string targetBranch,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            var enrollment = await _db.SimulationEnrollments
+                .AsNoTracking()
+                .FirstOrDefaultAsync(
+                    e => e.UserId == userId
+                         && e.ScenarioId == scenario.Id
+                         && e.Status != EnrollmentStatus.Dropped,
+                    ct);
+
+            if (enrollment is null)
+            {
+                return null;
+            }
+
+            var (company, team) = ParseContexts(scenario);
+            var profile = TeamEventScriptCatalog.ResolveProfile(scenario, team, company);
+            var msg = await TryInsertMessageAsync(
+                userId,
+                scenario.Id,
+                enrollment.Id,
+                profile.ProjectManager,
+                triggerType: "pr_merged",
+                dedupeKey: $"pr:{pullRequestId}:merged",
+                body: $"PR #{prNumber} merged into `{targetBranch}`. {team.TicketId} is complete — +{scenario.XpReward} XP awarded!",
+                metadataJson: JsonSerializer.Serialize(new { ticketId = team.TicketId, prNumber, xpReward = scenario.XpReward }),
+                createdAt: DateTimeOffset.UtcNow,
+                ct);
+
+            return msg is null ? null : BuildNotification(scenario.Code, [msg]);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to trigger PR merged message for user {UserId}, scenario {ScenarioCode}.", userId, scenario.Code);
+            return null;
+        }
+    }
+
     private async Task<TeamUpdateNotificationDto?> TryInsertCompileErrorAsync(
         Guid userId,
         SimulationEnrollmentEntity enrollment,

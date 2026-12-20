@@ -18,7 +18,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219133705_AddTaskSubmissions";
+    public override string LastMigrationId => "20261220041702_AddSimulatedPullRequests";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -139,6 +139,104 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("devex.Data.Entities.PullRequestCommentEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id")
+                    .HasDefaultValueSql("gen_random_uuid()");
+
+                b.Property<string>("AuthorName")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("author_name");
+
+                b.Property<string>("AuthorRole")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("author_role");
+
+                b.Property<string>("AuthorTitle")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("author_title");
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("body");
+
+                b.Property<string>("CodeSnippet")
+                    .HasColumnType("text")
+                    .HasColumnName("code_snippet");
+
+                b.Property<string>("CommentKind")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("comment_kind");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<string>("FilePath")
+                    .HasColumnType("text")
+                    .HasColumnName("file_path");
+
+                b.Property<bool>("IsResolved")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("is_resolved");
+
+                b.Property<int?>("LineNumber")
+                    .HasColumnType("integer")
+                    .HasColumnName("line_number");
+
+                b.Property<Guid?>("ParentCommentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("parent_comment_id");
+
+                b.Property<Guid>("PullRequestId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("pull_request_id");
+
+                b.Property<string>("Severity")
+                    .HasColumnType("text")
+                    .HasColumnName("severity");
+
+                b.Property<Guid?>("SubmissionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("submission_id");
+
+                b.Property<string>("Verdict")
+                    .HasColumnType("text")
+                    .HasColumnName("verdict");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ParentCommentId");
+
+                b.HasIndex("SubmissionId");
+
+                b.HasIndex("PullRequestId", "CreatedAt")
+                    .HasDatabaseName("idx_pull_request_comments_pr_created");
+
+                b.ToTable("pull_request_comments", "public", t =>
+                    {
+                        t.HasCheckConstraint("pull_request_comments_author_role_check", "author_role IN ('tech_lead', 'qa_tester', 'project_manager', 'learner')");
+
+                        t.HasCheckConstraint("pull_request_comments_kind_check", "comment_kind IN ('review_summary', 'inline', 'reply')");
+
+                        t.HasCheckConstraint("pull_request_comments_severity_check", "severity IS NULL OR severity IN ('blocking', 'suggestion', 'praise')");
+
+                        t.HasCheckConstraint("pull_request_comments_verdict_check", "verdict IS NULL OR verdict IN ('approved', 'changes_requested', 'commented')");
+                    });
+            });
+
         modelBuilder.Entity("devex.Data.Entities.ScenarioEntity", b =>
             {
                 b.Property<Guid>("Id")
@@ -246,6 +344,105 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("idx_scenarios_difficulty_published");
 
                 b.ToTable("scenarios", "public");
+            });
+
+        modelBuilder.Entity("devex.Data.Entities.SimulatedPullRequestEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id")
+                    .HasDefaultValueSql("gen_random_uuid()");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<string>("Description")
+                    .HasColumnType("text")
+                    .HasColumnName("description");
+
+                b.Property<Guid?>("EnrollmentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("enrollment_id");
+
+                b.Property<Guid>("HeadSubmissionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("head_submission_id");
+
+                b.Property<DateTimeOffset?>("MergedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("merged_at");
+
+                b.Property<int>("PrNumber")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(1)
+                    .HasColumnName("pr_number");
+
+                b.Property<int>("PushCount")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(1)
+                    .HasColumnName("push_count");
+
+                b.Property<Guid>("ScenarioId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("scenario_id");
+
+                b.Property<string>("SourceBranch")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("source_branch");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("status");
+
+                b.Property<string>("TargetBranch")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text")
+                    .HasDefaultValue("main")
+                    .HasColumnName("target_branch");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("title");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EnrollmentId");
+
+                b.HasIndex("HeadSubmissionId");
+
+                b.HasIndex("ScenarioId")
+                    .HasDatabaseName("idx_simulated_pull_requests_scenario_id");
+
+                b.HasIndex("UserId", "ScenarioId")
+                    .IsUnique()
+                    .HasDatabaseName("simulated_pull_requests_user_scenario_key");
+
+                b.ToTable("simulated_pull_requests", "public", t =>
+                    {
+                        t.HasCheckConstraint("simulated_pull_requests_push_count_positive", "push_count >= 1");
+
+                        t.HasCheckConstraint("simulated_pull_requests_status_check", "status IN ('changes_requested', 'approved', 'merged')");
+                    });
             });
 
         modelBuilder.Entity("devex.Data.Entities.SimulationEnrollmentEntity", b =>
@@ -659,6 +856,34 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("AuthUser");
             });
 
+        modelBuilder.Entity("devex.Data.Entities.PullRequestCommentEntity", b =>
+            {
+                b.HasOne("devex.Data.Entities.PullRequestCommentEntity", "ParentComment")
+                    .WithMany()
+                    .HasForeignKey("ParentCommentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("pull_request_comments_parent_comment_id_fkey");
+
+                b.HasOne("devex.Data.Entities.SimulatedPullRequestEntity", "PullRequest")
+                    .WithMany()
+                    .HasForeignKey("PullRequestId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("pull_request_comments_pull_request_id_fkey");
+
+                b.HasOne("devex.Data.Entities.TaskSubmissionEntity", "Submission")
+                    .WithMany()
+                    .HasForeignKey("SubmissionId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("pull_request_comments_submission_id_fkey");
+
+                b.Navigation("ParentComment");
+
+                b.Navigation("PullRequest");
+
+                b.Navigation("Submission");
+            });
+
         modelBuilder.Entity("devex.Data.Entities.ScenarioEntity", b =>
             {
                 b.HasOne("devex.Data.Entities.NeonAuthUser", "Creator")
@@ -668,6 +893,44 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("scenarios_created_by_fkey");
 
                 b.Navigation("Creator");
+            });
+
+        modelBuilder.Entity("devex.Data.Entities.SimulatedPullRequestEntity", b =>
+            {
+                b.HasOne("devex.Data.Entities.SimulationEnrollmentEntity", "Enrollment")
+                    .WithMany()
+                    .HasForeignKey("EnrollmentId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("simulated_pull_requests_enrollment_id_fkey");
+
+                b.HasOne("devex.Data.Entities.TaskSubmissionEntity", "HeadSubmission")
+                    .WithMany()
+                    .HasForeignKey("HeadSubmissionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("simulated_pull_requests_head_submission_id_fkey");
+
+                b.HasOne("devex.Data.Entities.ScenarioEntity", "Scenario")
+                    .WithMany()
+                    .HasForeignKey("ScenarioId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("simulated_pull_requests_scenario_id_fkey");
+
+                b.HasOne("devex.Data.Entities.NeonAuthUser", "AuthUser")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("simulated_pull_requests_user_id_fkey");
+
+                b.Navigation("AuthUser");
+
+                b.Navigation("Enrollment");
+
+                b.Navigation("HeadSubmission");
+
+                b.Navigation("Scenario");
             });
 
         modelBuilder.Entity("devex.Data.Entities.SimulationEnrollmentEntity", b =>

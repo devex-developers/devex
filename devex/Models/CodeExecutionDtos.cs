@@ -93,4 +93,5 @@ public sealed record WorkspaceViewModel(
     string PlayerName,
     string UserId,
     int UnreadTeamUpdatesCount = 0,
-    int SubmissionCount = 0);
+    int SubmissionCount = 0,
+    string? PullRequestStatus = null);

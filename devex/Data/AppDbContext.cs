@@ -12,6 +12,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<WorkspaceCodeDraftEntity> WorkspaceCodeDrafts => Set<WorkspaceCodeDraftEntity>();
     public DbSet<TeamFeedMessageEntity> TeamFeedMessages => Set<TeamFeedMessageEntity>();
     public DbSet<TaskSubmissionEntity> TaskSubmissions => Set<TaskSubmissionEntity>();
+    public DbSet<SimulatedPullRequestEntity> SimulatedPullRequests => Set<SimulatedPullRequestEntity>();
+    public DbSet<PullRequestCommentEntity> PullRequestComments => Set<PullRequestCommentEntity>();
 
     /// <summary>
     /// Shared Npgsql EF Core options configuration (used by both runtime DI and design-time factory).
@@ -650,6 +652,133 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 .HasForeignKey(e => e.ParentSubmissionId)
                 .HasConstraintName("task_submissions_parent_submission_id_fkey")
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<SimulatedPullRequestEntity>(entity =>
+        {
+            entity.ToTable("simulated_pull_requests", "public", t =>
+            {
+                t.HasCheckConstraint(
+                    "simulated_pull_requests_status_check",
+                    "status IN ('changes_requested', 'approved', 'merged')");
+                t.HasCheckConstraint(
+                    "simulated_pull_requests_push_count_positive",
+                    "push_count >= 1");
+            });
+
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Id)
+                .HasColumnName("id")
+                .HasDefaultValueSql("gen_random_uuid()");
+
+            entity.Property(e => e.UserId).HasColumnName("user_id").IsRequired();
+            entity.Property(e => e.ScenarioId).HasColumnName("scenario_id").IsRequired();
+            entity.Property(e => e.EnrollmentId).HasColumnName("enrollment_id");
+            entity.Property(e => e.HeadSubmissionId).HasColumnName("head_submission_id").IsRequired();
+            entity.Property(e => e.PrNumber).HasColumnName("pr_number").HasDefaultValue(1);
+            entity.Property(e => e.SourceBranch).HasColumnName("source_branch").HasColumnType("text").IsRequired();
+            entity.Property(e => e.TargetBranch).HasColumnName("target_branch").HasColumnType("text").HasDefaultValue("main").IsRequired();
+            entity.Property(e => e.Title).HasColumnName("title").HasColumnType("text").IsRequired();
+            entity.Property(e => e.Description).HasColumnName("description").HasColumnType("text");
+            entity.Property(e => e.Status).HasColumnName("status").HasColumnType("text").IsRequired();
+            entity.Property(e => e.PushCount).HasColumnName("push_count").HasDefaultValue(1);
+            entity.Property(e => e.MergedAt).HasColumnName("merged_at").HasColumnType("timestamp with time zone");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone").HasDefaultValueSql("NOW()");
+            entity.Property(e => e.UpdatedAt).HasColumnName("updated_at").HasColumnType("timestamp with time zone").HasDefaultValueSql("NOW()");
+
+            entity.HasIndex(e => new { e.UserId, e.ScenarioId })
+                .IsUnique()
+                .HasDatabaseName("simulated_pull_requests_user_scenario_key");
+
+            entity.HasIndex(e => e.ScenarioId)
+                .HasDatabaseName("idx_simulated_pull_requests_scenario_id");
+
+            entity.HasOne(e => e.AuthUser)
+                .WithMany()
+                .HasForeignKey(e => e.UserId)
+                .HasConstraintName("simulated_pull_requests_user_id_fkey")
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Scenario)
+                .WithMany()
+                .HasForeignKey(e => e.ScenarioId)
+                .HasConstraintName("simulated_pull_requests_scenario_id_fkey")
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Enrollment)
+                .WithMany()
+                .HasForeignKey(e => e.EnrollmentId)
+                .HasConstraintName("simulated_pull_requests_enrollment_id_fkey")
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.HeadSubmission)
+                .WithMany()
+                .HasForeignKey(e => e.HeadSubmissionId)
+                .HasConstraintName("simulated_pull_requests_head_submission_id_fkey")
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PullRequestCommentEntity>(entity =>
+        {
+            entity.ToTable("pull_request_comments", "public", t =>
+            {
+                t.HasCheckConstraint(
+                    "pull_request_comments_kind_check",
+                    "comment_kind IN ('review_summary', 'inline', 'reply')");
+                t.HasCheckConstraint(
+                    "pull_request_comments_author_role_check",
+                    "author_role IN ('tech_lead', 'qa_tester', 'project_manager', 'learner')");
+                t.HasCheckConstraint(
+                    "pull_request_comments_verdict_check",
+                    "verdict IS NULL OR verdict IN ('approved', 'changes_requested', 'commented')");
+                t.HasCheckConstraint(
+                    "pull_request_comments_severity_check",
+                    "severity IS NULL OR severity IN ('blocking', 'suggestion', 'praise')");
+            });
+
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.Id)
+                .HasColumnName("id")
+                .HasDefaultValueSql("gen_random_uuid()");
+
+            entity.Property(e => e.PullRequestId).HasColumnName("pull_request_id").IsRequired();
+            entity.Property(e => e.SubmissionId).HasColumnName("submission_id");
+            entity.Property(e => e.ParentCommentId).HasColumnName("parent_comment_id");
+            entity.Property(e => e.AuthorRole).HasColumnName("author_role").HasColumnType("text").IsRequired();
+            entity.Property(e => e.AuthorName).HasColumnName("author_name").HasColumnType("text").IsRequired();
+            entity.Property(e => e.AuthorTitle).HasColumnName("author_title").HasColumnType("text").IsRequired();
+            entity.Property(e => e.CommentKind).HasColumnName("comment_kind").HasColumnType("text").IsRequired();
+            entity.Property(e => e.Verdict).HasColumnName("verdict").HasColumnType("text");
+            entity.Property(e => e.Severity).HasColumnName("severity").HasColumnType("text");
+            entity.Property(e => e.FilePath).HasColumnName("file_path").HasColumnType("text");
+            entity.Property(e => e.LineNumber).HasColumnName("line_number");
+            entity.Property(e => e.CodeSnippet).HasColumnName("code_snippet").HasColumnType("text");
+            entity.Property(e => e.Body).HasColumnName("body").HasColumnType("text").IsRequired();
+            entity.Property(e => e.IsResolved).HasColumnName("is_resolved").HasDefaultValue(false);
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone").HasDefaultValueSql("NOW()");
+
+            entity.HasIndex(e => new { e.PullRequestId, e.CreatedAt })
+                .HasDatabaseName("idx_pull_request_comments_pr_created");
+
+            entity.HasOne(e => e.PullRequest)
+                .WithMany()
+                .HasForeignKey(e => e.PullRequestId)
+                .HasConstraintName("pull_request_comments_pull_request_id_fkey")
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Submission)
+                .WithMany()
+                .HasForeignKey(e => e.SubmissionId)
+                .HasConstraintName("pull_request_comments_submission_id_fkey")
+                .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.ParentComment)
+                .WithMany()
+                .HasForeignKey(e => e.ParentCommentId)
+                .HasConstraintName("pull_request_comments_parent_comment_id_fkey")
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
