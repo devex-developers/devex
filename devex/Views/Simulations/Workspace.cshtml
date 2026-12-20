@@ -19,8 +19,25 @@
         tests = Model.Tests,
         executionStatus = Model.ExecutionStatus,
         unreadTeamUpdatesCount = Model.UnreadTeamUpdatesCount,
-        submissionCount = Model.SubmissionCount
+        submissionCount = Model.SubmissionCount,
+        pullRequestStatus = Model.PullRequestStatus,
+        xpReward = Model.Scenario.XpReward
     }, jsonOptions);
+
+    var prTopLabel = Model.PullRequestStatus switch
+    {
+        "approved" => "PR · Approved",
+        "merged" => "PR · Merged",
+        "changes_requested" => "PR · Changes",
+        _ => "Open PR"
+    };
+    var prTabBadge = Model.PullRequestStatus switch
+    {
+        "approved" => "OK",
+        "merged" => "Merged",
+        "changes_requested" => "Revise",
+        _ => "0"
+    };
 
     var spec = devex.Models.SpecificationHelper.Parse(Model.Scenario.ProjectBrief);
 
@@ -67,12 +84,8 @@
                 </button>
             </div>
 
-            <button type="button" class="dx-ws-btn dx-ws-btn--submit" id="ws-submit-btn" title="Submit solution for evaluation and log to history">
-                <span class="dx-ws-btn-spinner" aria-hidden="true"></span>
-                <svg class="dx-ws-btn-ico" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path d="M8 11.5V3.5M8 3.5L4.8 6.7M8 3.5L11.2 6.7M3 13H13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-                <span class="dx-ws-btn-label" id="ws-submit-btn-label">@(Model.SubmissionCount > 0 ? "Resubmit" : "Submit")</span>
+            <button type="button" class="dx-ws-btn dx-ws-btn--pr" id="ws-pr-top-btn" data-pr-status="@(Model.PullRequestStatus ?? "")" title="Open simulated Pull Request &amp; Code Review tab">
+                <span class="dx-ws-btn-label" id="ws-pr-top-label">@prTopLabel</span>
             </button>
         </div>
 
@@ -114,6 +127,9 @@
                 </button>
                 <button type="button" class="dx-ws-tab" role="tab" aria-selected="false" data-left-tab="history">
                     History <span class="dx-ws-count" id="ws-history-badge">@Model.SubmissionCount</span>
+                </button>
+                <button type="button" class="dx-ws-tab" role="tab" aria-selected="false" data-left-tab="pr">
+                    PR <span class="dx-ws-count" id="ws-pr-badge">@prTabBadge</span>
                 </button>
                 <button type="button" class="dx-ws-brief-collapse" id="ws-brief-collapse" title="Collapse Brief &amp; Tests panel (Ctrl/Cmd + \)" aria-label="Collapse Brief &amp; Tests panel">
                     <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -270,12 +286,12 @@
                                 <path d="M12 8v4l2.5 2.5M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
                             </svg>
                         </div>
-                        <h3 class="dx-ws-history-empty-title">No submissions yet</h3>
+                        <h3 class="dx-ws-history-empty-title">No pushes yet</h3>
                         <p class="dx-ws-history-empty-desc">
-                            Submit your solution to receive a full evaluation score, actionable feedback, and a permanent revision log.
+                            Open a Pull Request to start logging your work here.
                         </p>
-                        <button type="button" class="dx-ws-btn dx-ws-btn--submit dx-ws-history-empty-cta" id="ws-hist-first-submit">
-                            ↑ Submit Attempt #1
+                        <button type="button" class="dx-ws-btn dx-ws-btn--pr dx-ws-history-empty-cta" id="ws-hist-first-pr">
+                            Open Pull Request
                         </button>
                     </div>
 
@@ -295,6 +311,54 @@
                         </button>
                     </div>
                     <div class="dx-ws-detail-content" id="ws-hist-detail-content"></div>
+                </div>
+            </div>
+
+            <div class="dx-ws-pane-body dx-ws-pr-pane" id="ws-pane-pr" role="tabpanel" hidden>
+                <div class="dx-ws-pr-error" id="ws-pr-error" role="alert" hidden></div>
+
+                <div class="dx-ws-pr-open" id="ws-pr-open-view" hidden>
+                    <div class="dx-ws-pr-branch-row">
+                        <span class="dx-mono dx-ws-pr-branch" id="ws-pr-default-branch">fix/branch</span>
+                        <span aria-hidden="true">→</span>
+                        <span class="dx-mono dx-ws-pr-branch">main</span>
+                    </div>
+                    <h3 class="dx-ws-pr-heading">Open Pull Request</h3>
+                    <p class="dx-ws-pr-note">
+                        Submit your current branch for code review.
+                    </p>
+                    <form id="ws-pr-open-form" class="dx-ws-pr-form">
+                        <label class="dx-ws-pr-label" for="ws-pr-title-input">Title</label>
+                        <input type="text" id="ws-pr-title-input" class="dx-ws-pr-input" maxlength="120" required />
+                        <label class="dx-ws-pr-label" for="ws-pr-desc-input">Summary (optional)</label>
+                        <textarea id="ws-pr-desc-input" class="dx-ws-pr-textarea" rows="3" maxlength="2000" placeholder="Briefly describe what you fixed..."></textarea>
+                        <button type="submit" class="dx-ws-btn dx-ws-btn--submit dx-ws-pr-submit" id="ws-pr-open-submit">
+                            Open Pull Request
+                        </button>
+                    </form>
+                </div>
+
+                <div class="dx-ws-pr-active" id="ws-pr-active-view" hidden>
+                    <div class="dx-ws-pr-header" id="ws-pr-header"></div>
+                    <div class="dx-ws-pr-actions">
+                        <button type="button" class="dx-ws-pr-action-btn dx-ws-pr-action-btn--primary" id="ws-pr-push-btn">Push latest code</button>
+                        <button type="button" class="dx-ws-pr-action-btn dx-ws-pr-action-btn--merge" id="ws-pr-merge-btn" disabled>Merge pull request</button>
+                    </div>
+                    <div class="dx-ws-pr-ci-bar" id="ws-pr-ci-bar" hidden></div>
+                    <div class="dx-ws-pr-subtabs" role="tablist">
+                        <button type="button" class="dx-ws-pr-subtab is-active" data-pr-subtab="review">Review</button>
+                        <button type="button" class="dx-ws-pr-subtab" data-pr-subtab="diff">Files Changed</button>
+                    </div>
+                    <div id="ws-pr-review-view">
+                        <div class="dx-ws-pr-comments" id="ws-pr-comments"></div>
+                        <form id="ws-pr-comment-form" class="dx-ws-pr-comment-form">
+                            <textarea id="ws-pr-comment-input" class="dx-ws-pr-textarea" rows="3" maxlength="1000" placeholder="Reply to the review or ask a question..."></textarea>
+                            <div class="dx-ws-pr-comment-actions">
+                                <button type="submit" class="dx-ws-pr-action-btn" id="ws-pr-comment-submit">Post comment</button>
+                            </div>
+                        </form>
+                    </div>
+                    <div id="ws-pr-diff-view" hidden></div>
                 </div>
             </div>
         </aside>

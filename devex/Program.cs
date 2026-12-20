@@ -62,6 +62,7 @@ builder.Services.AddScoped<EnrollmentService>();
 builder.Services.AddScoped<WorkspaceDraftService>();
 builder.Services.AddScoped<TeamFeedService>();
 builder.Services.AddScoped<TaskSubmissionService>();
+builder.Services.AddScoped<PullRequestService>();
 
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {

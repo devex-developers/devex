@@ -149,6 +149,9 @@ public sealed class EnrollmentService
                 existing.UpdatedAt = now;
 
                 await _db.SaveChangesAsync(ct);
+                await _db.SimulatedPullRequests
+                    .Where(p => p.UserId == userId && p.ScenarioId == scenario.Id)
+                    .ExecuteDeleteAsync(ct);
                 await _teamFeed.TryTriggerEnrolledAsync(userId, existing, scenario, clearPriorRun: false, ct);
 
                 return new EnrollmentActionResult(

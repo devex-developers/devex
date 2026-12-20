@@ -16,19 +16,22 @@ public sealed class SimulationsController : Controller
     private readonly CodeExecutionService _executionService;
     private readonly TeamFeedService _teamFeed;
     private readonly TaskSubmissionService _submissionService;
+    private readonly PullRequestService _pullRequestService;
 
     public SimulationsController(
         ScenarioService scenarioService,
         TestRunnerService testRunnerService,
         CodeExecutionService executionService,
         TeamFeedService teamFeed,
-        TaskSubmissionService submissionService)
+        TaskSubmissionService submissionService,
+        PullRequestService pullRequestService)
     {
         _scenarioService = scenarioService;
         _testRunnerService = testRunnerService;
         _executionService = executionService;
         _teamFeed = teamFeed;
         _submissionService = submissionService;
+        _pullRequestService = pullRequestService;
     }
 
     [HttpGet("")]
@@ -112,6 +115,9 @@ public sealed class SimulationsController : Controller
         var submissionCount = userId.HasValue
             ? await _submissionService.GetSubmissionCountAsync(userId.Value, scenario.Id, ct)
             : 0;
+        var prStatus = userId.HasValue
+            ? await _pullRequestService.GetPullRequestStatusAsync(userId.Value, scenario.Id, ct)
+            : null;
 
         var vm = new WorkspaceViewModel(
             scenario,
@@ -121,7 +127,8 @@ public sealed class SimulationsController : Controller
             auth.Profile.DisplayName,
             auth.User.Id,
             unreadCount,
-            submissionCount);
+            submissionCount,
+            prStatus);
 
         return View(vm);
     }

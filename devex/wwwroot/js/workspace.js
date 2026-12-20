@@ -84,8 +84,6 @@
 
   const runBtn = document.getElementById('ws-run-btn');
   const testBtn = document.getElementById('ws-test-btn');
-  const submitBtn = document.getElementById('ws-submit-btn');
-  const submitBtnLabelEl = document.getElementById('ws-submit-btn-label');
   const resetBtn = document.getElementById('ws-reset-btn');
   const fontDecBtn = document.getElementById('ws-font-dec');
   const fontIncBtn = document.getElementById('ws-font-inc');
@@ -96,6 +94,31 @@
   const briefPane = document.getElementById('ws-pane-brief');
   const testsPane = document.getElementById('ws-pane-tests');
   const historyPane = document.getElementById('ws-pane-history');
+  const prPane = document.getElementById('ws-pane-pr');
+  const prTopBtn = document.getElementById('ws-pr-top-btn');
+  const prTopLabelEl = document.getElementById('ws-pr-top-label');
+  const prBadgeEl = document.getElementById('ws-pr-badge');
+  const prErrorEl = document.getElementById('ws-pr-error');
+  const prOpenViewEl = document.getElementById('ws-pr-open-view');
+  const prDefaultBranchEl = document.getElementById('ws-pr-default-branch');
+  const prOpenFormEl = document.getElementById('ws-pr-open-form');
+  const prTitleInputEl = document.getElementById('ws-pr-title-input');
+  const prDescInputEl = document.getElementById('ws-pr-desc-input');
+  const prOpenSubmitBtn = document.getElementById('ws-pr-open-submit');
+  const prActiveViewEl = document.getElementById('ws-pr-active-view');
+  const prHeaderEl = document.getElementById('ws-pr-header');
+  const prPushBtn = document.getElementById('ws-pr-push-btn');
+  const prMergeBtn = document.getElementById('ws-pr-merge-btn');
+  const prSubtabBtns = Array.from(document.querySelectorAll('[data-pr-subtab]'));
+  const prReviewViewEl = document.getElementById('ws-pr-review-view');
+  const prDiffViewEl = document.getElementById('ws-pr-diff-view');
+  const prCommentsEl = document.getElementById('ws-pr-comments');
+  const prCommentFormEl = document.getElementById('ws-pr-comment-form');
+  const prCommentInputEl = document.getElementById('ws-pr-comment-input');
+  const prCommentSubmitBtn = document.getElementById('ws-pr-comment-submit');
+  const prEndpoint = `/api/workspace/${encodeURIComponent(scenarioCode)}/pull-request`;
+  let prLoaded = false;
+  let prData = null;
   const historyBadgeEl = document.getElementById('ws-history-badge');
   const revisionBannerEl = document.getElementById('ws-revision-banner');
   const revisionBannerTextEl = document.getElementById('ws-revision-banner-text');
@@ -108,7 +131,7 @@
   const histLatestStatusEl = document.getElementById('ws-hist-latest-status');
   const histBestBarEl = document.getElementById('ws-hist-best-bar');
   const historyEmptyEl = document.getElementById('ws-history-empty');
-  const histFirstSubmitBtn = document.getElementById('ws-hist-first-submit');
+  const histFirstPrBtn = document.getElementById('ws-hist-first-pr');
   const historyListEl = document.getElementById('ws-history-list');
   const histBackBtn = document.getElementById('ws-hist-back-btn');
   const histRestoreBtn = document.getElementById('ws-hist-restore-btn');
@@ -329,7 +352,7 @@
       window.addEventListener('mousemove', e => {
         if (!dragging) return;
         const rect = workbenchEl.getBoundingClientRect();
-        const width = Math.min(560, Math.max(240, e.clientX - rect.left));
+        const width = Math.min(700, Math.max(240, e.clientX - rect.left));
         workbenchEl.style.setProperty('--left-width', `${width}px`);
         if (editor) editor.layout();
       });
@@ -808,8 +831,12 @@
     if (briefPane) briefPane.hidden = tabName !== 'brief';
     if (testsPane) testsPane.hidden = tabName !== 'tests';
     if (historyPane) historyPane.hidden = tabName !== 'history';
+    if (prPane) prPane.hidden = tabName !== 'pr';
     if (tabName === 'history' && !historyLoaded) {
       void loadSubmissionHistory();
+    }
+    if (tabName === 'pr' && !prLoaded) {
+      void loadPullRequestState();
     }
   }
 
@@ -915,10 +942,6 @@
     if (testBtn) {
       testBtn.disabled = busy;
       testBtn.classList.toggle('is-loading', busy && resolvedMode === 'test');
-    }
-    if (submitBtn) {
-      submitBtn.disabled = busy;
-      submitBtn.classList.toggle('is-loading', busy && resolvedMode === 'submit');
     }
     if (testListEl) {
       testListEl.classList.toggle('is-running', busy && (resolvedMode === 'test' || resolvedMode === 'submit'));
@@ -1647,9 +1670,6 @@
       historyBadgeEl.textContent = String(count);
       historyBadgeEl.classList.toggle('is-pass', Boolean(data && data.hasPassed));
     }
-    if (submitBtnLabelEl) {
-      submitBtnLabelEl.textContent = count > 0 ? 'Resubmit' : 'Submit';
-    }
   }
 
   function showHistoryListView() {
@@ -2264,12 +2284,11 @@
     }
   }
 
-  if (submitBtn) {
-    submitBtn.addEventListener('click', openSubmitDialog);
-  }
-
-  if (histFirstSubmitBtn) {
-    histFirstSubmitBtn.addEventListener('click', openSubmitDialog);
+  if (histFirstPrBtn) {
+    histFirstPrBtn.addEventListener('click', () => {
+      setLeftPaneOpen(true);
+      switchLeftTab('pr');
+    });
   }
 
   if (revisionNoteInput && revisionNoteCountEl) {
@@ -2647,6 +2666,512 @@
       } finally {
         teamSendBtn.disabled = false;
         teamSendBtn.textContent = origLabel;
+      }
+    });
+  }
+
+  function setPrError(msg) {
+    if (!prErrorEl) return;
+    prErrorEl.textContent = msg || '';
+    prErrorEl.hidden = !msg;
+  }
+
+  function updatePrBadges(status) {
+    if (prTopBtn) prTopBtn.dataset.prStatus = status || '';
+    if (prTopLabelEl) {
+      prTopLabelEl.textContent = status === 'approved' ? 'PR · Approved'
+        : status === 'merged' ? 'PR · Merged'
+        : status === 'changes_requested' ? 'PR · Changes'
+        : 'Open PR';
+    }
+    if (prBadgeEl) {
+      prBadgeEl.textContent = status === 'approved' ? 'OK'
+        : status === 'merged' ? 'Merged'
+        : status === 'changes_requested' ? 'Revise'
+        : '0';
+      prBadgeEl.classList.toggle('is-pass', status === 'approved' || status === 'merged');
+    }
+  }
+
+  function renderPrDiff(filesChanged) {
+    if (!prDiffViewEl) return;
+    prDiffViewEl.innerHTML = '';
+    if (!Array.isArray(filesChanged) || filesChanged.length === 0) {
+      prDiffViewEl.innerHTML = '<p class="dx-ws-pr-note">No file changes recorded.</p>';
+      return;
+    }
+
+    const inlineByLoc = new Map();
+    if (prData && Array.isArray(prData.comments)) {
+      prData.comments.forEach(c => {
+        if (c.commentKind === 'inline' && !c.isResolved && c.filePath && c.lineNumber) {
+          const key = `${c.filePath}:${c.lineNumber}`;
+          if (!inlineByLoc.has(key)) inlineByLoc.set(key, []);
+          inlineByLoc.get(key).push(c);
+        }
+      });
+    }
+
+    filesChanged.forEach(file => {
+      const card = document.createElement('div');
+      card.className = 'dx-ws-pr-diff-file';
+
+      const head = document.createElement('div');
+      head.className = 'dx-ws-pr-diff-head';
+      const pathSpan = document.createElement('span');
+      pathSpan.className = 'dx-mono';
+      pathSpan.textContent = file.filePath;
+      const statsSpan = document.createElement('span');
+      statsSpan.className = 'dx-mono dx-ws-pr-diff-stats';
+      statsSpan.textContent = `+${file.addedLines} -${file.removedLines}`;
+      head.appendChild(pathSpan);
+      head.appendChild(statsSpan);
+      card.appendChild(head);
+
+      const pre = document.createElement('div');
+      pre.className = 'dx-ws-pr-diff-lines dx-mono';
+      (file.lines || []).forEach(line => {
+        const row = document.createElement('div');
+        row.className = `dx-ws-pr-diff-line is-${line.type}`;
+        const num = document.createElement('span');
+        num.className = 'dx-ws-pr-diff-num';
+        num.textContent = line.newLine != null ? String(line.newLine) : (line.oldLine != null ? String(line.oldLine) : '');
+        const prefix = document.createElement('span');
+        prefix.className = 'dx-ws-pr-diff-pfx';
+        prefix.textContent = line.type === 'add' ? '+' : (line.type === 'del' ? '-' : ' ');
+        const text = document.createElement('span');
+        text.className = 'dx-ws-pr-diff-txt';
+        text.textContent = line.text || '';
+        row.appendChild(num);
+        row.appendChild(prefix);
+        row.appendChild(text);
+        pre.appendChild(row);
+
+        const comments = line.newLine != null ? inlineByLoc.get(`${file.filePath}:${line.newLine}`) : null;
+        if (comments) {
+          comments.forEach(c => {
+            const note = document.createElement('div');
+            note.className = `dx-ws-pr-inline-anchor is-${c.severity || 'suggestion'}`;
+            const strong = document.createElement('strong');
+            strong.textContent = `${c.authorName}: `;
+            note.appendChild(strong);
+            note.append(c.body);
+            pre.appendChild(note);
+          });
+        }
+      });
+      card.appendChild(pre);
+      prDiffViewEl.appendChild(card);
+    });
+  }
+
+  function renderPullRequest(pr) {
+    prData = pr;
+    if (!pr) {
+      updatePrBadges(null);
+      if (prOpenViewEl) prOpenViewEl.hidden = false;
+      if (prActiveViewEl) prActiveViewEl.hidden = true;
+      return;
+    }
+
+    updatePrBadges(pr.status);
+    if (prOpenViewEl) prOpenViewEl.hidden = true;
+    if (prActiveViewEl) prActiveViewEl.hidden = false;
+
+    if (prHeaderEl) {
+      const statusLabel = pr.status === 'merged' ? 'Merged'
+        : pr.status === 'approved' ? 'Approved'
+        : 'Changes requested';
+      const statusDotClass = pr.status === 'merged' ? 'is-merged'
+        : pr.status === 'approved' ? 'is-approved'
+        : 'is-changes_requested';
+
+      prHeaderEl.innerHTML = '';
+
+      const title = document.createElement('h3');
+      title.className = 'dx-ws-pr-title';
+      title.textContent = pr.title;
+
+      const statusRow = document.createElement('div');
+      statusRow.className = 'dx-ws-pr-status-row';
+
+      const statusEl = document.createElement('span');
+      statusEl.className = `dx-ws-pr-status ${statusDotClass}`;
+      statusEl.innerHTML = `<span class="dx-ws-pr-status-dot" aria-hidden="true"></span><span>${statusLabel}</span>`;
+
+      const branch = document.createElement('span');
+      branch.className = 'dx-ws-pr-branch-inline dx-mono';
+      branch.innerHTML = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="4" cy="3.5" r="1.5" stroke="currentColor" stroke-width="1.3"/><circle cx="4" cy="12.5" r="1.5" stroke="currentColor" stroke-width="1.3"/><circle cx="12" cy="5.5" r="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M4 5v6M12 7c0 2.5-2 3.5-8 3.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg><span></span>`;
+      branch.querySelector('span').textContent = `${pr.sourceBranch} → ${pr.targetBranch}`;
+
+      statusRow.appendChild(statusEl);
+      statusRow.appendChild(branch);
+
+      const metaRow = document.createElement('div');
+      metaRow.className = 'dx-ws-pr-meta-row';
+      const metaParts = [`PR #${pr.prNumber}`, `Push #${pr.pushCount}`];
+      if (pr.xpReward) metaParts.push(`${pr.xpReward} XP`);
+      metaRow.textContent = metaParts.join(' · ');
+
+      prHeaderEl.appendChild(title);
+      prHeaderEl.appendChild(statusRow);
+      prHeaderEl.appendChild(metaRow);
+    }
+
+    const prCiBarEl = document.getElementById('ws-pr-ci-bar');
+    if (prCiBarEl) {
+      const total = pr.headTotalTests || 0;
+      const passed = pr.headPassedTests || 0;
+      const failed = Math.max(0, total - passed);
+      const ciPassed = pr.headCompiled && total > 0 && passed === total;
+
+      prCiBarEl.hidden = false;
+      prCiBarEl.className = `dx-ws-pr-ci-bar${ciPassed ? ' is-pass' : ' is-fail'}`;
+      prCiBarEl.innerHTML = '';
+
+      const details = document.createElement('details');
+      details.className = 'dx-ws-pr-ci-details';
+
+      const summary = document.createElement('summary');
+      summary.className = 'dx-ws-pr-ci-summary';
+
+      const iconHtml = ciPassed
+        ? '<svg class="dx-ws-pr-ci-ico is-pass" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+        : '<svg class="dx-ws-pr-ci-ico is-fail" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4.5 4.5L11.5 11.5M11.5 4.5L4.5 11.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+
+      const labelSpan = document.createElement('span');
+      labelSpan.className = 'dx-ws-pr-ci-label';
+      labelSpan.textContent = !pr.headCompiled
+        ? 'Build failed'
+        : `${passed}/${total} checks passing`;
+
+      const bar = document.createElement('span');
+      bar.className = 'dx-ws-pr-ci-bar-track';
+      bar.setAttribute('aria-hidden', 'true');
+      const segCount = total > 0 ? total : 1;
+      for (let i = 0; i < segCount; i++) {
+        const seg = document.createElement('span');
+        seg.className = `dx-ws-pr-ci-seg${!pr.headCompiled ? ' is-fail' : i < passed ? ' is-pass' : ' is-fail'}`;
+        bar.appendChild(seg);
+      }
+
+      summary.innerHTML = iconHtml;
+      summary.appendChild(labelSpan);
+      summary.appendChild(bar);
+      details.appendChild(summary);
+
+      const detailBody = document.createElement('div');
+      detailBody.className = 'dx-ws-pr-ci-body';
+      if (!pr.headCompiled) {
+        detailBody.textContent = 'Build failed to compile. Check the console output and push again.';
+      } else if (failed > 0) {
+        detailBody.textContent = `${failed} test${failed === 1 ? '' : 's'} failing. Open the Tests tab to inspect the failing assertion.`;
+      } else {
+        detailBody.textContent = 'All automated checks passed on the latest push.';
+      }
+      details.appendChild(detailBody);
+      prCiBarEl.appendChild(details);
+
+      const testBadgeEl = document.getElementById('ws-test-badge');
+      if (testBadgeEl && total > 0) {
+        testBadgeEl.textContent = `${passed}/${total}`;
+        testBadgeEl.classList.toggle('is-pass', ciPassed);
+      }
+    }
+
+    if (prPushBtn) {
+      prPushBtn.hidden = !pr.canPush;
+      prPushBtn.disabled = !pr.canPush;
+      prPushBtn.textContent = 'Push latest code';
+      prPushBtn.classList.add('dx-ws-pr-action-btn--primary');
+    }
+    if (prMergeBtn) {
+      prMergeBtn.hidden = pr.status === 'merged';
+      prMergeBtn.disabled = !pr.canMerge;
+      prMergeBtn.textContent = 'Merge pull request';
+      prMergeBtn.title = pr.canMerge ? 'Merge this pull request' : 'Resolve failing checks and get approval to merge.';
+    }
+    if (prCommentFormEl) {
+      prCommentFormEl.hidden = pr.status === 'merged';
+      const commentInput = document.getElementById('ws-pr-comment-input');
+      const commentSubmit = document.getElementById('ws-pr-comment-submit');
+      if (commentInput && commentSubmit) {
+        commentSubmit.disabled = !commentInput.value.trim();
+        if (!commentInput.dataset.prBound) {
+          commentInput.dataset.prBound = '1';
+          commentInput.addEventListener('input', () => {
+            commentSubmit.disabled = !commentInput.value.trim();
+          });
+        }
+      }
+    }
+
+    if (prCommentsEl) {
+      prCommentsEl.innerHTML = '';
+      const seenReviews = new Set();
+      const visibleComments = (pr.comments || []).filter(c => {
+        if (c.authorRole === 'qa_tester' && c.commentKind === 'review_summary') {
+          return false;
+        }
+        if (c.commentKind === 'review_summary') {
+          const key = `${c.authorName || ''}|${c.verdict || ''}|${(c.body || '').trim()}`;
+          if (seenReviews.has(key)) return false;
+          seenReviews.add(key);
+        }
+        return true;
+      });
+
+      visibleComments.forEach(c => {
+        const card = document.createElement('article');
+        card.className = `dx-ws-pr-comment is-${c.authorRole}${c.isResolved ? ' is-resolved' : ''}`;
+
+        const avatar = document.createElement('div');
+        avatar.className = 'dx-ws-pr-avatar';
+        avatar.setAttribute('aria-hidden', 'true');
+        const parts = (c.authorName || '?').trim().split(/\s+/);
+        avatar.textContent = (parts.length >= 2 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0] || '?').slice(0, 2)).toUpperCase();
+
+        const main = document.createElement('div');
+        main.className = 'dx-ws-pr-comment-main';
+
+        const head = document.createElement('div');
+        head.className = 'dx-ws-pr-comment-head';
+
+        const headLeft = document.createElement('div');
+        headLeft.className = 'dx-ws-pr-comment-author';
+        const author = document.createElement('span');
+        author.className = 'dx-ws-pr-comment-name';
+        author.textContent = c.authorName;
+        const role = document.createElement('span');
+        role.className = 'dx-ws-pr-comment-role';
+        role.textContent = c.authorTitle;
+        headLeft.appendChild(author);
+        if (c.authorTitle) headLeft.appendChild(role);
+
+        if (c.verdict === 'changes_requested') {
+          const verdictEl = document.createElement('span');
+          verdictEl.className = 'dx-ws-pr-comment-verdict is-changes';
+          verdictEl.innerHTML = '<svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5.5" stroke="currentColor" stroke-width="1.4"/><path d="M8 5v3.5M8 11h.01" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><span>requested changes</span>';
+          headLeft.appendChild(verdictEl);
+        } else if (c.verdict === 'approved') {
+          const verdictEl = document.createElement('span');
+          verdictEl.className = 'dx-ws-pr-comment-verdict is-approved';
+          verdictEl.innerHTML = '<svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>approved</span>';
+          headLeft.appendChild(verdictEl);
+        }
+
+        if (c.createdAt) {
+          const timeEl = document.createElement('span');
+          timeEl.className = 'dx-ws-pr-comment-time';
+          try {
+            const d = new Date(c.createdAt);
+            if (!isNaN(d.getTime())) {
+              timeEl.textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            }
+          } catch { /* ignore invalid date */ }
+          if (timeEl.textContent) headLeft.appendChild(timeEl);
+        }
+        head.appendChild(headLeft);
+
+        if (c.isResolved) {
+          const resTag = document.createElement('span');
+          resTag.className = 'dx-ws-pr-tag';
+          resTag.textContent = 'Resolved';
+          head.appendChild(resTag);
+        } else if (c.severity === 'blocking' && c.commentKind === 'inline') {
+          const blkTag = document.createElement('span');
+          blkTag.className = 'dx-ws-pr-tag is-blocking';
+          blkTag.textContent = 'Blocking';
+          head.appendChild(blkTag);
+        }
+        main.appendChild(head);
+
+        const bodyWrap = document.createElement('div');
+        bodyWrap.className = 'dx-ws-pr-comment-content';
+
+        if (c.filePath) {
+          const locBtn = document.createElement('button');
+          locBtn.type = 'button';
+          locBtn.className = 'dx-mono dx-ws-pr-loc';
+          locBtn.textContent = c.lineNumber ? `${c.filePath}:${c.lineNumber}` : c.filePath;
+          locBtn.addEventListener('click', () => {
+            if (fileState.has(c.filePath)) {
+              selectFile(c.filePath, c.lineNumber || 1, 1);
+            }
+          });
+          bodyWrap.appendChild(locBtn);
+        }
+
+        if (c.codeSnippet) {
+          const code = document.createElement('pre');
+          code.className = 'dx-mono dx-ws-pr-snippet';
+          code.textContent = c.codeSnippet;
+          bodyWrap.appendChild(code);
+        }
+
+        const body = document.createElement('p');
+        body.className = 'dx-ws-pr-comment-body';
+        let bodyText = c.body || '';
+        if (c.authorRole === 'tech_lead' && c.commentKind === 'review_summary') {
+          bodyText = bodyText
+            .replace(/\b\d+\/\d+\s+(?:unit\s+)?tests?\s+passing\b[.,:;—–-]?\s*/gi, '')
+            .replace(/\s{2,}/g, ' ')
+            .trim() || bodyText;
+        }
+        body.textContent = bodyText;
+        bodyWrap.appendChild(body);
+
+        main.appendChild(bodyWrap);
+        card.appendChild(avatar);
+        card.appendChild(main);
+        prCommentsEl.appendChild(card);
+      });
+    }
+
+    renderPrDiff(pr.filesChanged);
+  }
+
+  async function loadPullRequestState() {
+    setPrError('');
+    try {
+      const res = await window.dx.api('GET', prEndpoint);
+      if (!res.ok || !res.data) {
+        setPrError((res.data && res.data.error) || 'Failed to load pull request state.');
+        return;
+      }
+      prLoaded = true;
+      if (prDefaultBranchEl) prDefaultBranchEl.textContent = res.data.defaultSourceBranch || 'fix/branch';
+      if (prTitleInputEl && !prTitleInputEl.value) prTitleInputEl.value = res.data.defaultTitle || '';
+      renderPullRequest(res.data.pullRequest || null);
+    } catch {
+      setPrError('Network error while loading pull request state.');
+    }
+  }
+
+  async function submitOpenOrPushPr(title, description) {
+    setPrError('');
+    if (hasUnsavedChanges() || retryAttempt > 0) {
+      void saveNow();
+    }
+    const targetBtn = prData ? prPushBtn : prOpenSubmitBtn;
+    if (targetBtn) targetBtn.disabled = true;
+    const origLabel = targetBtn ? targetBtn.textContent : '';
+    if (targetBtn) targetBtn.textContent = prData ? 'Pushing & reviewing...' : 'Opening PR...';
+
+    try {
+      const res = await window.dx.api('POST', prEndpoint, {
+        title: title || null,
+        description: description || null,
+        files: collectSubmittedFiles()
+      });
+      if (!res.ok || !res.data) {
+        setPrError((res.data && res.data.error) || 'Failed to update pull request.');
+        return;
+      }
+      prLoaded = true;
+      renderPullRequest(res.data.pullRequest);
+      if (res.data.submissionHistory && typeof renderHistoryList === 'function') {
+        renderHistoryList(res.data.submissionHistory);
+      }
+      if (res.data.teamUpdate) {
+        handleTeamUpdateNudge(res.data.teamUpdate);
+      }
+      showToast(
+        res.data.pullRequest.status === 'approved'
+          ? 'PR approved and ready to merge!'
+          : 'PR updated — review requested changes.',
+        res.data.pullRequest.status === 'approved');
+    } catch {
+      setPrError('Network error while updating pull request.');
+    } finally {
+      if (targetBtn) {
+        targetBtn.disabled = false;
+        targetBtn.textContent = origLabel;
+      }
+    }
+  }
+
+  if (prTopBtn) {
+    prTopBtn.addEventListener('click', () => {
+      setLeftPaneOpen(true);
+      switchLeftTab('pr');
+    });
+  }
+
+  prSubtabBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.prSubtab;
+      prSubtabBtns.forEach(b => b.classList.toggle('is-active', b === btn));
+      if (prReviewViewEl) prReviewViewEl.hidden = target !== 'review';
+      if (prDiffViewEl) prDiffViewEl.hidden = target !== 'diff';
+    });
+  });
+
+  if (prOpenFormEl) {
+    prOpenFormEl.addEventListener('submit', e => {
+      e.preventDefault();
+      void submitOpenOrPushPr(
+        prTitleInputEl ? prTitleInputEl.value : '',
+        prDescInputEl ? prDescInputEl.value : '');
+    });
+  }
+
+  if (prPushBtn) {
+    prPushBtn.addEventListener('click', () => {
+      void submitOpenOrPushPr(null, null);
+    });
+  }
+
+  if (prMergeBtn) {
+    prMergeBtn.addEventListener('click', async () => {
+      setPrError('');
+      prMergeBtn.disabled = true;
+      const orig = prMergeBtn.textContent;
+      prMergeBtn.textContent = 'Merging...';
+      try {
+        const res = await window.dx.api('POST', `${prEndpoint}/merge`);
+        if (!res.ok || !res.data) {
+          setPrError((res.data && res.data.error) || 'Failed to merge pull request.');
+          prMergeBtn.disabled = false;
+          prMergeBtn.textContent = orig;
+          return;
+        }
+        renderPullRequest(res.data.pullRequest);
+        if (res.data.teamUpdate) {
+          handleTeamUpdateNudge(res.data.teamUpdate);
+        }
+        showToast(`PR merged! +${res.data.pullRequest.xpReward} XP awarded.`, true);
+      } catch {
+        setPrError('Network error while merging pull request.');
+        prMergeBtn.disabled = false;
+        prMergeBtn.textContent = orig;
+      }
+    });
+  }
+
+  if (prCommentFormEl) {
+    prCommentFormEl.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!prCommentInputEl || !prCommentSubmitBtn) return;
+      const body = prCommentInputEl.value.trim();
+      if (body.length < 2) {
+        setPrError('Comment must be at least 2 characters.');
+        return;
+      }
+      setPrError('');
+      prCommentSubmitBtn.disabled = true;
+      try {
+        const res = await window.dx.api('POST', `${prEndpoint}/comments`, { body });
+        if (!res.ok || !res.data) {
+          setPrError((res.data && res.data.error) || 'Failed to post comment.');
+          return;
+        }
+        prCommentInputEl.value = '';
+        renderPullRequest(res.data.pullRequest);
+      } catch {
+        setPrError('Network error while posting comment.');
+      } finally {
+        prCommentSubmitBtn.disabled = false;
       }
     });
   }

@@ -262,3 +262,69 @@ CREATE TRIGGER trg_task_submissions_updated_at
   BEFORE UPDATE ON public.task_submissions
   FOR EACH ROW
   EXECUTE FUNCTION public.set_updated_at();
+
+CREATE TABLE IF NOT EXISTS public.simulated_pull_requests (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
+  scenario_id UUID NOT NULL REFERENCES public.scenarios(id) ON DELETE CASCADE,
+  enrollment_id UUID REFERENCES public.simulation_enrollments(id) ON DELETE SET NULL,
+  head_submission_id UUID NOT NULL REFERENCES public.task_submissions(id) ON DELETE CASCADE,
+  pr_number INTEGER NOT NULL DEFAULT 1,
+  source_branch TEXT NOT NULL,
+  target_branch TEXT NOT NULL DEFAULT 'main',
+  title TEXT NOT NULL,
+  description TEXT,
+  status TEXT NOT NULL,
+  push_count INTEGER NOT NULL DEFAULT 1,
+  merged_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT simulated_pull_requests_user_scenario_key UNIQUE (user_id, scenario_id),
+  CONSTRAINT simulated_pull_requests_status_check CHECK (
+    status IN ('changes_requested', 'approved', 'merged')
+  ),
+  CONSTRAINT simulated_pull_requests_push_count_positive CHECK (push_count >= 1)
+);
+
+CREATE INDEX IF NOT EXISTS idx_simulated_pull_requests_scenario_id
+  ON public.simulated_pull_requests (scenario_id);
+
+DROP TRIGGER IF EXISTS trg_simulated_pull_requests_updated_at ON public.simulated_pull_requests;
+CREATE TRIGGER trg_simulated_pull_requests_updated_at
+  BEFORE UPDATE ON public.simulated_pull_requests
+  FOR EACH ROW
+  EXECUTE FUNCTION public.set_updated_at();
+
+CREATE TABLE IF NOT EXISTS public.pull_request_comments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  pull_request_id UUID NOT NULL REFERENCES public.simulated_pull_requests(id) ON DELETE CASCADE,
+  submission_id UUID REFERENCES public.task_submissions(id) ON DELETE SET NULL,
+  parent_comment_id UUID REFERENCES public.pull_request_comments(id) ON DELETE CASCADE,
+  author_role TEXT NOT NULL,
+  author_name TEXT NOT NULL,
+  author_title TEXT NOT NULL,
+  comment_kind TEXT NOT NULL,
+  verdict TEXT,
+  severity TEXT,
+  file_path TEXT,
+  line_number INTEGER,
+  code_snippet TEXT,
+  body TEXT NOT NULL,
+  is_resolved BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT pull_request_comments_kind_check CHECK (
+    comment_kind IN ('review_summary', 'inline', 'reply')
+  ),
+  CONSTRAINT pull_request_comments_author_role_check CHECK (
+    author_role IN ('tech_lead', 'qa_tester', 'project_manager', 'learner')
+  ),
+  CONSTRAINT pull_request_comments_verdict_check CHECK (
+    verdict IS NULL OR verdict IN ('approved', 'changes_requested', 'commented')
+  ),
+  CONSTRAINT pull_request_comments_severity_check CHECK (
+    severity IS NULL OR severity IN ('blocking', 'suggestion', 'praise')
+  )
+);
+
+CREATE INDEX IF NOT EXISTS idx_pull_request_comments_pr_created
+  ON public.pull_request_comments (pull_request_id, created_at);
