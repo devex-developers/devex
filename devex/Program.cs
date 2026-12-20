@@ -61,6 +61,7 @@ builder.Services.AddScoped<ScenarioService>();
 builder.Services.AddScoped<EnrollmentService>();
 builder.Services.AddScoped<WorkspaceDraftService>();
 builder.Services.AddScoped<TeamFeedService>();
+builder.Services.AddScoped<LearnerProgressService>();
 builder.Services.AddScoped<TaskSubmissionService>();
 builder.Services.AddScoped<PullRequestService>();
 

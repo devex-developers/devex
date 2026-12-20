@@ -6,39 +6,47 @@ using Microsoft.AspNetCore.Mvc;
 namespace devex.Controllers;
 
 /// <summary>
-/// Dashboard Team Collaboration Hub page (/dashboard).
+/// Learner Dashboard (/dashboard) with Overview &amp; Results (FR-32), Team Collaboration Hub,
+/// and dedicated completed simulation result drill-down views (/dashboard/results/{code}, FR-33).
 /// </summary>
 [Route("dashboard")]
 public sealed class DashboardController : Controller
 {
+    private readonly LearnerProgressService _progressService;
     private readonly TeamFeedService _teamFeed;
 
-    public DashboardController(TeamFeedService teamFeed)
+    public DashboardController(LearnerProgressService progressService, TeamFeedService teamFeed)
     {
+        _progressService = progressService;
         _teamFeed = teamFeed;
     }
 
     [HttpGet("")]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-    public async Task<IActionResult> Index([FromQuery] string? scenario, CancellationToken ct)
+    public async Task<IActionResult> Index(
+        [FromQuery] string? tab,
+        [FromQuery] string? scenario,
+        CancellationToken ct)
     {
         var auth = HttpContext.GetDevExAuth();
-        if (auth is null)
+        if (auth is null || !Guid.TryParse(auth.User.Id, out var userId))
         {
             return Redirect("/auth/sign-in?returnUrl=%2Fdashboard");
         }
 
-        if (!Guid.TryParse(auth.User.Id, out var userId))
-        {
-            return Redirect("/auth/sign-in?returnUrl=%2Fdashboard");
-        }
-
+        // EF Core DbContext is not thread-safe for concurrent operations on the same scoped instance; run sequentially.
+        var progress = await _progressService.GetDashboardProgressAsync(userId, ct);
         var hub = await _teamFeed.GetDashboardHubAsync(
             userId,
             scenario,
             personaFilter: null,
             unreadOnly: false,
             ct);
+
+        var activeTab = string.Equals(tab, "feed", StringComparison.OrdinalIgnoreCase)
+                        || !string.IsNullOrWhiteSpace(scenario)
+            ? "feed"
+            : "overview";
 
         var roleLabel = auth.Profile.Role switch
         {
@@ -48,13 +56,45 @@ public sealed class DashboardController : Controller
         };
 
         var initials = TeamEventScriptCatalog.ComputeInitials(auth.Profile.DisplayName);
+        var isLearner = string.Equals(auth.Profile.Role, UserRoles.Learner, StringComparison.Ordinal);
 
         var vm = new DashboardViewModel(
+            progress,
             hub,
+            activeTab,
             auth.Profile.DisplayName,
             roleLabel,
             initials,
-            string.Equals(auth.Profile.Role, UserRoles.Learner, StringComparison.Ordinal));
+            CanPostReports: isLearner,
+            CanManageEnrollments: isLearner);
+
+        return View(vm);
+    }
+
+    [HttpGet("results/{code}")]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public async Task<IActionResult> Result(
+        string code,
+        [FromQuery] Guid? attempt,
+        CancellationToken ct)
+    {
+        var auth = HttpContext.GetDevExAuth();
+        if (auth is null || !Guid.TryParse(auth.User.Id, out var userId))
+        {
+            var returnUrl = Uri.EscapeDataString($"/dashboard/results/{code}");
+            return Redirect($"/auth/sign-in?returnUrl={returnUrl}");
+        }
+
+        var lookup = await _progressService.GetCompletedSimulationResultAsync(userId, code, attempt, ct);
+        var initials = TeamEventScriptCatalog.ComputeInitials(auth.Profile.DisplayName);
+
+        var vm = new CompletedSimulationResultViewModel(
+            lookup.Status,
+            lookup.Result,
+            lookup.ScenarioCode ?? code,
+            lookup.ScenarioTitle,
+            auth.Profile.DisplayName,
+            initials);
 
         return View(vm);
     }

@@ -95,8 +95,11 @@ public sealed record TeamFeedActionResult<T>(
     T? Data = default);
 
 public sealed record DashboardViewModel(
+    LearnerProgressDashboardDto Progress,
     TeamFeedHubResponse Hub,
+    string ActiveTab,
     string PlayerName,
     string PlayerRole,
     string PlayerInitials,
-    bool CanPostReports);
+    bool CanPostReports,
+    bool CanManageEnrollments);

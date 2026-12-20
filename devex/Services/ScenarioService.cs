@@ -146,7 +146,16 @@ public sealed class ScenarioService
             mapped = mapped.Where(s => MatchesSearch(s, term));
         }
 
-        var scenarios = mapped.ToList();
+        var scenarios = mapped
+            .OrderBy(s => s.Enrollment?.Status switch
+            {
+                "active" => 0,
+                "paused" => 1,
+                "completed" => 3,
+                _ => 2
+            })
+            .ThenBy(s => s.Code, StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
         return new ScenarioCatalogResponse(
             scenarios,

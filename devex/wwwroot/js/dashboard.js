@@ -9,16 +9,33 @@
     return;
   }
 
-  const statActiveEl = document.getElementById('dash-stat-active');
-  const statPausedEl = document.getElementById('dash-stat-paused');
-  const statUnreadEl = document.getElementById('dash-stat-unread');
-  const statReportsEl = document.getElementById('dash-stat-reports');
-  const statXpEl = document.getElementById('dash-stat-xp');
+  // Hero progress KPI elements
+  const statInProgressEl = document.getElementById('dash-stat-inprogress');
+  const statActivePausedEl = document.getElementById('dash-stat-active-paused');
   const statCompletedEl = document.getElementById('dash-stat-completed');
+  const statCompletionRateEl = document.getElementById('dash-stat-completion-rate');
+  const statAvgScoreEl = document.getElementById('dash-stat-avgscore');
+  const statAvgScoreSubEl = document.getElementById('dash-stat-avgscore-sub');
+  const statXpEl = document.getElementById('dash-stat-xp');
+  const statXpSubEl = document.getElementById('dash-stat-xp-sub');
   const heroWorkspaceCtaEl = document.getElementById('dash-hero-workspace-cta');
 
+  // Top-level tabs
+  const tabBtns = Array.from(document.querySelectorAll('[data-dash-tab]'));
+  const overviewPanel = document.getElementById('dash-panel-overview');
+  const feedPanel = document.getElementById('dash-panel-feed');
+  const tabUnreadBadge = document.getElementById('dash-tab-unread');
+
+  // Overview controls
+  const inProgressFilterBtns = Array.from(document.querySelectorAll('[data-inprogress-filter]'));
+  const inProgressGridEl = document.getElementById('ov-inprogress-grid');
+  const completedSortBtns = Array.from(document.querySelectorAll('[data-completed-sort]'));
+  const completedListEl = document.getElementById('ov-completed-list');
+
+  // Team Feed elements
   const channelListEl = document.getElementById('dash-channel-list');
   const rosterListEl = document.getElementById('dash-roster-list');
+  const feedWsLinkEl = document.getElementById('dash-feed-ws-link');
 
   const activeCompanyEl = document.getElementById('dash-active-company');
   const markReadBtn = document.getElementById('dash-mark-read-btn');
@@ -38,6 +55,8 @@
   const toggleBlockersBtn = document.getElementById('dash-toggle-blockers');
   const submitBtn = document.getElementById('dash-submit-btn');
 
+  let activeTab = state.activeTab === 'feed' ? 'feed' : 'overview';
+  let activeInProgressFilter = 'all';
   let activeFilter = 'all';
   let autoReadTimer = null;
   let typingTimer = null;
@@ -51,6 +70,16 @@
     ready_for_review: 'Summarize your implementation and confirm your unit test results...'
   };
 
+  function formatDuration(totalSeconds) {
+    const secs = Math.max(0, Number(totalSeconds) || 0);
+    if (secs < 60) return '< 1m';
+    const totalMinutes = Math.floor(secs / 60);
+    if (totalMinutes < 60) return `${totalMinutes}m`;
+    const hours = Math.floor(totalMinutes / 60);
+    const mins = totalMinutes % 60;
+    return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+  }
+
   function getSelectedChannel() {
     if (!Array.isArray(state.channels)) return null;
     return state.channels.find(c => c.scenarioCode === state.selectedScenarioCode) || state.channels[0] || null;
@@ -61,16 +90,221 @@
     if (typeof window.dx.setNavUnreadCount === 'function') {
       window.dx.setNavUnreadCount(unread);
     }
+    if (tabUnreadBadge) {
+      tabUnreadBadge.textContent = unread > 99 ? '99+' : String(unread);
+      tabUnreadBadge.hidden = unread <= 0;
+    }
   }
 
+  function renderProgressMetrics() {
+    const prog = state.progress && state.progress.overview;
+    if (!prog) return;
+
+    if (statInProgressEl) statInProgressEl.textContent = String(prog.inProgressCount || 0);
+    if (statActivePausedEl) {
+      const a = prog.activeCount || 0;
+      const p = prog.pausedCount || 0;
+      statActivePausedEl.textContent = a === 0 && p === 0
+        ? 'None started'
+        : p === 0
+          ? `${a} active`
+          : a === 0
+            ? `${p} paused`
+            : `${a} active · ${p} paused`;
+    }
+    if (statCompletedEl) statCompletedEl.textContent = String(prog.completedCount || 0);
+    if (statCompletionRateEl) {
+      statCompletionRateEl.textContent = `of ${prog.totalPublishedScenarios || 0} · ${prog.completionRatePercent || 0}%`;
+    }
+
+    const useCompletedAvg = (prog.completedCount || 0) > 0 && typeof prog.completedAverageScore === 'number';
+    const avgVal = useCompletedAvg ? prog.completedAverageScore : prog.overallAverageScore;
+    if (statAvgScoreEl) {
+      statAvgScoreEl.textContent = typeof avgVal === 'number' ? `${Math.round(avgVal)}%` : '—';
+    }
+    if (statAvgScoreSubEl) {
+      statAvgScoreSubEl.textContent = useCompletedAvg
+        ? `Across ${prog.completedCount} completed`
+        : typeof prog.overallAverageScore === 'number'
+          ? 'Across active attempts'
+          : 'No submissions yet';
+    }
+
+    const xp = prog.earnedXp || 0;
+    const lvl = 1 + Math.floor(xp / 500);
+    const subs = prog.totalSubmissions || 0;
+    if (statXpEl) statXpEl.textContent = String(xp);
+    if (statXpSubEl) {
+      statXpSubEl.textContent = `LVL ${lvl} · ${subs} ${subs === 1 ? 'submission' : 'submissions'}`;
+    }
+
+    const primaryActive = Array.isArray(state.progress.inProgressSimulations)
+      ? state.progress.inProgressSimulations[0]
+      : null;
+    if (heroWorkspaceCtaEl && primaryActive) {
+      heroWorkspaceCtaEl.href = `/simulations/${encodeURIComponent(primaryActive.scenarioCode)}/workspace`;
+      heroWorkspaceCtaEl.textContent = primaryActive.enrollmentStatus === 'paused'
+        ? `Resume ${primaryActive.ticketId} →`
+        : `Continue ${primaryActive.ticketId} →`;
+    }
+  }
+
+  function setActiveTab(nextTab, syncUrl) {
+    const resolved = nextTab === 'feed' ? 'feed' : 'overview';
+    activeTab = resolved;
+
+    tabBtns.forEach(btn => {
+      const isSelected = btn.dataset.dashTab === resolved;
+      btn.classList.toggle('is-active', isSelected);
+      btn.setAttribute('aria-selected', String(isSelected));
+    });
+
+    if (overviewPanel) overviewPanel.hidden = resolved !== 'overview';
+    if (feedPanel) feedPanel.hidden = resolved !== 'feed';
+
+    if (syncUrl) {
+      const url = new URL(window.location.href);
+      if (resolved === 'feed') {
+        url.searchParams.set('tab', 'feed');
+      } else {
+        url.searchParams.delete('tab');
+        url.searchParams.delete('scenario');
+      }
+      window.history.replaceState({}, '', url.toString());
+    }
+
+    if (resolved === 'feed' && state.selectedScenarioCode) {
+      scheduleHybridAutoRead(state.selectedScenarioCode);
+    } else {
+      cancelHybridAutoRead();
+    }
+  }
+
+  function applyInProgressFilter() {
+    if (!inProgressGridEl) return;
+    Array.from(inProgressGridEl.querySelectorAll('[data-sim-status]')).forEach(card => {
+      const status = card.dataset.simStatus;
+      card.hidden = activeInProgressFilter !== 'all' && status !== activeInProgressFilter;
+    });
+  }
+
+  function sortCompletedRows(mode) {
+    if (!completedListEl) return;
+    const rows = Array.from(completedListEl.querySelectorAll('.dx-res-row'));
+    rows.sort((a, b) => {
+      if (mode === 'score') {
+        const diff = Number(b.dataset.bestScore || -1) - Number(a.dataset.bestScore || -1);
+        if (diff !== 0) return diff;
+      }
+      return Number(b.dataset.completedAt || 0) - Number(a.dataset.completedAt || 0);
+    });
+    rows.forEach(row => completedListEl.appendChild(row));
+  }
+
+  function showCardToggleError(card, message) {
+    if (!card) return;
+    let errEl = card.querySelector('.dx-prog-error');
+    if (!errEl) {
+      errEl = document.createElement('p');
+      errEl.className = 'dx-form-error dx-prog-error';
+      errEl.setAttribute('role', 'alert');
+      errEl.style.marginTop = '8px';
+      errEl.style.marginBottom = '0';
+      card.appendChild(errEl);
+    }
+    errEl.textContent = message;
+  }
+
+  function clearCardToggleError(card) {
+    const errEl = card && card.querySelector('.dx-prog-error');
+    if (errEl) errEl.remove();
+  }
+
+  async function toggleEnrollmentPauseResume(btn) {
+    const code = btn.dataset.enrollmentToggle;
+    const action = btn.dataset.nextAction;
+    if (!code || (action !== 'pause' && action !== 'resume')) return;
+
+    const card = btn.closest('.dx-prog-card');
+    clearCardToggleError(card);
+    window.dx.setBusy(btn, true, action === 'pause' ? 'Pausing...' : 'Resuming...');
+    try {
+      const res = await window.dx.api('POST', `/api/enrollments/${encodeURIComponent(code)}/${action}`);
+      if (!res.ok) {
+        window.dx.setBusy(btn, false);
+        showCardToggleError(card, (res.data && res.data.error) || `Unable to ${action} simulation. Please try again.`);
+        return;
+      }
+
+      const nextStatus = action === 'pause' ? 'paused' : 'active';
+      if (card) {
+        card.dataset.simStatus = nextStatus;
+        card.classList.toggle('dx-prog-card--active', nextStatus === 'active');
+        card.classList.toggle('dx-prog-card--paused', nextStatus === 'paused');
+        const statusPill = card.querySelector('.dx-st');
+        if (statusPill) {
+          statusPill.className = `dx-st dx-st--${nextStatus}`;
+          statusPill.textContent = nextStatus === 'paused' ? 'Paused' : 'Active';
+        }
+      }
+
+      btn.dataset.nextAction = nextStatus === 'paused' ? 'resume' : 'pause';
+      btn.disabled = false;
+      btn.textContent = nextStatus === 'paused' ? 'Resume' : 'Pause';
+
+      // Refresh aggregated metrics & unread team feed notifications from server
+      const [progRes, unreadRes] = await Promise.all([
+        window.dx.api('GET', '/api/dashboard/progress'),
+        window.dx.api('GET', '/api/team-feed/unread-count')
+      ]);
+
+      if (progRes.ok && progRes.data) {
+        state.progress = progRes.data;
+        renderProgressMetrics();
+        const updatedSim = (progRes.data.inProgressSimulations || []).find(s => s.scenarioCode === code);
+        if (updatedSim && card) {
+          const stageEl = card.querySelector('.dx-prog-stage');
+          const pctEl = card.querySelector('.dx-prog-pct');
+          const barFill = card.querySelector('.dx-prog-track i');
+          const barWrap = card.querySelector('.dx-prog-track');
+          if (stageEl) stageEl.textContent = updatedSim.currentStageLabel;
+          if (pctEl) pctEl.textContent = `${updatedSim.progressPercent}%`;
+          if (barFill) barFill.style.width = `${updatedSim.progressPercent}%`;
+          if (barWrap) barWrap.setAttribute('aria-valuenow', String(updatedSim.progressPercent));
+          const stats = card.querySelectorAll('.dx-prog-stats dd');
+          if (stats.length >= 4) {
+            stats[3].textContent = formatDuration(updatedSim.elapsedSeconds);
+          }
+        }
+      }
+      if (Array.isArray(state.channels)) {
+        const ch = state.channels.find(c => c.scenarioCode === code);
+        if (ch) {
+          ch.enrollmentStatus = nextStatus;
+          if (channelListEl) {
+            const chBtn = channelListEl.querySelector(`[data-channel-code="${CSS.escape(code)}"]`);
+            const chSt = chBtn && chBtn.querySelector('.dx-st');
+            if (chSt) {
+              chSt.className = `dx-st dx-st--${nextStatus}`;
+              chSt.textContent = nextStatus === 'paused' ? 'Paused' : 'Active';
+            }
+          }
+        }
+      }
+      if (unreadRes.ok && unreadRes.data && typeof unreadRes.data.unreadCount === 'number') {
+        if (!state.overview) state.overview = {};
+        state.overview.totalUnreadCount = unreadRes.data.unreadCount;
+        syncNavBadge();
+      }
+      applyInProgressFilter();
+    } catch {
+      window.dx.setBusy(btn, false);
+      showCardToggleError(card, `Network error while trying to ${action} simulation.`);
+    }
+  }
+
+  // Team Feed rendering
   function renderOverview() {
-    const ov = state.overview || {};
-    if (statActiveEl) statActiveEl.textContent = String(ov.activeCount || 0);
-    if (statPausedEl) statPausedEl.textContent = `${ov.pausedCount || 0} paused`;
-    if (statUnreadEl) statUnreadEl.textContent = String(ov.totalUnreadCount || 0);
-    if (statReportsEl) statReportsEl.textContent = String(ov.totalStatusReportsCount || 0);
-    if (statXpEl) statXpEl.textContent = String(ov.earnedXp || 0);
-    if (statCompletedEl) statCompletedEl.textContent = `${ov.completedCount || 0} completed`;
     syncNavBadge();
   }
 
@@ -95,9 +329,9 @@
   function renderRoster(ch) {
     if (!ch) return;
     const wsUrl = `/simulations/${encodeURIComponent(ch.scenarioCode)}/workspace`;
-    if (heroWorkspaceCtaEl) {
-      heroWorkspaceCtaEl.href = wsUrl;
-      heroWorkspaceCtaEl.textContent = `Open ${ch.ticketId} Workspace →`;
+    if (feedWsLinkEl) {
+      feedWsLinkEl.href = wsUrl;
+      feedWsLinkEl.textContent = `Open ${ch.ticketId} Workspace →`;
     }
 
     if (!rosterListEl) return;
@@ -338,13 +572,14 @@
     } catch { /* ignore */ }
   }
 
-  // Hybrid auto-read: keep NEW pills visible for 3.5s so learners notice fresh updates, then auto-mark read
+  // Hybrid auto-read: only runs while the Team Feed tab is active and visible
   function scheduleHybridAutoRead(scenarioCode) {
     cancelHybridAutoRead();
+    if (activeTab !== 'feed') return;
     const ch = (state.channels || []).find(c => c.scenarioCode === scenarioCode);
     if (!ch || !(ch.unreadCount > 0) || document.hidden) return;
     autoReadTimer = setTimeout(() => {
-      if (state.selectedScenarioCode === scenarioCode && !document.hidden) {
+      if (activeTab === 'feed' && state.selectedScenarioCode === scenarioCode && !document.hidden) {
         void markChannelAsRead(scenarioCode);
       }
     }, 3500);
@@ -366,6 +601,7 @@
       if (idx >= 0) state.channels[idx] = res.data.channel;
 
       const url = new URL(window.location.href);
+      url.searchParams.set('tab', 'feed');
       url.searchParams.set('scenario', state.selectedScenarioCode);
       window.history.replaceState({}, '', url.toString());
 
@@ -416,7 +652,48 @@
     }, 1000);
   }
 
-  // Bind events
+  // Bind top-level tabs
+  tabBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      setActiveTab(btn.dataset.dashTab || 'overview', true);
+    });
+  });
+
+  // Bind Overview in-progress filters
+  inProgressFilterBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeInProgressFilter = btn.dataset.inprogressFilter || 'all';
+      inProgressFilterBtns.forEach(b => {
+        const active = b === btn;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+      applyInProgressFilter();
+    });
+  });
+
+  // Bind Overview completed sort
+  completedSortBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.completedSort || 'recent';
+      completedSortBtns.forEach(b => {
+        const active = b === btn;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+      sortCompletedRows(mode);
+    });
+  });
+
+  // Bind quick Pause/Resume on in-progress cards
+  if (inProgressGridEl) {
+    inProgressGridEl.addEventListener('click', e => {
+      const btn = e.target.closest('[data-enrollment-toggle]');
+      if (btn) void toggleEnrollmentPauseResume(btn);
+    });
+  }
+
+  // Bind Team Feed events
   if (channelListEl) {
     channelListEl.addEventListener('click', e => {
       const btn = e.target.closest('[data-channel-code]');
@@ -547,17 +824,35 @@
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && state.selectedScenarioCode) {
+    if (!document.hidden && activeTab === 'feed' && state.selectedScenarioCode) {
       scheduleHybridAutoRead(state.selectedScenarioCode);
     } else {
       cancelHybridAutoRead();
     }
   });
 
+  // Localize server-rendered UTC timestamps into the browser timezone
+  function localizeTimestamps() {
+    document.querySelectorAll('time[datetime]').forEach(el => {
+      const iso = el.getAttribute('datetime');
+      if (!iso) return;
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return;
+      const prefix = el.dataset.timePrefix || '';
+      const fmt = el.dataset.timeFormat || 'short';
+      const formatted = fmt === 'date'
+        ? d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+        : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      el.textContent = `${prefix}${formatted}`;
+    });
+  }
+
+  localizeTimestamps();
   renderOverview();
+  renderProgressMetrics();
   renderChannels();
   updateComposerStatusUI();
-  if (state.selectedScenarioCode) {
+  if (activeTab === 'feed' && state.selectedScenarioCode) {
     scheduleHybridAutoRead(state.selectedScenarioCode);
   }
 })();
