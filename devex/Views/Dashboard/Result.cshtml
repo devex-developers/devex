@@ -1,0 +1,599 @@
+@using System.Text.Json
+@using devex.Models
+@model devex.Models.CompletedSimulationResultViewModel
+@{
+    ViewData["Title"] = Model.Result is not null
+        ? $"{Model.Result.Simulation.TicketId} Results"
+        : "Simulation Results";
+    ViewData["Nav"] = "dashboard";
+    Layout = "_AppLayout";
+
+    var jsonOptions = new JsonSerializerOptions
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
+    static string FormatDuration(int totalSeconds)
+    {
+        if (totalSeconds < 60) return "< 1m";
+        var totalMinutes = totalSeconds / 60;
+        if (totalMinutes < 60) return $"{totalMinutes}m";
+        var hours = totalMinutes / 60;
+        var mins = totalMinutes % 60;
+        return mins > 0 ? $"{hours}h {mins}m" : $"{hours}h";
+    }
+
+    static string FormatDifficulty(string diff) => diff switch
+    {
+        "intermediate" => "Intermediate",
+        "advanced" => "Advanced",
+        _ => "Beginner"
+    };
+
+    static string FormatStatusLabel(string status) => status switch
+    {
+        "passed" => "Passed",
+        "compile_error" => "Build Error",
+        "runtime_error" => "Runtime Error",
+        _ => "Needs Revision"
+    };
+
+    static string StatusTone(string status) => status switch
+    {
+        "passed" => "pass",
+        "compile_error" => "fail",
+        "runtime_error" => "fail",
+        _ => "warn"
+    };
+
+    static string AuthorInitials(string name)
+    {
+        var cleaned = (name ?? string.Empty).Replace("Dr.", "", StringComparison.OrdinalIgnoreCase).Trim();
+        var parts = cleaned.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2);
+        var initials = string.Concat(parts.Select(p => char.ToUpperInvariant(p[0])));
+        return string.IsNullOrEmpty(initials) ? "TM" : initials;
+    }
+}
+
+<link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/dashboard-results.css" asp-append-version="true" />
+
+<section class="dx-dr" id="result-drilldown-root">
+    <!-- Top Breadcrumb Bar -->
+    <nav class="dx-dr-topbar" aria-label="Result navigation">
+        <a class="dx-dr-back" href="/dashboard">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            Back to Dashboard
+        </a>
+
+        @if (Model.Status == CompletedResultLookupStatus.Found && Model.Result is not null)
+        {
+            var code = Model.Result.Simulation.ScenarioCode;
+            <div class="dx-dr-topbar-actions">
+                <a class="dx-dash-btn-sub" href="/dashboard?tab=feed&amp;scenario=@Uri.EscapeDataString(code)">Team Feed</a>
+                <a class="dx-dash-btn-sub" href="/simulations/@Uri.EscapeDataString(code)/workspace">Open Workspace</a>
+            </div>
+        }
+    </nav>
+
+    @if (Model.Status == CompletedResultLookupStatus.NotCompleted)
+    {
+        <section class="dx-panel dx-dr-empty" aria-label="Simulation not yet completed">
+            <div class="dx-dash-empty-badge dx-mono">{}</div>
+            <h1 class="dx-h2">@(Model.ScenarioTitle ?? Model.ScenarioCode) is still in progress</h1>
+            <p class="dx-muted">
+                Complete the unit test suite and merge your simulated pull request to generate your final result report and inspect archived attempts here.
+            </p>
+            <div class="dx-dr-empty-actions">
+                <a class="dx-btn-outline dx-ov-empty-cta" href="/dashboard">Back to Dashboard</a>
+                @if (!string.IsNullOrWhiteSpace(Model.ScenarioCode))
+                {
+                    <a class="dx-btn dx-btn--inline" href="/simulations/@Uri.EscapeDataString(Model.ScenarioCode)/workspace">
+                        Open Workspace →
+                    </a>
+                }
+            </div>
+        </section>
+    }
+    else if (Model.Status != CompletedResultLookupStatus.Found || Model.Result is null)
+    {
+        <section class="dx-panel dx-dr-empty" aria-label="Result not found">
+            <div class="dx-dash-empty-badge dx-mono">404</div>
+            <h1 class="dx-h2">Completed simulation result not found</h1>
+            <p class="dx-muted">
+                We couldn't find a completed simulation record matching <span class="dx-mono">@Model.ScenarioCode</span> for your account.
+            </p>
+            <a class="dx-btn dx-btn--inline" href="/dashboard">Back to Dashboard</a>
+        </section>
+    }
+    else
+    {
+        var res = Model.Result;
+        var sim = res.Simulation;
+        var selected = res.SelectedAttempt;
+        var pr = res.PullRequest;
+        var completedAt = (sim.CompletedAt ?? sim.LastActivityAt).ToLocalTime().ToString("MMM d, yyyy · h:mm tt");
+
+        var initialScore = selected?.Score ?? res.BestScore ?? 0;
+        var initialTone = selected is not null ? StatusTone(selected.Status) : "pass";
+        var initialRating = selected?.Rating ?? res.BestRating ?? "Completed";
+        var latestAttemptNum = res.Attempts.Count > 0 ? res.Attempts[0].AttemptNumber : 0;
+
+        var bootstrapJson = JsonSerializer.Serialize(new
+        {
+            scenarioCode = sim.ScenarioCode,
+            latestAttemptNumber = latestAttemptNum,
+            selectedSubmissionId = selected?.Id,
+            selectedAttempt = selected,
+            attempts = res.Attempts
+        }, jsonOptions);
+
+        <!-- Result Hero Banner with Floating Score Card -->
+        <header class="dx-dr-hero">
+            <div class="dx-pixel-strip" aria-hidden="true"></div>
+            <div class="dx-dr-hero-inner">
+                <div class="dx-dr-hero-copy">
+                    <div class="dx-dr-eyebrow">
+                        <span class="dx-mono dx-dr-pill-ticket">@sim.TicketId</span>
+                        <span class="dx-dr-pill-done">Completed</span>
+                        <span class="dx-dr-pill-diff">@FormatDifficulty(sim.DifficultyLevel)</span>
+                        <span class="dx-dr-pill-xp">+@sim.XpReward XP</span>
+                    </div>
+
+                    <h1 class="dx-h1">@sim.ScenarioTitle</h1>
+                    <p class="dx-dr-hero-sub">
+                        @sim.CompanyName<span class="dx-dr-sep">·</span>@sim.SquadName<span class="dx-dr-sep">·</span>@sim.RoleTrack
+                    </p>
+
+                    <div class="dx-dr-hero-meta">
+                        <span>@completedAt</span>
+                        <span class="dx-dr-sep">·</span>
+                        <span>Duration <strong class="dx-mono">@FormatDuration(sim.ElapsedSeconds)</strong></span>
+                        @if (res.ScoreImprovement.HasValue && res.ScoreImprovement.Value != 0)
+                        {
+                            var sign = res.ScoreImprovement.Value > 0 ? "+" : "";
+                            <span class="dx-dr-sep">·</span>
+                            <span class="dx-dr-improve">@(res.ScoreImprovement.Value > 0 ? "▲" : "▼") @sign@res.ScoreImprovement pts overall</span>
+                        }
+                    </div>
+                </div>
+
+                <div class="dx-dr-scorecard" aria-label="Selected attempt score summary">
+                    <div class="dx-dr-ring dx-dr-ring--@initialTone" id="dr-score-ring">
+                        <svg viewBox="0 0 120 120" aria-hidden="true">
+                            <circle class="dx-dr-ring-track" cx="60" cy="60" r="50" />
+                            <circle class="dx-dr-ring-fill" id="dr-score-ring-fill" cx="60" cy="60" r="50" />
+                        </svg>
+                        <div class="dx-dr-ring-num">
+                            <b class="dx-mono" id="dr-score-val">@initialScore</b>
+                            <span>/ 100</span>
+                        </div>
+                    </div>
+
+                    <div class="dx-dr-score-meta">
+                        <span class="dx-dr-score-tag" id="dr-score-attempt">
+                            @(selected is not null
+                                ? $"Attempt #{selected.AttemptNumber}" + (selected.AttemptNumber == latestAttemptNum ? " · Final" : "")
+                                : "Final Result")
+                        </span>
+                        <p class="dx-dr-score-rating" id="dr-score-rating">@initialRating</p>
+                        <p class="dx-dr-score-line" id="dr-score-tests">
+                            @(selected is not null
+                                ? $"{selected.PassedTests} of {selected.TotalTests} tests passed"
+                                : "Simulation completed")
+                        </p>
+                        @{
+                            var initialDeltaCls = selected?.ScoreDelta switch
+                            {
+                                > 0 => "dx-dr-score-delta is-up",
+                                < 0 => "dx-dr-score-delta is-down",
+                                _ => "dx-dr-score-delta"
+                            };
+                        }
+                        <p class="@initialDeltaCls" id="dr-score-delta">
+                            @if (selected?.ScoreDelta is int delta)
+                            {
+                                @(delta > 0 ? $"▲ +{delta} pts vs previous"
+                                    : delta < 0 ? $"▼ {delta} pts vs previous"
+                                    : "Same as previous")
+                            }
+                            else if (selected is not null && res.TotalAttempts > 1)
+                            {
+                                @:First attempt
+                            }
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- 2-Column Drill-Down Content -->
+        <div class="dx-dr-grid">
+            <!-- Left Rail: Attempts Switcher -->
+            <aside class="dx-dr-rail" aria-label="Attempt history">
+                <section class="dx-panel dx-dash-panel-compact">
+                    <div class="dx-dash-rail-head">
+                        <h2 class="dx-dash-section-title">Submission Attempts</h2>
+                        <span class="dx-mono dx-dash-pill-count">@res.Attempts.Count</span>
+                    </div>
+
+                    @if (res.Attempts.Count == 0)
+                    {
+                        <p class="dx-muted" style="margin:0;font-size:13px">No recorded submission attempts for this simulation.</p>
+                    }
+                    else
+                    {
+                        <div class="dx-dr-attempts" id="dr-attempt-list" role="listbox" aria-label="Select submission attempt to inspect">
+                            @foreach (var att in res.Attempts)
+                            {
+                                var isSelected = selected is not null && att.Id == selected.Id;
+                                var isFinal = att.AttemptNumber == latestAttemptNum;
+                                var isBest = res.Attempts.Count > 1 && res.BestScore.HasValue && att.Score == res.BestScore.Value && !isFinal;
+                                var tone = StatusTone(att.Status);
+
+                                <button
+                                    type="button"
+                                    class="dx-dr-attempt @(isSelected ? "is-active" : "")"
+                                    role="option"
+                                    aria-selected="@(isSelected ? "true" : "false")"
+                                    data-attempt-id="@att.Id">
+                                    <div class="dx-dr-attempt-top">
+                                        <span class="dx-dr-attempt-title">
+                                            <strong>Attempt #@att.AttemptNumber</strong>
+                                            @if (isFinal)
+                                            {
+                                                <span class="dx-dr-mini-tag dx-dr-mini-tag--final">Final</span>
+                                            }
+                                            else if (isBest)
+                                            {
+                                                <span class="dx-dr-mini-tag dx-dr-mini-tag--best">Best</span>
+                                            }
+                                        </span>
+                                        <span class="dx-mono dx-dr-att-score dx-dr-att-score--@tone">@att.Score</span>
+                                    </div>
+
+                                    <div class="dx-dr-attempt-mid">
+                                        <span class="dx-dr-chip dx-dr-chip--@tone">@FormatStatusLabel(att.Status)</span>
+                                        <span class="dx-mono dx-dr-att-tests">@att.PassedTests/@att.TotalTests tests</span>
+                                    </div>
+
+                                    @if (!string.IsNullOrWhiteSpace(att.RevisionNote))
+                                    {
+                                        <p class="dx-dr-att-note">@att.RevisionNote</p>
+                                    }
+
+                                    <time class="dx-dash-time" datetime="@att.CreatedAt.ToString("O")">
+                                        @att.CreatedAt.ToLocalTime().ToString("MMM d, h:mm tt")
+                                    </time>
+                                </button>
+                            }
+                        </div>
+                    }
+                </section>
+            </aside>
+
+            <!-- Main Column: Evaluation Details + Code Snapshot + PR Review -->
+            <div class="dx-dr-main">
+                <!-- Dynamic Selected Attempt Evaluation Panel -->
+                <section class="dx-panel dx-dr-panel" id="dr-eval-panel" aria-live="polite" aria-label="Attempt evaluation feedback">
+                    @if (selected is null)
+                    {
+                        <p class="dx-muted" style="margin:0">No detailed evaluation data is available for this simulation.</p>
+                    }
+                    else
+                    {
+                        <div id="dr-eval-body">
+                            <!-- Hydrated initially on server and updated dynamically by dashboard-results.js -->
+                            <div class="dx-dr-eval-head">
+                                <div class="dx-dr-eval-head-left">
+                                    <h2 class="dx-h2">Evaluation</h2>
+                                </div>
+                                <div class="dx-dr-timings dx-mono">
+                                    <span>@selected.CompileMs ms build</span>
+                                    <span>·</span>
+                                    <span>@selected.ExecutionMs ms run</span>
+                                </div>
+                            </div>
+
+                            @if (!string.IsNullOrWhiteSpace(selected.RevisionNote))
+                            {
+                                <div class="dx-dr-revnote">
+                                    <span class="dx-dr-revnote-lbl">Revision note</span>
+                                    <p>@selected.RevisionNote</p>
+                                </div>
+                            }
+
+                            @if (!string.IsNullOrWhiteSpace(selected.Feedback.Summary))
+                            {
+                                <p class="dx-dr-summary">@selected.Feedback.Summary</p>
+                            }
+
+                            @if (selected.Feedback.Criteria.Count > 0)
+                            {
+                                <div class="dx-dr-subsec">
+                                    <h3 class="dx-dr-subsec-title">Score Breakdown</h3>
+                                    <ul class="dx-dr-crit-grid">
+                                        @foreach (var c in selected.Feedback.Criteria)
+                                        {
+                                            var pct = c.MaxPoints > 0 ? (int)Math.Round(100.0 * c.EarnedPoints / c.MaxPoints) : 0;
+                                            var cLabel = c.Status switch { "pass" => "Pass", "partial" => "Partial", _ => "Fail" };
+                                            <li class="dx-dr-crit-card">
+                                                <div class="dx-dr-crit-top">
+                                                    <span class="dx-dr-crit-label">@c.Label</span>
+                                                    <span class="dx-dr-chip dx-dr-chip--@(c.Status == "partial" ? "warn" : c.Status)">@cLabel</span>
+                                                </div>
+                                                <p class="dx-dr-crit-pts">
+                                                    <b class="dx-mono">@c.EarnedPoints</b>
+                                                    <span>/ @c.MaxPoints pts</span>
+                                                </p>
+                                                <div class="dx-dr-bar"><i class="dx-dr-bar--@(c.Status == "partial" ? "warn" : c.Status)" style="width:@(pct)%"></i></div>
+                                                @if (!string.IsNullOrWhiteSpace(c.Detail))
+                                                {
+                                                    <p class="dx-dr-crit-detail">@c.Detail</p>
+                                                }
+                                            </li>
+                                        }
+                                    </ul>
+                                </div>
+                            }
+
+                            @if (selected.Feedback.Tests.Count > 0)
+                            {
+                                var failedTests = selected.Feedback.Tests.Where(t => !t.Passed).ToList();
+                                var passedTests = selected.Feedback.Tests.Where(t => t.Passed).ToList();
+                                <div class="dx-dr-subsec">
+                                    <div class="dx-dr-subsec-head">
+                                        <h3 class="dx-dr-subsec-title">Test Results</h3>
+                                        <span class="dx-mono dx-dash-pill-count">@passedTests.Count / @selected.Feedback.Tests.Count passed</span>
+                                    </div>
+                                    @if (failedTests.Count > 0)
+                                    {
+                                        <ul class="dx-dr-test-list">
+                                            @foreach (var t in failedTests)
+                                            {
+                                                <li class="dx-dr-test-item">
+                                                    <div class="dx-dr-test-row">
+                                                        <span class="dx-dr-test-mark dx-dr-test-mark--fail" aria-label="Failed">✕</span>
+                                                        <span class="dx-dr-test-name">@t.Name</span>
+                                                        @if (!string.IsNullOrWhiteSpace(t.Category))
+                                                        {
+                                                            <span class="dx-dr-test-cat">@t.Category</span>
+                                                        }
+                                                    </div>
+                                                    @if (!string.IsNullOrWhiteSpace(t.Message))
+                                                    {
+                                                        <pre class="dx-dr-pre">@t.Message</pre>
+                                                    }
+                                                </li>
+                                            }
+                                        </ul>
+                                    }
+                                    @if (passedTests.Count > 0)
+                                    {
+                                        <details class="dx-dr-details" @(failedTests.Count == 0 ? "open" : "")>
+                                            <summary>@(failedTests.Count == 0 ? "Hide" : "Show") @passedTests.Count passed @(passedTests.Count == 1 ? "test" : "tests")</summary>
+                                            <ul class="dx-dr-test-list">
+                                                @foreach (var t in passedTests)
+                                                {
+                                                    <li class="dx-dr-test-item">
+                                                        <div class="dx-dr-test-row">
+                                                            <span class="dx-dr-test-mark dx-dr-test-mark--pass" aria-label="Passed">✓</span>
+                                                            <span class="dx-dr-test-name">@t.Name</span>
+                                                            @if (!string.IsNullOrWhiteSpace(t.Category))
+                                                            {
+                                                                <span class="dx-dr-test-cat">@t.Category</span>
+                                                            }
+                                                        </div>
+                                                    </li>
+                                                }
+                                            </ul>
+                                        </details>
+                                    }
+                                </div>
+                            }
+
+                            @if (selected.Feedback.Diagnostics.Count > 0)
+                            {
+                                <div class="dx-dr-subsec">
+                                    <div class="dx-dr-subsec-head">
+                                        <h3 class="dx-dr-subsec-title">Compiler Diagnostics</h3>
+                                        <span class="dx-mono dx-dash-pill-count">@selected.Feedback.Diagnostics.Count</span>
+                                    </div>
+                                    <ul class="dx-dr-test-list">
+                                        @foreach (var d in selected.Feedback.Diagnostics)
+                                        {
+                                            var isWarn = string.Equals(d.Severity, "warning", StringComparison.OrdinalIgnoreCase);
+                                            <li class="dx-dr-test-item">
+                                                <div class="dx-dr-test-row">
+                                                    <span class="dx-dr-chip dx-dr-chip--@(isWarn ? "warn" : "fail")">@(isWarn ? "Warning" : "Error")</span>
+                                                    <code class="dx-dr-loc">@d.File:@d.Line:@d.Column @d.Code</code>
+                                                </div>
+                                                <p class="dx-dr-diag-msg">@d.Message</p>
+                                            </li>
+                                        }
+                                    </ul>
+                                </div>
+                            }
+
+                            @if (selected.Feedback.QualityChecks.Count > 0)
+                            {
+                                <div class="dx-dr-subsec">
+                                    <div class="dx-dr-subsec-head">
+                                        <h3 class="dx-dr-subsec-title">Code Quality &amp; Linting</h3>
+                                        <span class="dx-mono dx-dash-pill-count">@selected.Feedback.QualityChecks.Count</span>
+                                    </div>
+                                    <ul class="dx-dr-test-list">
+                                        @foreach (var q in selected.Feedback.QualityChecks)
+                                        {
+                                            var sev = (q.Severity ?? "info").ToLowerInvariant();
+                                            var qTone = sev == "error" ? "fail" : sev == "warning" ? "warn" : "info";
+                                            var qLabel = sev == "error" ? "Error" : sev == "warning" ? "Warning" : "Note";
+                                            <li class="dx-dr-test-item">
+                                                <div class="dx-dr-test-row">
+                                                    <span class="dx-dr-chip dx-dr-chip--@qTone">@qLabel</span>
+                                                    <span class="dx-mono dx-dr-rule">@q.Rule</span>
+                                                    @if (!string.IsNullOrWhiteSpace(q.FilePath))
+                                                    {
+                                                        <code class="dx-dr-loc">@q.FilePath@(q.Line.HasValue ? ":" + q.Line : "")</code>
+                                                    }
+                                                </div>
+                                                <p class="dx-dr-diag-msg">@q.Message</p>
+                                            </li>
+                                        }
+                                    </ul>
+                                </div>
+                            }
+
+                            @if (selected.Feedback.Improvements.Count > 0)
+                            {
+                                <div class="dx-dr-subsec">
+                                    <h3 class="dx-dr-subsec-title">Areas for Improvement</h3>
+                                    <ul class="dx-dr-bullets">
+                                        @foreach (var item in selected.Feedback.Improvements)
+                                        {
+                                            <li>@item</li>
+                                        }
+                                    </ul>
+                                </div>
+                            }
+                        </div>
+                    }
+                </section>
+
+                <!-- Read-Only Submitted C# Code Snapshot Viewer -->
+                @if (selected is not null)
+                {
+                    <section class="dx-panel dx-dr-panel" id="dr-code-panel" aria-label="Submitted C# code snapshot">
+                        <div class="dx-dr-code-head">
+                            <h2 class="dx-h2" style="margin:0">Submitted Code</h2>
+                            <button type="button" class="dx-dash-btn-sub" id="dr-copy-code-btn">Copy code</button>
+                        </div>
+
+                        <div class="dx-dr-code-tabs" id="dr-code-tabs" role="tablist" aria-label="Submitted files">
+                            @for (var i = 0; i < selected.CodeSnapshot.Count; i++)
+                            {
+                                var file = selected.CodeSnapshot[i];
+                                <button
+                                    type="button"
+                                    class="dx-dr-code-tab dx-mono @(i == 0 ? "is-active" : "")"
+                                    role="tab"
+                                    aria-selected="@(i == 0 ? "true" : "false")"
+                                    data-file-idx="@i">
+                                    @file.Path
+                                </button>
+                            }
+                        </div>
+
+                        <div class="dx-dr-code-surface" id="dr-code-surface" role="tabpanel">
+                            @if (selected.CodeSnapshot.Count == 0)
+                            {
+                                <p class="dx-dr-code-empty">No editable code files were recorded for this attempt.</p>
+                            }
+                            else
+                            {
+                                var firstFile = selected.CodeSnapshot[0];
+                                var lines = (firstFile.Content ?? string.Empty).Replace("\r\n", "\n").Split('\n');
+                                <pre class="dx-dr-code-pre dx-mono"><code>@for (var ln = 0; ln < lines.Length; ln++)
+{<span class="dx-dr-code-line"><span class="dx-dr-ln">@(ln + 1)</span><span class="dx-dr-lc">@lines[ln]</span></span>}</code></pre>
+                            }
+                        </div>
+                    </section>
+                }
+
+                <!-- Simulated Pull Request & Review Outcome (FR-25, FR-33) -->
+                @if (pr is not null)
+                {
+                    <section class="dx-panel dx-dr-panel" id="pr-review-section" aria-label="Simulated pull request and code review">
+                        <div class="dx-dr-pr-head">
+                            <div class="dx-dr-pr-title-wrap">
+                                <div class="dx-dr-pr-eyebrow">
+                                    <span class="dx-mono dx-dr-pr-num">PR #@pr.PrNumber</span>
+                                    <span class="dx-pr-mini dx-pr-mini--@pr.Status">
+                                        @(pr.Status == "merged" ? "Merged" : pr.Status == "approved" ? "Approved" : "Changes Requested")
+                                    </span>
+                                    <span class="dx-mono dx-dr-branch">@pr.SourceBranch → @pr.TargetBranch</span>
+                                </div>
+                                <h2 class="dx-h2">@pr.Title</h2>
+                            </div>
+                            <span class="dx-dash-time">
+                                @pr.PushCount @(pr.PushCount == 1 ? "push" : "pushes")
+                                @if (pr.MergedAt.HasValue)
+                                {
+                                    @:· Merged @pr.MergedAt.Value.ToLocalTime().ToString("MMM d, yyyy")
+                                }
+                            </span>
+                        </div>
+
+                        @if (!string.IsNullOrWhiteSpace(pr.Description))
+                        {
+                            <p class="dx-dr-pr-desc">@pr.Description</p>
+                        }
+
+                        @if (pr.Comments.Count > 0)
+                        {
+                            <div class="dx-dr-pr-thread">
+                                @foreach (var comment in pr.Comments)
+                                {
+                                    var isLearner = string.Equals(comment.AuthorRole, "learner", StringComparison.OrdinalIgnoreCase);
+                                    <article class="dx-dr-comment @(isLearner ? "is-learner" : "") @(comment.IsResolved ? "is-resolved" : "")">
+                                        <span class="dx-dash-avatar dx-dash-avatar--@comment.AuthorRole" aria-hidden="true">@AuthorInitials(comment.AuthorName)</span>
+                                        <div class="dx-dr-comment-body">
+                                            <div class="dx-dr-comment-head">
+                                                <div class="dx-dr-comment-author">
+                                                    <strong>@comment.AuthorName</strong>
+                                                    <span class="dx-dash-role-pill dx-dash-role-pill--@comment.AuthorRole">@comment.AuthorTitle</span>
+                                                    @if (comment.Verdict == "approved")
+                                                    {
+                                                        <span class="dx-dr-chip dx-dr-chip--pass">Approved</span>
+                                                    }
+                                                    else if (comment.Verdict == "changes_requested")
+                                                    {
+                                                        <span class="dx-dr-chip dx-dr-chip--warn">Changes Requested</span>
+                                                    }
+                                                    @if (comment.CommentKind == "inline" && !string.IsNullOrWhiteSpace(comment.Severity))
+                                                    {
+                                                        var sevTone = comment.Severity == "blocking" ? "fail" : comment.Severity == "praise" ? "pass" : "info";
+                                                        var sevLbl = comment.Severity == "blocking" ? "Blocking" : comment.Severity == "praise" ? "Praise" : "Suggestion";
+                                                        <span class="dx-dr-chip dx-dr-chip--@sevTone">@sevLbl</span>
+                                                    }
+                                                    @if (comment.IsResolved)
+                                                    {
+                                                        <span class="dx-dr-resolved-pill">Resolved</span>
+                                                    }
+                                                </div>
+                                                <time class="dx-dash-time" datetime="@comment.CreatedAt.ToString("O")">
+                                                    @comment.CreatedAt.ToLocalTime().ToString("MMM d, h:mm tt")
+                                                </time>
+                                            </div>
+
+                                            @if (!string.IsNullOrWhiteSpace(comment.FilePath))
+                                            {
+                                                <div class="dx-dr-inline-ref">
+                                                    <code class="dx-mono">@comment.FilePath@(comment.LineNumber.HasValue ? ":" + comment.LineNumber : "")</code>
+                                                    @if (!string.IsNullOrWhiteSpace(comment.CodeSnippet))
+                                                    {
+                                                        <pre class="dx-dr-inline-code dx-mono">@comment.CodeSnippet</pre>
+                                                    }
+                                                </div>
+                                            }
+
+                                            <p class="dx-dr-comment-text">@comment.Body</p>
+                                        </div>
+                                    </article>
+                                }
+                            </div>
+                        }
+                    </section>
+                }
+            </div>
+        </div>
+
+        <script type="application/json" id="result-drilldown-bootstrap">@Html.Raw(bootstrapJson)</script>
+    }
+</section>
+
+@section Scripts {
+    <script src="~/js/dashboard-results.js" asp-append-version="true"></script>
+}

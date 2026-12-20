@@ -2949,8 +2949,10 @@
 
         const dashLink = document.createElement('a');
         dashLink.className = 'dx-ws-pr-merged-link';
-        dashLink.href = '/dashboard';
-        dashLink.textContent = 'Dashboard →';
+        dashLink.href = pr.scenarioCode
+          ? `/dashboard/results/${encodeURIComponent(pr.scenarioCode)}`
+          : '/dashboard';
+        dashLink.textContent = 'View Results →';
 
         prMergedBannerEl.appendChild(textWrap);
         prMergedBannerEl.appendChild(dashLink);
