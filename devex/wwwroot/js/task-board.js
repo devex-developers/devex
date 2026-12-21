@@ -5,6 +5,7 @@
   const scenarioCode = root.dataset.scenarioCode || '';
   const bootstrapNode = document.getElementById('task-board-bootstrap');
   const kanbanEl = document.getElementById('kanban-board');
+  const searchInput = document.getElementById('board-search');
   const errorEl = document.getElementById('board-error');
 
   const progressSummaryEl = document.getElementById('board-progress-summary');
@@ -13,15 +14,16 @@
   const progressFillEl = document.getElementById('board-progress-fill');
 
   const dialog = document.getElementById('task-detail-dialog');
-  const modalBadges = document.getElementById('task-modal-badges');
+  const modalKey = document.getElementById('task-modal-key');
+  const modalReq = document.getElementById('task-modal-req');
   const modalTitle = document.getElementById('task-modal-title');
-  const modalSub = document.getElementById('task-modal-sub');
   const modalStatus = document.getElementById('task-modal-status');
   const modalDue = document.getElementById('task-modal-due');
   const modalDesc = document.getElementById('task-modal-desc');
   const modalCriteria = document.getElementById('task-modal-criteria');
   const modalHistory = document.getElementById('task-modal-history');
   const modalAssigned = document.getElementById('task-modal-assigned');
+  const modalUpdated = document.getElementById('task-modal-updated');
   const modalClose = document.getElementById('task-modal-close');
 
   const toastEl = document.getElementById('board-toast');
@@ -66,7 +68,7 @@
   }
 
   function formatDateTime(iso) {
-    if (!iso) return '—';
+    if (!iso) return '-';
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return iso;
     return d.toLocaleString(undefined, {
@@ -78,7 +80,7 @@
   }
 
   function formatFullDateTime(iso) {
-    if (!iso) return '—';
+    if (!iso) return '-';
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return iso;
     return d.toLocaleString(undefined, {
@@ -130,7 +132,7 @@
     state.progress = progress;
 
     if (progressSummaryEl) {
-      progressSummaryEl.textContent = `${progress.doneCount} of ${progress.totalTasks} tasks completed`;
+      progressSummaryEl.textContent = `${progress.doneCount} of ${progress.totalTasks} tasks done`;
     }
     if (progressPctEl) {
       progressPctEl.textContent = `${progress.completionPercent}%`;
@@ -228,9 +230,9 @@
       const toLabel = STATUS_LABELS[item.toStatus] || item.toStatus;
       if (item.fromStatus) {
         const fromLabel = STATUS_LABELS[item.fromStatus] || item.fromStatus;
-        transition.textContent = `${fromLabel} → ${toLabel}`;
+        transition.textContent = `${fromLabel} to ${toLabel}`;
       } else {
-        transition.textContent = `Assigned → ${toLabel}`;
+        transition.textContent = `Assigned to ${toLabel}`;
       }
       left.appendChild(transition);
 
@@ -257,27 +259,17 @@
     if (!task || !dialog) return;
 
     activeTaskId = task.id;
-    if (modalBadges) {
-      modalBadges.innerHTML = '';
-      const keyBadge = document.createElement('span');
-      keyBadge.className = 'dx-mono dx-ticket-pill';
-      keyBadge.textContent = task.taskKey;
-      const reqBadge = document.createElement('span');
-      reqBadge.className = 'dx-mono dx-req-id';
-      reqBadge.textContent = task.requirementId;
-      modalBadges.appendChild(keyBadge);
-      modalBadges.appendChild(reqBadge);
-    }
-
+    if (modalKey) modalKey.textContent = task.taskKey;
+    if (modalReq) modalReq.textContent = task.requirementId;
     if (modalTitle) modalTitle.textContent = task.title;
-    if (modalSub) {
-      modalSub.textContent = `Current status: ${STATUS_LABELS[task.status] || task.status}`;
+    if (modalStatus) {
+      modalStatus.value = task.status;
+      modalStatus.dataset.status = task.status;
     }
-    if (modalStatus) modalStatus.value = task.status;
 
     if (modalDue) {
       const overdue = isOverdue(task);
-      modalDue.textContent = `${formatFullDateTime(task.dueAt)}${overdue ? ' (Overdue)' : ''}`;
+      modalDue.textContent = `${formatDateTime(task.dueAt)}${overdue ? ' (Overdue)' : ''}`;
       modalDue.classList.toggle('is-overdue', overdue);
     }
 
@@ -295,7 +287,10 @@
     renderModalHistory(task.history || []);
 
     if (modalAssigned) {
-      modalAssigned.textContent = `Assigned ${formatDateTime(task.assignedAt)}`;
+      modalAssigned.textContent = formatDateTime(task.assignedAt);
+    }
+    if (modalUpdated) {
+      modalUpdated.textContent = formatDateTime(task.statusChangedAt);
     }
 
     if (!dialog.open) {
@@ -345,11 +340,19 @@
     }
   }
 
-  // Click handlers (open details modal)
+  // Click handlers (open details modal from button or anywhere inside the card)
   kanbanEl.addEventListener('click', e => {
     const btn = e.target.closest('[data-open-task]');
     if (btn) {
       openTaskModal(btn.dataset.openTask);
+      return;
+    }
+
+    if (e.target.closest('select, option, a, button, input, label')) return;
+
+    const card = e.target.closest('.dx-task-card');
+    if (card && card.dataset.taskId) {
+      openTaskModal(card.dataset.taskId);
     }
   });
 
@@ -422,6 +425,29 @@
     dialog.addEventListener('click', e => {
       if (e.target === dialog) dialog.close();
     });
+  }
+
+  function applyBoardSearch() {
+    if (!kanbanEl) return;
+    const term = (searchInput ? searchInput.value : '').trim().toLowerCase();
+    kanbanEl.querySelectorAll('.dx-kanban-col').forEach(col => {
+      const status = col.dataset.columnStatus;
+      let visibleCount = 0;
+      col.querySelectorAll('.dx-task-card').forEach(card => {
+        const hay = card.dataset.searchText || '';
+        const match = !term || hay.includes(term);
+        card.hidden = !match;
+        if (match) visibleCount++;
+      });
+      const colCountEl = col.querySelector(`[data-col-count="${status}"]`);
+      if (colCountEl) colCountEl.textContent = String(visibleCount);
+      const emptyEl = col.querySelector(`[data-empty-for="${status}"]`);
+      if (emptyEl) emptyEl.hidden = visibleCount > 0;
+    });
+  }
+
+  if (searchInput) {
+    searchInput.addEventListener('input', applyBoardSearch);
   }
 
   localizeRenderedDates();

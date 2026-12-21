@@ -105,10 +105,6 @@
                     class="dx-seg-tab @(isActive ? "is-active" : "")"
                     data-difficulty-tab="@d.Value"
                     aria-pressed="@(isActive ? "true" : "false")">
-                    @if (d.Stars > 0)
-                    {
-                        <span class="dx-tab-stars" aria-hidden="true">@(new string('✦', d.Stars))</span>
-                    }
                     @d.Label
                 </button>
             }
@@ -157,7 +153,7 @@
 <div class="dx-carousel" id="quest-carousel" aria-roledescription="carousel" aria-label="Quest catalog">
     <div class="dx-carousel-head" @(scenarios.Count == 0 ? "hidden" : null)>
         <div class="dx-carousel-head-left">
-            <h2 class="dx-carousel-title">Task Board</h2>
+            <h2 class="dx-carousel-title">Scenario Catalog</h2>
             <span class="dx-carousel-range" id="carousel-range" aria-live="polite"></span>
         </div>
     </div>
@@ -171,18 +167,6 @@
                 "intermediate" => "Intermediate",
                 "advanced" => "Advanced",
                 _ => "Beginner"
-            };
-            var diffPips = s.DifficultyLevel switch
-            {
-                "intermediate" => 2,
-                "advanced" => 3,
-                _ => 1
-            };
-            var tierLabel = diffPips switch
-            {
-                2 => "II",
-                3 => "III",
-                _ => "I"
             };
             var enrollmentStatus = s.Enrollment?.Status ?? string.Empty;
             var isResumed = enrollmentStatus == "active" && s.Enrollment?.ResumedAt is not null;
@@ -200,24 +184,13 @@
                 _ => "dx-enrollment-badge dx-enrollment-badge--active"
             };
             <article class="dx-scenario-card dx-scenario-card--@s.DifficultyLevel @cardStateClass" data-code="@s.Code" data-xp="@s.XpReward" data-enrollment-status="@enrollmentStatus" data-resumed="@(isResumed ? "true" : "false")" style="--card-i:@(cardIndex++)">
-                <div class="dx-quest-rail" aria-hidden="true">
-                    <span class="dx-quest-box" title="@diffLabel">@(new string('✦', diffPips))</span>
-                    <span class="dx-rail-tier">TIER @tierLabel</span>
-                </div>
                 <div class="dx-quest-content">
                     <div class="dx-card-top">
                         <div class="dx-card-badges">
-                            <span class="dx-badge dx-badge--@s.DifficultyLevel">
-                                <span class="dx-pips" aria-hidden="true">
-                                    @for (var pip = 1; pip <= 3; pip++)
-                                    {
-                                        <i class="@(pip <= diffPips ? "on" : "")"></i>
-                                    }
-                                </span>@diffLabel
-                            </span>
-                            <span class="dx-time-pill">⏱ @s.EstimatedMinutes min</span>
+                            <span class="dx-badge dx-badge--@s.DifficultyLevel">@diffLabel</span>
+                            <span class="dx-time-pill">@s.EstimatedMinutes min</span>
                         </div>
-                        <span class="dx-xp-pill">+ @s.XpReward XP</span>
+                        <span class="dx-xp-pill">+@s.XpReward XP</span>
                     </div>
 
                     <div class="dx-card-head">
@@ -260,21 +233,28 @@
                         <div class="dx-card-actions">
                             @if (Model.CanEnroll && enrollmentStatus == "active")
                             {
-                                <button type="button" class="dx-btn-outline dx-btn--sm dx-btn-state-pause" data-enrollment-action="pause" data-code="@s.Code">⏸ Pause</button>
+                                <button type="button" class="dx-btn-outline dx-btn--sm dx-btn-state-pause" data-enrollment-action="pause" data-code="@s.Code">Pause</button>
                                 <button type="button" class="dx-btn-brief-ghost" data-view-brief="@s.Code">Brief</button>
                                 <a class="dx-btn-brief-ghost" href="/simulations/@s.Code/board">Board</a>
-                                <a class="dx-btn-workspace" href="/simulations/@s.Code/workspace">Continue Coding <span class="dx-arrow" aria-hidden="true">→</span></a>
+                                <a class="dx-btn-workspace" href="/simulations/@s.Code/workspace">Continue Coding</a>
                             }
                             else if (Model.CanEnroll && enrollmentStatus == "paused")
                             {
-                                <button type="button" class="dx-btn dx-btn--sm dx-btn-state-resume" data-enrollment-action="resume" data-code="@s.Code">▶ Resume</button>
+                                <button type="button" class="dx-btn dx-btn--sm dx-btn-state-resume" data-enrollment-action="resume" data-code="@s.Code">Resume</button>
                                 <button type="button" class="dx-btn-brief-ghost" data-view-brief="@s.Code">Brief</button>
                                 <a class="dx-btn-brief-ghost" href="/simulations/@s.Code/board">Board</a>
+                            }
+                            else if (Model.CanEnroll && enrollmentStatus == "completed")
+                            {
+                                <a class="dx-btn-brief-ghost" href="/simulations/@s.Code/board">Board</a>
+                                <button type="button" class="dx-btn dx-btn--sm dx-btn-mission" data-view-brief="@s.Code">
+                                    Review
+                                </button>
                             }
                             else
                             {
                                 <button type="button" class="dx-btn dx-btn--sm dx-btn-mission" data-view-brief="@s.Code">
-                                    @(enrollmentStatus == "completed" ? "Review " : "Accept quest ")<span class="dx-arrow" aria-hidden="true">→</span>
+                                    Start Simulation
                                 </button>
                             }
                         </div>

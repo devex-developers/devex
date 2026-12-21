@@ -30,19 +30,22 @@ public sealed class PullRequestService
     private readonly TestRunnerService _testRunnerService;
     private readonly TaskSubmissionService _submissionService;
     private readonly TeamFeedService _teamFeed;
+    private readonly SimulationTaskService _taskService;
 
     public PullRequestService(
         AppDbContext db,
         ScenarioService scenarioService,
         TestRunnerService testRunnerService,
         TaskSubmissionService submissionService,
-        TeamFeedService teamFeed)
+        TeamFeedService teamFeed,
+        SimulationTaskService taskService)
     {
         _db = db;
         _scenarioService = scenarioService;
         _testRunnerService = testRunnerService;
         _submissionService = submissionService;
         _teamFeed = teamFeed;
+        _taskService = taskService;
     }
 
     public async Task<string?> GetPullRequestStatusAsync(Guid userId, Guid scenarioId, CancellationToken ct = default)
@@ -475,6 +478,13 @@ public sealed class PullRequestService
         });
 
         await _db.SaveChangesAsync(ct);
+
+        await _taskService.MarkAllDoneForEnrollmentAsync(
+            userId,
+            enrollment,
+            scenarioEntity,
+            "Completed on pull request merge",
+            ct);
 
         var teamUpdate = await _teamFeed.TryTriggerPullRequestMergedAsync(
             userId,

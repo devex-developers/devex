@@ -259,23 +259,15 @@
     article.dataset.resumed = String(isResumed);
     article.style.setProperty('--card-i', String(index));
 
-    const pips = difficultyPips(s.difficultyLevel);
-    const tier = pips === 2 ? 'II' : (pips === 3 ? 'III' : 'I');
-    const rail = el('div', 'dx-quest-rail');
-    rail.setAttribute('aria-hidden', 'true');
-    rail.appendChild(el('span', 'dx-quest-box', '✦'.repeat(pips)));
-    rail.appendChild(el('span', 'dx-rail-tier', `TIER ${tier}`));
-    article.appendChild(rail);
-
     const content = el('div', 'dx-quest-content');
 
     const top = el('div', 'dx-card-top');
     const badges = el('div', 'dx-card-badges');
-    badges.appendChild(createDifficultyBadge(s.difficultyLevel));
-    badges.appendChild(el('span', 'dx-time-pill', `⏱ ${s.estimatedMinutes} min`));
+    badges.appendChild(el('span', `dx-badge dx-badge--${s.difficultyLevel}`, formatDifficulty(s.difficultyLevel)));
+    badges.appendChild(el('span', 'dx-time-pill', `${s.estimatedMinutes} min`));
 
     top.appendChild(badges);
-    top.appendChild(el('span', 'dx-xp-pill', `+ ${s.xpReward} XP`));
+    top.appendChild(el('span', 'dx-xp-pill', `+${s.xpReward} XP`));
     content.appendChild(top);
 
     const head = el('div', 'dx-card-head');
@@ -324,7 +316,7 @@
 
     const actions = el('div', 'dx-card-actions');
     if (canEnroll && status === 'active') {
-      const pauseBtn = el('button', 'dx-btn-outline dx-btn--sm dx-btn-state-pause', '⏸ Pause');
+      const pauseBtn = el('button', 'dx-btn-outline dx-btn--sm dx-btn-state-pause', 'Pause');
       pauseBtn.type = 'button';
       pauseBtn.dataset.enrollmentAction = 'pause';
       pauseBtn.dataset.code = s.code;
@@ -339,15 +331,11 @@
       boardLink.href = `/simulations/${encodeURIComponent(s.code)}/board`;
       actions.appendChild(boardLink);
 
-      const ideLink = el('a', 'dx-btn-workspace');
+      const ideLink = el('a', 'dx-btn-workspace', 'Continue Coding');
       ideLink.href = `/simulations/${encodeURIComponent(s.code)}/workspace`;
-      ideLink.appendChild(document.createTextNode('Continue Coding '));
-      const arrow = el('span', 'dx-arrow', '→');
-      arrow.setAttribute('aria-hidden', 'true');
-      ideLink.appendChild(arrow);
       actions.appendChild(ideLink);
     } else if (canEnroll && status === 'paused') {
-      const resumeBtn = el('button', 'dx-btn dx-btn--sm dx-btn-state-resume', '▶ Resume');
+      const resumeBtn = el('button', 'dx-btn dx-btn--sm dx-btn-state-resume', 'Resume');
       resumeBtn.type = 'button';
       resumeBtn.dataset.enrollmentAction = 'resume';
       resumeBtn.dataset.code = s.code;
@@ -361,14 +349,19 @@
       const boardLink = el('a', 'dx-btn-brief-ghost', 'Board');
       boardLink.href = `/simulations/${encodeURIComponent(s.code)}/board`;
       actions.appendChild(boardLink);
-    } else {
-      const viewBtn = el('button', 'dx-btn dx-btn--sm dx-btn-mission');
+    } else if (canEnroll && status === 'completed') {
+      const boardLink = el('a', 'dx-btn-brief-ghost', 'Board');
+      boardLink.href = `/simulations/${encodeURIComponent(s.code)}/board`;
+      actions.appendChild(boardLink);
+
+      const viewBtn = el('button', 'dx-btn dx-btn--sm dx-btn-mission', 'Review');
       viewBtn.type = 'button';
       viewBtn.dataset.viewBrief = s.code;
-      viewBtn.appendChild(document.createTextNode(status === 'completed' ? 'Review ' : 'Accept quest '));
-      const arrow = el('span', 'dx-arrow', '→');
-      arrow.setAttribute('aria-hidden', 'true');
-      viewBtn.appendChild(arrow);
+      actions.appendChild(viewBtn);
+    } else {
+      const viewBtn = el('button', 'dx-btn dx-btn--sm dx-btn-mission', 'Start Simulation');
+      viewBtn.type = 'button';
+      viewBtn.dataset.viewBrief = s.code;
       actions.appendChild(viewBtn);
     }
 
@@ -1066,6 +1059,14 @@
     const briefBtn = e.target.closest('[data-view-brief]');
     if (briefBtn) {
       openBrief(briefBtn.dataset.viewBrief);
+      return;
+    }
+
+    if (e.target.closest('a, button')) return;
+
+    const card = e.target.closest('.dx-scenario-card');
+    if (card && card.dataset.code) {
+      openBrief(card.dataset.code);
     }
   });
 

@@ -80,6 +80,8 @@ public sealed class SimulationTaskService
         var now = DateTimeOffset.UtcNow;
         var baseStart = enrollment.StartedAt == default ? now : enrollment.StartedAt;
 
+        var isCompleted = enrollment.Status == EnrollmentStatus.Completed;
+        var completedAt = enrollment.CompletedAt ?? now;
         var addedAny = false;
         for (var i = 0; i < totalCount; i++)
         {
@@ -104,12 +106,12 @@ public sealed class SimulationTaskService
                     ? $"Deliver {req.Title} according to the scenario specification."
                     : req.Description,
                 AcceptanceCriteria = JsonSerializer.Serialize(req.AcceptanceCriteria, JsonOptions),
-                Status = SimulationTaskStatus.Todo,
+                Status = isCompleted ? SimulationTaskStatus.Done : SimulationTaskStatus.Todo,
                 SortOrder = i + 1,
                 DueAt = baseStart.AddMinutes(deadlineMinutes),
-                AssignedAt = now,
-                StatusChangedAt = now,
-                CompletedAt = null,
+                AssignedAt = baseStart,
+                StatusChangedAt = isCompleted ? completedAt : now,
+                CompletedAt = isCompleted ? completedAt : null,
                 CreatedAt = now,
                 UpdatedAt = now
             };
@@ -122,9 +124,23 @@ public sealed class SimulationTaskService
                 UserId = userId,
                 FromStatus = null,
                 ToStatus = SimulationTaskStatus.Todo,
-                ChangedAt = now,
+                ChangedAt = baseStart,
                 Note = resetExisting ? "Re-assigned on scenario re-enrollment" : "Assigned on scenario enrollment"
             });
+
+            if (isCompleted)
+            {
+                _db.TaskStatusHistory.Add(new TaskStatusHistoryEntity
+                {
+                    Id = Guid.NewGuid(),
+                    TaskId = taskId,
+                    UserId = userId,
+                    FromStatus = SimulationTaskStatus.Todo,
+                    ToStatus = SimulationTaskStatus.Done,
+                    ChangedAt = completedAt,
+                    Note = "Completed on pull request merge"
+                });
+            }
 
             addedAny = true;
         }
@@ -133,6 +149,54 @@ public sealed class SimulationTaskService
         {
             await _db.SaveChangesAsync(ct);
         }
+    }
+
+    /// <summary>
+    /// Moves any remaining non-done tasks for a completed enrollment to Done and logs timestamps (FR-22).
+    /// </summary>
+    public async Task MarkAllDoneForEnrollmentAsync(
+        Guid userId,
+        SimulationEnrollmentEntity enrollment,
+        ScenarioEntity scenario,
+        string? note = null,
+        CancellationToken ct = default)
+    {
+        await EnsureTasksAssignedAsync(userId, enrollment, scenario, resetExisting: false, ct);
+
+        var openTasks = await _db.SimulationTasks
+            .Where(t => t.EnrollmentId == enrollment.Id && t.UserId == userId && t.Status != SimulationTaskStatus.Done)
+            .ToListAsync(ct);
+
+        if (openTasks.Count == 0)
+        {
+            return;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var completedAt = enrollment.CompletedAt ?? now;
+        var transitionNote = string.IsNullOrWhiteSpace(note) ? "Completed on pull request merge" : note.Trim();
+
+        foreach (var task in openTasks)
+        {
+            var previousStatus = task.Status;
+            task.Status = SimulationTaskStatus.Done;
+            task.StatusChangedAt = completedAt;
+            task.CompletedAt = completedAt;
+            task.UpdatedAt = now;
+
+            _db.TaskStatusHistory.Add(new TaskStatusHistoryEntity
+            {
+                Id = Guid.NewGuid(),
+                TaskId = task.Id,
+                UserId = userId,
+                FromStatus = previousStatus,
+                ToStatus = SimulationTaskStatus.Done,
+                ChangedAt = completedAt,
+                Note = transitionNote
+            });
+        }
+
+        await _db.SaveChangesAsync(ct);
     }
 
     public async Task<TaskBoardResponse?> GetBoardAsync(
@@ -154,14 +218,22 @@ public sealed class SimulationTaskService
             return null;
         }
 
-        // Backfill tasks for learners who enrolled before automated task assignment shipped.
-        var hasTasks = await _db.SimulationTasks
-            .AsNoTracking()
-            .AnyAsync(t => t.EnrollmentId == enrollment.Id, ct);
-
-        if (!hasTasks)
+        // Backfill tasks for learners who enrolled before automated task assignment shipped,
+        // and sync completed enrollments so all tasks appear in Done.
+        if (enrollment.Status == EnrollmentStatus.Completed)
         {
-            await EnsureTasksAssignedAsync(userId, enrollment, scenario, resetExisting: false, ct);
+            await MarkAllDoneForEnrollmentAsync(userId, enrollment, scenario, "Completed on pull request merge", ct);
+        }
+        else
+        {
+            var hasTasks = await _db.SimulationTasks
+                .AsNoTracking()
+                .AnyAsync(t => t.EnrollmentId == enrollment.Id, ct);
+
+            if (!hasTasks)
+            {
+                await EnsureTasksAssignedAsync(userId, enrollment, scenario, resetExisting: false, ct);
+            }
         }
 
         var tasks = await _db.SimulationTasks
@@ -333,7 +405,7 @@ public sealed class SimulationTaskService
             .Select(t => t.Status)
             .ToListAsync(ct);
 
-        if (statuses.Count == 0)
+        if (statuses.Count == 0 || (enrollment.Status == EnrollmentStatus.Completed && statuses.Any(s => s != SimulationTaskStatus.Done)))
         {
             var scenario = await _db.Scenarios
                 .AsNoTracking()
@@ -341,7 +413,15 @@ public sealed class SimulationTaskService
 
             if (scenario is not null)
             {
-                await EnsureTasksAssignedAsync(userId, enrollment, scenario, resetExisting: false, ct);
+                if (enrollment.Status == EnrollmentStatus.Completed)
+                {
+                    await MarkAllDoneForEnrollmentAsync(userId, enrollment, scenario, "Completed on pull request merge", ct);
+                }
+                else
+                {
+                    await EnsureTasksAssignedAsync(userId, enrollment, scenario, resetExisting: false, ct);
+                }
+
                 statuses = await _db.SimulationTasks
                     .AsNoTracking()
                     .Where(t => t.EnrollmentId == enrollment.Id)
