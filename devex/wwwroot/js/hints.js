@@ -29,13 +29,17 @@
       refs: [] }
   ];
 
+  const PANEL_ID = 'gd-tips-panel';
+  const TABPANEL_ID = 'gd-tips-tabpanel';
   let panel = null, btn = null, active = 'vcs';
 
   function isDark() { const w = document.getElementById('workspace-root'); return !!w && !w.classList.contains('is-editor-light'); }
+  function isOpen() { return Boolean(panel && panel.classList.contains('is-open')); }
   function h(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
 
   function fill() {
-    const tab = TABS.find(t => t.id === active);
+    const tab = TABS.find(t => t.id === active) || TABS[0];
+    active = tab.id;
     panel.querySelectorAll('[role="tab"]').forEach(b => {
       const on = b.dataset.tab === active;
       b.setAttribute('aria-selected', String(on)); b.classList.toggle('is-active', on); b.tabIndex = on ? 0 : -1;
@@ -64,66 +68,128 @@
 
   function ensurePanel() {
     if (panel) return panel;
-    panel = h('aside', 'gd-tips'); panel.hidden = true;
-    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Tips');
+    panel = h('aside', 'gd-tips');
+    panel.id = PANEL_ID;
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-label', 'Tips');
+    panel.setAttribute('aria-hidden', 'true');
+    panel.setAttribute('inert', '');
     const head = h('div', 'gd-tips-head');
     head.appendChild(h('h2', 'gd-tips-title', 'Tips'));
     const x = h('button', 'gd-tips-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Close tips');
-    x.addEventListener('click', close); head.appendChild(x);
-    const tabs = h('div', 'gd-tabs'); tabs.setAttribute('role', 'tablist');
+    x.addEventListener('click', () => close(true)); head.appendChild(x);
+    const tabs = h('div', 'gd-tabs');
+    tabs.setAttribute('role', 'tablist');
+    tabs.setAttribute('aria-label', 'Tip categories');
     TABS.forEach(t => {
       const b = h('button', 'gd-tab', t.label); b.type = 'button'; b.id = 'gd-tab-' + t.id;
-      b.setAttribute('role', 'tab'); b.dataset.tab = t.id;
+      b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', TABPANEL_ID); b.dataset.tab = t.id;
       b.addEventListener('click', () => { active = t.id; fill(); });
       tabs.appendChild(b);
     });
     tabs.addEventListener('keydown', e => {
-      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return;
+      e.preventDefault();
       const k = TABS.findIndex(t => t.id === active);
-      active = TABS[(k + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length].id;
+      let nextIdx = k;
+      if (e.key === 'ArrowRight') nextIdx = (k + 1) % TABS.length;
+      else if (e.key === 'ArrowLeft') nextIdx = (k + TABS.length - 1) % TABS.length;
+      else if (e.key === 'Home') nextIdx = 0;
+      else if (e.key === 'End') nextIdx = TABS.length - 1;
+      active = TABS[nextIdx].id;
       fill(); panel.querySelector('[aria-selected="true"]').focus();
     });
-    const body = h('div', 'gd-tips-body'); body.setAttribute('role', 'tabpanel');
+    const body = h('div', 'gd-tips-body');
+    body.id = TABPANEL_ID;
+    body.setAttribute('role', 'tabpanel');
     panel.append(head, tabs, body);
     document.body.appendChild(panel);
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) close(); });
-    document.addEventListener('click', e => { if (!panel.hidden && !panel.contains(e.target) && !(btn && btn.contains(e.target))) close(); });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && isOpen()) {
+        e.preventDefault();
+        e.stopPropagation();
+        close(true);
+      }
+    });
+    document.addEventListener('click', e => {
+      if (isOpen() && !panel.contains(e.target) && !(btn && btn.contains(e.target))) {
+        close(false);
+      }
+    });
+    document.addEventListener('dx:close-drawers', e => {
+      if (!e.detail || e.detail.except !== 'tips') close(false);
+    });
     return panel;
   }
 
   function open(tabId, opener) {
     ensurePanel();
-    if (tabId) active = tabId;
+    if (tabId && TABS.some(t => t.id === tabId)) active = tabId;
+    document.dispatchEvent(new CustomEvent('dx:close-drawers', { detail: { except: 'tips' } }));
     fill();
     panel.classList.toggle('gd-dark', isDark());
     panel.classList.toggle('gd-tips--board', !document.getElementById('workspace-root'));
-    panel.hidden = false;
+    void panel.offsetWidth;
+    panel.removeAttribute('inert');
+    panel.setAttribute('aria-hidden', 'false');
+    panel.classList.add('is-open');
     if (btn) btn.setAttribute('aria-expanded', 'true');
-    panel.querySelector('[aria-selected="true"]').focus({ preventScroll: true });
+    const activeTab = panel.querySelector('[aria-selected="true"]');
+    if (activeTab) activeTab.focus({ preventScroll: true });
     panel._opener = opener || btn;
   }
-  function close() {
-    if (!panel || panel.hidden) return;
-    panel.hidden = true;
+
+  function close(restoreFocus) {
+    if (!isOpen()) return;
+    panel.classList.remove('is-open');
+    panel.setAttribute('aria-hidden', 'true');
+    panel.setAttribute('inert', '');
     if (btn) btn.setAttribute('aria-expanded', 'false');
-    const o = panel._opener; if (o && o.focus) o.focus({ preventScroll: true });
+    if (restoreFocus !== false) {
+      const o = panel._opener; if (o && o.focus) o.focus({ preventScroll: true });
+    }
   }
 
-  const BULB = '<svg width="15" height="15" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M7 15.5h6M8 18h4M10 2.5a5 5 0 0 0-3 9c.6.5 1 1.2 1 2h4c0-.8.4-1.5 1-2a5 5 0 0 0-3-9z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const BULB = '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M5.8 12.2h4.4M6.5 14.2h3M8 2a4 4 0 0 0-2.4 7.2c.5.4.8 1 .8 1.6h3.2c0-.6.3-1.2.8-1.6A4 4 0 0 0 8 2Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  function ensureWsHelpSeparator(host) {
+    if (!host.querySelector('[data-gd-help-sep]')) {
+      const sep = h('div', 'dx-ws-divider');
+      sep.setAttribute('aria-hidden', 'true');
+      sep.dataset.gdHelpSep = '1';
+      host.appendChild(sep);
+    }
+  }
+
+  function ensureHeroUtils(host) {
+    let utils = host.querySelector('[data-gd-hero-utils]');
+    if (!utils) {
+      utils = h('div', 'dx-hero-utils');
+      utils.dataset.gdHeroUtils = '1';
+      host.appendChild(utils);
+    }
+    return utils;
+  }
 
   function addLauncher() {
     const ws = document.querySelector('.dx-ws-top-right');
     const hero = document.querySelector('.dx-hero-actions');
     if (ws) {
+      ensureWsHelpSeparator(ws);
       btn = h('button', 'dx-ws-icon-btn');
       btn.innerHTML = BULB; btn.title = 'Tips';
-      ws.insertBefore(btn, ws.querySelector('#ws-zen-toggle') || ws.firstChild);
+      ws.appendChild(btn);
     } else if (hero) {
-      btn = h('button', 'dx-hero-btn dx-hero-btn--ghost', 'Tips'); hero.appendChild(btn);
+      const utils = ensureHeroUtils(hero);
+      btn = h('button', 'dx-hero-btn dx-hero-btn--util');
+      btn.innerHTML = BULB + '<span>Tips</span>';
+      utils.appendChild(btn);
     } else { return; }
     btn.type = 'button'; btn.id = 'gd-tips-btn';
-    btn.setAttribute('aria-label', 'Tips'); btn.setAttribute('aria-expanded', 'false');
-    btn.addEventListener('click', () => { (panel && !panel.hidden) ? close() : open(null, btn); });
+    btn.setAttribute('aria-label', 'Tips');
+    btn.setAttribute('aria-expanded', 'false');
+    btn.setAttribute('aria-controls', PANEL_ID);
+    btn.addEventListener('click', () => { isOpen() ? close(true) : open(null, btn); });
   }
 
   // Plain hint text under the fields where the habit matters. Skipped when a field is not on the page.

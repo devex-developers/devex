@@ -1,6 +1,8 @@
+@using devex.Filters
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @{
     var csrfToken = Antiforgery.GetAndStoreTokens(Context).RequestToken;
+    var currentUserId = Context.GetDevExAuth()?.User.Id ?? "";
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -17,7 +19,7 @@
     <link rel="stylesheet" href="~/css/onboarding.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/hints.css" asp-append-version="true" />
 </head>
-<body class="dx-body">
+<body class="dx-body" data-user-id="@currentUserId">
     @{ var isFullBleed = ViewData["FullBleed"] is true; }
     <div class="dx-app @(isFullBleed ? "dx-app--workspace" : "")" id="dx-app-shell">
         @if (!isFullBleed)

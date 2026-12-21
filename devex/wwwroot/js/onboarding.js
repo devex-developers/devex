@@ -2,43 +2,87 @@
 (function () {
   const TOURS = {
     board: {
-      key: 'dx.tour.board.v1',
+      key: 'devex:tour:board:v1',
+      legacyKey: 'dx.tour.board.v1',
       present: () => document.getElementById('catalog-grid'),
       steps: [
-        { sel: '#catalog-search', alt: '.dx-catalog-toolbar', title: 'Search and filter', body: 'Find a quest by title or skill. Filter by difficulty or XP to match your level.', place: 'bottom' },
-        { sel: '#catalog-grid', title: 'Quest cards', body: 'Each card is a simulated project with a difficulty, XP reward and estimated time. Open one to read the brief, then start it.', place: 'top' },
-        { sel: '#hero-active-toggle', alt: '#hero-random-quest', title: 'Active and paused quests', body: 'These show the quests you have started and the ones you paused. Pick one to continue where you stopped.', place: 'bottom' }
+        { sel: '.dx-toolbar-form', alt: '#catalog-search', title: 'Search and filter', body: 'Find a quest by title, company, or skill. Filter by difficulty or skills to match your level.', place: 'bottom' },
+        { sel: '#catalog-grid', check: el => Boolean(el.querySelector('.dx-scenario-card:not([hidden])')), title: 'Quest cards', body: 'Each card is a simulated project with a difficulty, XP reward and estimated time. Open one to read the brief, then start it.', place: 'top' },
+        { sel: '#hero-active-toggle, #hero-paused-toggle', alt: '#hero-random-quest', title: 'Active and paused quests', body: 'These show the quests you have started and the ones you paused. Pick one to continue where you stopped.', place: 'bottom' }
       ]
     },
     workspace: {
-      key: 'dx.tour.workspace.v1',
+      key: 'devex:tour:workspace:v1',
+      legacyKey: 'dx.tour.workspace.v1',
       present: () => document.getElementById('workspace-root'),
       steps: [
-        { stage: 'Requirement analysis', sel: '#ws-left-pane', title: 'Brief and tests', body: 'Read the brief and the objectives before you write code. The Tests tab lists what has to pass.', place: 'right' },
+        { stage: 'Requirement analysis', sel: '#ws-left-pane', title: 'Spec and tests', body: 'Read the overview, requirements, and constraints in the Spec tab before you write code. Use Tests to see what has to pass and History to review past pushes.', place: 'right' },
         { stage: 'Task execution', sel: '#ws-editor-stage', title: 'Editor', body: 'Edit the starter files here. Locked files are read-only.', place: 'left' },
         { stage: 'Task execution', sel: '#ws-run-btn', title: 'Run', body: 'Compile and run the sample harness. Shortcut: Ctrl/Cmd + Enter.', place: 'bottom' },
         { stage: 'Debugging', sel: '#ws-test-btn', title: 'Test', body: 'Run the unit tests. Failed tests show what was expected and what you got. Shortcut: Ctrl/Cmd + Shift + Enter.', place: 'bottom' },
         { stage: 'Debugging', sel: '#ws-console-panel', title: 'Console', body: 'Compiler errors and test output show up here. Start with the first error.', place: 'top' },
-        { stage: 'Review', sel: '#ws-pr-top-btn', alt: '#ws-submit-btn', title: 'Pull request', body: 'When your tests pass, open a pull request to get a code review. Read the comments, reply, and push your fixes.', place: 'bottom' },
+        { stage: 'Review', sel: '#ws-pr-top-btn', title: 'Pull request', body: 'When your tests pass, open a pull request to get a code review. Read the comments, reply, and push your fixes.', place: 'bottom' },
         { stage: 'Progress monitoring', sel: '#ws-team-toggle', title: 'Team', body: 'Team chat and status reports. Post a status report as you work.', place: 'bottom' }
       ]
     }
   };
 
+  const HELP_ICON = '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.2" stroke="currentColor" stroke-width="1.4"/><path d="M6.3 6.3a1.8 1.8 0 1 1 2.6 1.6c-.6.3-.9.7-.9 1.3M8 11.5v.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+
   const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let ui = null, run = null;
+  let ui = null, run = null, rafId = 0;
 
   function isDark() { const w = document.getElementById('workspace-root'); return !!w && !w.classList.contains('is-editor-light'); }
+  function userScopedKey(base) {
+    const uid = document.body && document.body.dataset ? document.body.dataset.userId : '';
+    return uid ? base + ':' + uid : base;
+  }
   function store(key, val) {
-    try { if (val === undefined) return localStorage.getItem(key); localStorage.setItem(key, val); } catch (e) { return null; }
+    const k = userScopedKey(key);
+    try { if (val === undefined) return localStorage.getItem(k); localStorage.setItem(k, val); } catch (e) { return null; }
   }
   function h(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  function isVisible(el) {
+    if (!el) return false;
+    const cs = window.getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }
+
+  function matchSelector(sel, check) {
+    if (!sel) return null;
+    const els = Array.from(document.querySelectorAll(sel)).filter(el => isVisible(el) && (!check || check(el)));
+    if (!els.length) return null;
+    return {
+      els,
+      getRect() {
+        let top = Infinity, left = Infinity, right = -Infinity, bottom = -Infinity;
+        els.forEach(el => {
+          const r = el.getBoundingClientRect();
+          if (r.top < top) top = r.top;
+          if (r.left < left) left = r.left;
+          if (r.right > right) right = r.right;
+          if (r.bottom > bottom) bottom = r.bottom;
+        });
+        return { top, left, right, bottom, width: right - left, height: bottom - top };
+      },
+      scrollIntoView(opts) { els[0].scrollIntoView(opts); }
+    };
+  }
 
   function target(step) {
-    const el = document.querySelector(step.sel) || (step.alt && document.querySelector(step.alt));
-    if (!el) return null;
-    const r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0 ? el : null;
+    return matchSelector(step.sel, step.check) || matchSelector(step.alt, step.check);
+  }
+
+  function hasBlockingOverlay() {
+    return Boolean(
+      document.querySelector('dialog[open]') ||
+      document.querySelector('.dx-ws-team-drawer.is-open, .dx-ws-pr-drawer.is-open') ||
+      document.querySelector('.gd-tips.is-open')
+    );
   }
 
   function build() {
@@ -67,39 +111,56 @@
     return ui;
   }
 
-  function position(el) {
-    const { spot, pop } = ui;
+  function position(tgt) {
+    const { root, spot, pop } = ui;
     const vw = window.innerWidth, vh = window.innerHeight, gap = 12;
     const pw = pop.offsetWidth, ph = pop.offsetHeight;
-    if (!el) { spot.style.display = 'none'; pop.style.top = Math.max(12, (vh - ph) / 2) + 'px'; pop.style.left = Math.max(12, (vw - pw) / 2) + 'px'; return; }
-    const pad = 6, r = el.getBoundingClientRect();
+    if (!tgt) {
+      root.classList.add('is-no-spot');
+      spot.style.display = 'none';
+      pop.style.top = Math.max(12, (vh - ph) / 2) + 'px';
+      pop.style.left = Math.max(12, (vw - pw) / 2) + 'px';
+      return;
+    }
+    root.classList.remove('is-no-spot');
+    const pad = 6, r = tgt.getRect();
     spot.style.display = 'block';
     spot.style.top = (r.top - pad) + 'px'; spot.style.left = (r.left - pad) + 'px';
     spot.style.width = (r.width + pad * 2) + 'px'; spot.style.height = (r.height + pad * 2) + 'px';
+    const maxL = Math.max(12, vw - pw - 12);
+    const maxT = Math.max(12, vh - ph - 12);
     const cand = {
-      bottom: { top: r.bottom + pad + gap, left: r.left + r.width / 2 - pw / 2 },
-      top: { top: r.top - pad - ph - gap, left: r.left + r.width / 2 - pw / 2 },
-      right: { top: r.top + r.height / 2 - ph / 2, left: r.right + pad + gap },
-      left: { top: r.top + r.height / 2 - ph / 2, left: r.left - pad - pw - gap }
+      bottom: { top: r.bottom + pad + gap, left: clamp(r.left + r.width / 2 - pw / 2, 12, maxL) },
+      top: { top: r.top - pad - ph - gap, left: clamp(r.left + r.width / 2 - pw / 2, 12, maxL) },
+      right: { top: clamp(r.top + r.height / 2 - ph / 2, 12, maxT), left: r.right + pad + gap },
+      left: { top: clamp(r.top + r.height / 2 - ph / 2, 12, maxT), left: r.left - pad - pw - gap }
     };
     const fits = p => p.top >= 12 && p.left >= 12 && p.top + ph <= vh - 12 && p.left + pw <= vw - 12;
     let pos = null;
     [run.steps[run.i].place, 'bottom', 'top', 'right', 'left'].filter(Boolean).some(k => (fits(cand[k]) ? (pos = cand[k]) : null));
     if (!pos) pos = { top: r.top + 20, left: r.left + 20 };      // large target: sit inside it
-    pop.style.top = Math.max(12, Math.min(vh - ph - 12, pos.top)) + 'px';
-    pop.style.left = Math.max(12, Math.min(vw - pw - 12, pos.left)) + 'px';
+    pop.style.top = clamp(pos.top, 12, maxT) + 'px';
+    pop.style.left = clamp(pos.left, 12, maxL) + 'px';
+  }
+
+  function schedulePosition() {
+    if (rafId || !run) return;
+    rafId = requestAnimationFrame(() => {
+      rafId = 0;
+      if (run) position(target(run.steps[run.i]));
+    });
   }
 
   function render() {
-    const { steps, i } = run, step = steps[i], el = target(step), u = ui;
+    const { steps, i } = run, step = steps[i], tgt = target(step), u = ui;
     u.meta.textContent = 'Step ' + (i + 1) + ' of ' + steps.length + (step.stage ? ' · ' + step.stage : '');
     u.title.textContent = step.title;
     u.body.textContent = step.body;
     u.back.hidden = i === 0;
     u.next.textContent = i === steps.length - 1 ? 'Done' : 'Next';
-    if (el) el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
-    position(el);
-    setTimeout(() => { if (run && run.steps[run.i] === step) position(target(step)); }, reduced ? 0 : 300);
+    if (tgt) tgt.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+    position(tgt);
+    schedulePosition();
     u.next.focus({ preventScroll: true });
   }
 
@@ -112,62 +173,104 @@
 
   function end(skipped) {
     if (!run) return;
-    store(run.key, skipped ? 'skipped' : 'done');
+    const { key, opener, ws } = run;
+    store(key, skipped ? 'skipped' : 'done');
     ui.root.hidden = true;
+    ui.root.classList.remove('is-no-spot');
     document.removeEventListener('keydown', onKey, true);
-    window.removeEventListener('resize', onResize);
-    const back = run.opener; run = null;
-    if (back && back.focus) back.focus({ preventScroll: true });
+    window.removeEventListener('resize', schedulePosition);
+    window.removeEventListener('scroll', schedulePosition, true);
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    run = null;
+    if (ws) document.dispatchEvent(new CustomEvent('dx:tour-end'));
+    if (opener && opener.focus) opener.focus({ preventScroll: true });
   }
+
+  const BLOCKED_KEYS = new Set(['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown']);
 
   function onKey(e) {
     if (!run) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(true); }
-    else if (e.key === 'ArrowRight') { e.preventDefault(); ui.next.click(); }
-    else if (e.key === 'ArrowLeft' && !ui.back.hidden) { e.preventDefault(); ui.back.click(); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); ui.next.click(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); if (!ui.back.hidden) ui.back.click(); }
     else if (e.key === 'Tab') {
       const f = [ui.skip, ui.back, ui.next].filter(b => !b.hidden);
       const k = f.indexOf(document.activeElement);
-      e.preventDefault();
-      f[(k + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus();
+      const idx = k === -1 ? (e.shiftKey ? f.length - 1 : 0) : (k + (e.shiftKey ? f.length - 1 : 1)) % f.length;
+      e.preventDefault(); e.stopPropagation();
+      f[idx].focus();
+    } else if (BLOCKED_KEYS.has(e.key)) {
+      e.preventDefault(); e.stopPropagation();
+    } else if (e.ctrlKey || e.metaKey) {
+      const k = e.key.toLowerCase();
+      if (k === 'enter' || k === '\\' || k === 'j' || k === 'b' || k === 's') {
+        e.preventDefault(); e.stopPropagation();
+      }
     }
   }
-  function onResize() { if (run) position(target(run.steps[run.i])); }
 
   function start(name, opener) {
     const t = TOURS[name];
     if (!t || !t.present() || run) return;
     build();
-    const steps = t.steps.filter(s => target(s));
-    if (!steps.length) return;
     const ws = name === 'workspace';
-    run = { key: t.key, steps, i: 0, opener: opener || document.activeElement };
+    document.dispatchEvent(new CustomEvent('dx:close-drawers', { detail: { except: 'tour' } }));
+    if (ws) document.dispatchEvent(new CustomEvent('dx:tour-start'));
+    const steps = t.steps.filter(s => target(s));
+    if (!steps.length) {
+      if (ws) document.dispatchEvent(new CustomEvent('dx:tour-end'));
+      return;
+    }
+    run = { key: t.key, steps, i: 0, opener: opener || document.activeElement, ws };
     // reuse each page's own button classes
     ui.next.className = ws ? 'dx-ws-modal-btn dx-ws-modal-btn--primary' : 'dx-btn dx-btn--sm dx-btn-mission';
     ui.back.className = ws ? 'dx-ws-modal-btn dx-ws-modal-btn--cancel' : 'dx-btn-outline gd-board-back';
     ui.root.classList.toggle('gd-dark', isDark());
     ui.root.hidden = false;
     document.addEventListener('keydown', onKey, true);
-    window.addEventListener('resize', onResize);
+    window.addEventListener('resize', schedulePosition);
+    window.addEventListener('scroll', schedulePosition, { capture: true, passive: true });
     render();
   }
 
   function pageName() { return Object.keys(TOURS).find(k => TOURS[k].present()); }
+
+  function ensureWsHelpSeparator(host) {
+    if (!host.querySelector('[data-gd-help-sep]')) {
+      const sep = h('div', 'dx-ws-divider');
+      sep.setAttribute('aria-hidden', 'true');
+      sep.dataset.gdHelpSep = '1';
+      host.appendChild(sep);
+    }
+  }
+
+  function ensureHeroUtils(host) {
+    let utils = host.querySelector('[data-gd-hero-utils]');
+    if (!utils) {
+      utils = h('div', 'dx-hero-utils');
+      utils.dataset.gdHeroUtils = '1';
+      host.appendChild(utils);
+    }
+    return utils;
+  }
 
   function addLauncher() {
     const name = pageName(); if (!name) return;
     let btn;
     if (name === 'workspace') {
       const host = document.querySelector('.dx-ws-top-right'); if (!host) return;
+      ensureWsHelpSeparator(host);
       btn = h('button', 'dx-ws-icon-btn');
-      btn.innerHTML = '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.2" stroke="currentColor" stroke-width="1.4"/><path d="M6.3 6.3a1.8 1.8 0 1 1 2.6 1.6c-.6.3-.9.7-.9 1.3M8 11.5v.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+      btn.innerHTML = HELP_ICON;
       btn.setAttribute('aria-label', 'Guided tour'); btn.title = 'Guided tour';
-      host.insertBefore(btn, host.querySelector('#ws-zen-toggle') || host.firstChild);
+      host.appendChild(btn);
     } else {
       const host = document.querySelector('.dx-hero-actions'); if (!host) return;
-      btn = h('button', 'dx-hero-btn dx-hero-btn--ghost', 'Tour');
+      const utils = ensureHeroUtils(host);
+      btn = h('button', 'dx-hero-btn dx-hero-btn--util');
+      btn.innerHTML = HELP_ICON + '<span>Tour</span>';
       btn.setAttribute('aria-label', 'Take the guided tour');
-      host.appendChild(btn);
+      utils.appendChild(btn);
     }
     btn.type = 'button'; btn.id = 'gd-tour-btn';
     btn.addEventListener('click', () => start(name, btn));
@@ -177,7 +280,17 @@
     addLauncher();
     const name = pageName();
     if (!name || /[?&]tour=0\b/.test(location.search)) return;
-    if (!store(TOURS[name].key)) setTimeout(() => { if (!document.querySelector('dialog[open]')) start(name); }, 900);
+    if (!store(TOURS[name].key)) setTimeout(() => { if (!hasBlockingOverlay()) start(name); }, 900);
   });
-  window.dxTour = { start, reset: () => Object.values(TOURS).forEach(t => { try { localStorage.removeItem(t.key); } catch (e) { /* ignore */ } }) };
+
+  window.dxTour = {
+    start,
+    reset: () => Object.values(TOURS).forEach(t => {
+      try {
+        localStorage.removeItem(userScopedKey(t.key));
+        localStorage.removeItem(t.key);
+        if (t.legacyKey) localStorage.removeItem(t.legacyKey);
+      } catch (e) { /* ignore */ }
+    })
+  };
 })();

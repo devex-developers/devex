@@ -2220,7 +2220,8 @@
   color: #EFF1F6;
 }
 
-.dx-ws:not(.is-editor-light) .dx-ws-icon-btn[aria-pressed="true"] {
+.dx-ws:not(.is-editor-light) .dx-ws-icon-btn[aria-pressed="true"],
+.dx-ws:not(.is-editor-light) .dx-ws-icon-btn[aria-expanded="true"] {
   background: rgba(78, 140, 255, 0.16);
   color: #7DB0FF;
   border-color: rgba(78, 140, 255, 0.35);

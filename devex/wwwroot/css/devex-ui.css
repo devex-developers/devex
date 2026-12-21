@@ -188,7 +188,7 @@
 .dx-sparkle.s3{top:38px;right:34%;font-size:11px;animation-delay:1.6s}
 .dx-sparkle.s4{bottom:22px;right:40%;color:#BBD8FF;animation-delay:2.2s}
 .dx-quest-hero-inner{position:relative;display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap;padding:18px 32px 28px}
-.dx-quest-hero-main{max-width:520px}
+.dx-quest-hero-main{max-width:600px}
 .dx-quest-eyebrow{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#FDE68A;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);padding:4px 11px;border-radius:999px;margin-bottom:10px}
 .dx-quest-hero .dx-h1{color:#fff}
 .dx-quest-sub{color:#D6E5FF;font-size:14px;margin-top:6px;line-height:1.55;text-align:justify}
