@@ -104,8 +104,7 @@
   }
 
   function go(dir) {
-    let j = run.i + dir;
-    while (j >= 0 && j < run.steps.length && !target(run.steps[j])) j += dir;   // skip steps whose element is not on the page
+    const j = run.i + dir;
     if (j < 0) return;
     if (j >= run.steps.length) { end(false); return; }
     run.i = j; render();
@@ -139,10 +138,10 @@
     const t = TOURS[name];
     if (!t || !t.present() || run) return;
     build();
-    const first = t.steps.findIndex(s => target(s));
-    if (first < 0) return;
+    const steps = t.steps.filter(s => target(s));
+    if (!steps.length) return;
     const ws = name === 'workspace';
-    run = { key: t.key, steps: t.steps, i: first, opener: opener || document.activeElement };
+    run = { key: t.key, steps, i: 0, opener: opener || document.activeElement };
     // reuse each page's own button classes
     ui.next.className = ws ? 'dx-ws-modal-btn dx-ws-modal-btn--primary' : 'dx-btn dx-btn--sm dx-btn-mission';
     ui.back.className = ws ? 'dx-ws-modal-btn dx-ws-modal-btn--cancel' : 'dx-btn-outline gd-board-back';
