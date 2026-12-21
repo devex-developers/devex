@@ -11,6 +11,7 @@
 
   const scenarioCode = bootstrap.scenarioCode;
   const userId = bootstrap.userId || 'anon';
+  const isPreviewMode = Boolean(bootstrap.isPreviewMode);
   const starterFiles = Array.isArray(bootstrap.files) ? bootstrap.files : [];
   const storageKey = `devex:ws:${userId}:${scenarioCode}`;
   const prefsKey = `devex:ws:prefs:v2:${userId}`;
@@ -23,6 +24,22 @@
   const workspaceRootEl = document.getElementById('workspace-root');
   const appShellEl = document.getElementById('dx-app-shell');
   const workbenchEl = document.getElementById('ws-workbench');
+  const previewBannerEl = document.getElementById('ws-preview-banner');
+  const previewCloseBtn = document.getElementById('ws-preview-close');
+  if (previewBannerEl) {
+    try {
+      if (sessionStorage.getItem('devex:wsPreviewBannerDismissed') === '1') {
+        previewBannerEl.hidden = true;
+      }
+    } catch { /* ignore */ }
+    if (previewCloseBtn) {
+      previewCloseBtn.addEventListener('click', () => {
+        previewBannerEl.hidden = true;
+        try { sessionStorage.setItem('devex:wsPreviewBannerDismissed', '1'); } catch { /* ignore */ }
+        relayoutEditor();
+      });
+    }
+  }
   const consolePanelEl = document.getElementById('ws-console-panel');
   const vSplitterEl = document.getElementById('ws-v-splitter');
   const hSplitterEl = document.getElementById('ws-h-splitter');
@@ -516,6 +533,10 @@
   }
 
   async function persistDraftsToServer(force = false) {
+    if (isPreviewMode) {
+      setSaveIndicator('idle', 'Preview (not saved)');
+      return true;
+    }
     clearTimeout(saveTimer);
     saveTimer = null;
     clearTimeout(retryTimer);
@@ -626,6 +647,10 @@
   }
 
   function saveNow() {
+    if (isPreviewMode) {
+      setSaveIndicator('idle', 'Preview (not saved)');
+      return Promise.resolve(true);
+    }
     clearTimeout(saveTimer);
     saveTimer = null;
     clearTimeout(retryTimer);
@@ -644,6 +669,11 @@
 
   function onFileContentEdited() {
     if (isApplyingExternalChange) return;
+    if (isPreviewMode) {
+      renderFileTabs();
+      setSaveIndicator('idle', 'Preview (not saved)');
+      return;
+    }
     clearTimeout(saveTimer);
     saveTimer = null;
     clearTimeout(retryTimer);
@@ -684,6 +714,11 @@
   }
 
   async function hydrateInitialDrafts() {
+    if (isPreviewMode) {
+      setSaveIndicator('idle', 'Preview (not saved)');
+      renderFileTabs();
+      return;
+    }
     setSaveIndicator('idle', 'Loading...');
 
     let res = null;
@@ -1394,6 +1429,13 @@
     clearLegacyLocalStorageDraft();
     clearDiagnostics();
     renderFileTabs();
+
+    if (isPreviewMode) {
+      setSaveIndicator('idle', 'Preview (not saved)');
+      showToast('Starter code reset locally (Preview Mode).');
+      return;
+    }
+
     setSaveIndicator('saving', 'Saving...');
 
     if (inFlightSavePromise) {
@@ -1569,6 +1611,7 @@
   });
 
   function flushOnUnload() {
+    if (isPreviewMode) return;
     if (unloadDispatched || !hasUnsavedChanges()) return;
     unloadDispatched = true;
     setTimeout(() => { unloadDispatched = false; }, 1500);
@@ -1780,6 +1823,7 @@
   }
 
   async function loadSubmissionHistory() {
+    if (isPreviewMode) return;
     try {
       const res = await window.dx.api('GET', submissionsEndpoint);
       if (res.ok && res.data) {

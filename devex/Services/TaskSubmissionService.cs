@@ -138,7 +138,7 @@ public sealed partial class TaskSubmissionService
         var testResult = await _testRunnerService.RunScenarioTestsAsync(scenario, request.Files, ct);
 
         // Deterministic evaluation (correctness, build/runtime health, code quality & linting)
-        var evaluation = EvaluateSubmission(testResult, editableSnapshot, starterFiles);
+        var evaluation = EvaluateSubmission(testResult, editableSnapshot, starterFiles, scenario.ProjectBrief);
 
         // Resolve optional enrollment link
         var enrollmentId = await _db.SimulationEnrollments
@@ -469,11 +469,38 @@ public sealed partial class TaskSubmissionService
             .ToList();
     }
 
+    private static (int CorrectnessMax, int BuildMax, int QualityMax, int PassThreshold, bool RequireAllTestsPass)
+        ResolveCriteriaWeights(JsonElement projectBrief)
+    {
+        if (projectBrief.ValueKind == JsonValueKind.Object
+            && projectBrief.TryGetProperty("evaluationCriteria", out var ec)
+            && ec.ValueKind == JsonValueKind.Object)
+        {
+            var cw = ec.TryGetProperty("correctnessWeight", out var cEl) && cEl.TryGetInt32(out var c) ? c : 75;
+            var bw = ec.TryGetProperty("buildWeight", out var bEl) && bEl.TryGetInt32(out var b) ? b : 15;
+            var qw = ec.TryGetProperty("qualityWeight", out var qEl) && qEl.TryGetInt32(out var q) ? q : 10;
+            var pt = ec.TryGetProperty("passThreshold", out var pEl) && pEl.TryGetInt32(out var p) ? Math.Clamp(p, 1, 100) : 75;
+            var reqAll = !ec.TryGetProperty("requireAllTestsPass", out var rEl)
+                         || rEl.ValueKind != JsonValueKind.False;
+
+            if (cw >= 0 && bw >= 0 && qw >= 0 && cw + bw + qw == 100)
+            {
+                return (cw, bw, qw, pt, reqAll);
+            }
+        }
+
+        return (75, 15, 10, 75, true);
+    }
+
     private static EvaluationOutcome EvaluateSubmission(
         TestRunResponse testResult,
         IReadOnlyList<SubmissionCodeFileDto> editableFiles,
-        IReadOnlyList<WorkspaceFileDto> starterFiles)
+        IReadOnlyList<WorkspaceFileDto> starterFiles,
+        JsonElement projectBrief)
     {
+        var (correctnessMax, buildMax, qualityMax, passThreshold, requireAllTestsPass) =
+            ResolveCriteriaWeights(projectBrief);
+
         var entryPaths = starterFiles
             .Where(f => f.IsEntryPoint)
             .Select(f => f.VirtualPath)
@@ -515,7 +542,7 @@ public sealed partial class TaskSubmissionService
         {
             correctnessScore = 0;
             buildScore = 0;
-            qualityScore = Math.Max(0, 10 - qualityPenalty);
+            qualityScore = Math.Clamp(qualityMax - qualityPenalty, 0, qualityMax);
             status = TaskSubmissionConstants.Statuses.RuntimeError;
             summary = testResult.TimedOut
                 ? "Execution exceeded the 5-second sandbox time limit. Optimize loops or recursion and resubmit."
@@ -526,17 +553,23 @@ public sealed partial class TaskSubmissionService
             var total = Math.Max(0, testResult.TotalCount);
             var passed = Math.Clamp(testResult.PassedCount, 0, total);
             correctnessScore = total > 0
-                ? (int)Math.Round(75.0 * passed / total, MidpointRounding.AwayFromZero)
+                ? (int)Math.Round((double)correctnessMax * passed / total, MidpointRounding.AwayFromZero)
                 : 0;
-            buildScore = warningDiagnostics.Count == 0 ? 15 : 10;
-            qualityScore = Math.Clamp(10 - qualityPenalty, 0, 10);
+            buildScore = warningDiagnostics.Count == 0
+                ? buildMax
+                : (int)Math.Round(buildMax * (2.0 / 3.0), MidpointRounding.AwayFromZero);
+            qualityScore = Math.Clamp(qualityMax - qualityPenalty, 0, qualityMax);
 
-            if (total > 0 && passed == total)
+            var provisionalScore = Math.Clamp(correctnessScore + buildScore + qualityScore, 0, 100);
+            var meetsPass = total > 0
+                && (requireAllTestsPass ? passed == total : provisionalScore >= passThreshold);
+
+            if (meetsPass)
             {
                 status = TaskSubmissionConstants.Statuses.Passed;
                 summary = qualityChecks.Count == 0
                     ? $"All {total} unit tests passed with a clean build and no code quality issues."
-                    : $"All {total} unit tests passed! Consider addressing {qualityChecks.Count} code quality note{(qualityChecks.Count == 1 ? "" : "s")} in a polish revision.";
+                    : $"Passing submission ({passed}/{total} tests passed)! Consider addressing {qualityChecks.Count} code quality note{(qualityChecks.Count == 1 ? "" : "s")} in a polish revision.";
             }
             else if (total == 0)
             {
@@ -568,7 +601,7 @@ public sealed partial class TaskSubmissionService
                 Id: "correctness",
                 Label: "Test Correctness",
                 EarnedPoints: correctnessScore,
-                MaxPoints: 75,
+                MaxPoints: correctnessMax,
                 Status: !testResult.Compiled || testResult.TimedOut || testResult.MemoryExceeded
                     ? "fail"
                     : (testResult.TotalCount > 0 && testResult.PassedCount == testResult.TotalCount ? "pass" : "partial"),
@@ -579,8 +612,8 @@ public sealed partial class TaskSubmissionService
                 Id: "build",
                 Label: "Build & Runtime",
                 EarnedPoints: buildScore,
-                MaxPoints: 15,
-                Status: buildScore == 15 ? "pass" : (buildScore > 0 ? "partial" : "fail"),
+                MaxPoints: buildMax,
+                Status: buildScore == buildMax ? "pass" : (buildScore > 0 ? "partial" : "fail"),
                 Detail: !testResult.Compiled
                     ? $"{Math.Max(1, errorDiagnostics.Count)} compiler error(s)."
                     : testResult.TimedOut
@@ -594,8 +627,8 @@ public sealed partial class TaskSubmissionService
                 Id: "quality",
                 Label: "Code Quality & Linting",
                 EarnedPoints: qualityScore,
-                MaxPoints: 10,
-                Status: !testResult.Compiled ? "fail" : (qualityScore >= 8 ? "pass" : "partial"),
+                MaxPoints: qualityMax,
+                Status: !testResult.Compiled ? "fail" : (qualityScore >= Math.Max(1, qualityMax - 2) ? "pass" : "partial"),
                 Detail: !testResult.Compiled
                     ? "Fix build errors to complete static quality scoring."
                     : qualityChecks.Count == 0

@@ -360,10 +360,19 @@ public sealed class PullRequestService
         {
             var scenarioEntity = await _db.Scenarios.AsNoTracking().FirstAsync(s => s.Id == scenario.Id, ct);
             var profile = TeamEventScriptCatalog.ResolveProfile(scenarioEntity, scenario.TeamContext, scenario.CompanyContext);
-            var replyText = pr.Status == PullRequestConstants.Statuses.Approved
-                ? "Thanks! Everything looks good on my end—go ahead and click Merge Pull Request when you're ready."
-                : TeamEventScriptCatalog.MatchBlockedReply(profile, body, null, 0)
-                  ?? "Got it—push your updated code when ready and I'll re-run the review.";
+            TeamPersonaDto responder;
+            string replyText;
+            if (pr.Status == PullRequestConstants.Statuses.Approved)
+            {
+                responder = profile.TechLead;
+                replyText = "Thanks! Everything looks good on my end—go ahead and click Merge Pull Request when you're ready.";
+            }
+            else
+            {
+                var (matchedResponder, matchedReply) = TeamEventScriptCatalog.MatchBlockedReplyWithSpeaker(profile, body, null, 0);
+                responder = matchedResponder;
+                replyText = matchedReply ?? "Got it—push your updated code when ready and I'll re-run the review.";
+            }
 
             _db.PullRequestComments.Add(new PullRequestCommentEntity
             {
@@ -371,9 +380,9 @@ public sealed class PullRequestService
                 PullRequestId = pr.Id,
                 SubmissionId = pr.HeadSubmissionId,
                 ParentCommentId = parentId ?? learnerComment.Id,
-                AuthorRole = PullRequestConstants.AuthorRoles.TechLead,
-                AuthorName = profile.TechLead.Name,
-                AuthorTitle = profile.TechLead.Title,
+                AuthorRole = responder.Role,
+                AuthorName = responder.Name,
+                AuthorTitle = responder.Title,
                 CommentKind = PullRequestConstants.CommentKinds.Reply,
                 Verdict = PullRequestConstants.Verdicts.Commented,
                 Body = replyText,

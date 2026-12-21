@@ -181,6 +181,9 @@ public sealed partial class TestRunnerService
         {
             var virtualPath = GetJsonString(item, "virtualPath");
             var diskSourcePath = GetJsonString(item, "diskSourcePath");
+            var inlineContent = item.TryGetProperty("content", out var contentProp) && contentProp.ValueKind == JsonValueKind.String
+                ? contentProp.GetString()
+                : null;
             var isReadOnly = GetJsonBool(item, "isReadOnly");
             var isEntryPoint = GetJsonBool(item, "isEntryPoint");
             var sortOrder = GetJsonInt(item, "sortOrder");
@@ -190,7 +193,9 @@ public sealed partial class TestRunnerService
                 continue;
             }
 
-            var content = LoadDiskFile(diskSourcePath);
+            var content = !string.IsNullOrEmpty(inlineContent)
+                ? inlineContent
+                : LoadDiskFile(diskSourcePath);
             files.Add(new WorkspaceFileDto(virtualPath, content, isReadOnly, isEntryPoint, sortOrder));
         }
 
@@ -200,9 +205,8 @@ public sealed partial class TestRunnerService
             .ToList();
     }
 
-    public IReadOnlyList<TestCaseMetadataDto> GetScenarioTestMetadata(string scenarioCode)
+    public static IReadOnlyList<TestCaseMetadataDto> ParseTestMetadataFromSource(string? testSource)
     {
-        var testSource = LoadScenarioAsset(scenarioCode, "Tests.cs");
         if (string.IsNullOrWhiteSpace(testSource))
         {
             return [];
@@ -220,13 +224,44 @@ public sealed partial class TestRunnerService
         return list;
     }
 
+    public IReadOnlyList<TestCaseMetadataDto> GetScenarioTestMetadata(string scenarioCode)
+    {
+        var testSource = LoadScenarioAsset(scenarioCode, "Tests.cs");
+        return ParseTestMetadataFromSource(testSource);
+    }
+
+    public IReadOnlyList<TestCaseMetadataDto> GetScenarioTestMetadata(ScenarioDetailDto scenario)
+    {
+        var testSource = ResolveTestSuiteSource(scenario);
+        return ParseTestMetadataFromSource(testSource);
+    }
+
+    public string LoadScenarioDiskAsset(string scenarioCode, string fileName) =>
+        LoadScenarioAsset(scenarioCode, fileName);
+
+    public string ResolveTestSuiteSource(ScenarioDetailDto scenario)
+    {
+        var inline = GetProjectBriefString(scenario.ProjectBrief, "testSuiteSource");
+        return !string.IsNullOrWhiteSpace(inline)
+            ? inline
+            : LoadScenarioAsset(scenario.Code, "Tests.cs");
+    }
+
+    public string ResolveSampleRunnerSource(ScenarioDetailDto scenario)
+    {
+        var inline = GetProjectBriefString(scenario.ProjectBrief, "sampleRunnerSource");
+        return !string.IsNullOrWhiteSpace(inline)
+            ? inline
+            : LoadScenarioAsset(scenario.Code, "SampleRunner.cs");
+    }
+
     public async Task<CodeRunResponse> RunScenarioCodeAsync(
         ScenarioDetailDto scenario,
         IReadOnlyList<CodeFileInput> submittedFiles,
         CancellationToken ct)
     {
         var mergedFiles = MergeWithReadOnlyStarterFiles(scenario, submittedFiles);
-        var sampleRunner = LoadScenarioAsset(scenario.Code, "SampleRunner.cs");
+        var sampleRunner = ResolveSampleRunnerSource(scenario);
 
         var harnessFiles = new List<CodeFileInput>();
         if (!string.IsNullOrWhiteSpace(sampleRunner))
@@ -247,7 +282,7 @@ public sealed partial class TestRunnerService
         IReadOnlyList<CodeFileInput> submittedFiles,
         CancellationToken ct)
     {
-        var testSource = LoadScenarioAsset(scenario.Code, "Tests.cs");
+        var testSource = ResolveTestSuiteSource(scenario);
         if (string.IsNullOrWhiteSpace(testSource))
         {
             return new TestRunResponse(
@@ -269,6 +304,65 @@ public sealed partial class TestRunnerService
         }
 
         var mergedFiles = MergeWithReadOnlyStarterFiles(scenario, submittedFiles);
+        return await ExecuteTestSuiteAsync(
+            cacheScope: $"test:{scenario.Code}",
+            learnerFiles: mergedFiles,
+            testSource: testSource,
+            expectedTestCount: ParseTestMetadataFromSource(testSource).Count,
+            ct: ct);
+    }
+
+    /// <summary>
+    /// Dry-runs authored starter files + test suite (and optional sample harness) inside the isolated runner
+    /// for Content Creators / Admins validating a scenario before publishing (Spec: FR-36, R-01).
+    /// </summary>
+    public async Task<(TestRunResponse? TestRun, CodeRunResponse? SampleRun)> ValidateDraftInRunnerAsync(
+        string scenarioCode,
+        IReadOnlyList<CodeFileInput> starterFiles,
+        string? testSuiteSource,
+        string? sampleRunnerSource,
+        bool runSampleHarness,
+        CancellationToken ct)
+    {
+        var safeCode = string.IsNullOrWhiteSpace(scenarioCode) ? "DRAFT" : scenarioCode.Trim().ToUpperInvariant();
+        TestRunResponse? testRun = null;
+        CodeRunResponse? sampleRun = null;
+
+        if (!string.IsNullOrWhiteSpace(testSuiteSource))
+        {
+            testRun = await ExecuteTestSuiteAsync(
+                cacheScope: $"validate-test:{safeCode}",
+                learnerFiles: starterFiles,
+                testSource: testSuiteSource,
+                expectedTestCount: ParseTestMetadataFromSource(testSuiteSource).Count,
+                ct: ct);
+        }
+
+        if (runSampleHarness && !string.IsNullOrWhiteSpace(sampleRunnerSource))
+        {
+            var harnessFiles = new List<CodeFileInput>
+            {
+                new("__DevExHarness/SampleRunner.cs", sampleRunnerSource),
+                new("__DevExHarness/Program.cs", SampleProgramSource)
+            };
+
+            sampleRun = await _executionService.ExecuteAsync(
+                cacheScope: $"validate-sample:{safeCode}",
+                learnerFiles: starterFiles,
+                harnessFiles: harnessFiles,
+                ct: ct);
+        }
+
+        return (testRun, sampleRun);
+    }
+
+    private async Task<TestRunResponse> ExecuteTestSuiteAsync(
+        string cacheScope,
+        IReadOnlyList<CodeFileInput> learnerFiles,
+        string testSource,
+        int expectedTestCount,
+        CancellationToken ct)
+    {
         var harnessFiles = new List<CodeFileInput>
         {
             new("__DevExHarness/DevExTestHarness.cs", TestHarnessSource),
@@ -276,8 +370,8 @@ public sealed partial class TestRunnerService
         };
 
         var exec = await _executionService.ExecuteAsync(
-            cacheScope: $"test:{scenario.Code}",
-            learnerFiles: mergedFiles,
+            cacheScope: cacheScope,
+            learnerFiles: learnerFiles,
             harnessFiles: harnessFiles,
             ct: ct);
 
@@ -290,7 +384,7 @@ public sealed partial class TestRunnerService
                 MemoryExceeded: exec.MemoryExceeded,
                 PassedCount: 0,
                 FailedCount: 0,
-                TotalCount: GetScenarioTestMetadata(scenario.Code).Count,
+                TotalCount: expectedTestCount,
                 Tests: [],
                 Diagnostics: exec.Diagnostics,
                 Stdout: exec.Stdout,
@@ -321,6 +415,18 @@ public sealed partial class TestRunnerService
             ExecutionMs: exec.ExecutionMs,
             Backend: exec.Backend,
             Cached: exec.Cached);
+    }
+
+    private static string GetProjectBriefString(JsonElement projectBrief, string propertyName)
+    {
+        if (projectBrief.ValueKind == JsonValueKind.Object
+            && projectBrief.TryGetProperty(propertyName, out var prop)
+            && prop.ValueKind == JsonValueKind.String)
+        {
+            return prop.GetString() ?? string.Empty;
+        }
+
+        return string.Empty;
     }
 
     private IReadOnlyList<CodeFileInput> MergeWithReadOnlyStarterFiles(
@@ -467,6 +573,6 @@ public sealed partial class TestRunnerService
             ? n
             : 0;
 
-    [GeneratedRegex(@"new\s*\(\s*""(?<id>T\d+)""\s*,\s*""(?<name>[^""]+)""\s*,\s*""(?<cat>[^""]+)""", RegexOptions.Multiline)]
+    [GeneratedRegex(@"new(?:\s+DevExTestCase)?\s*\(\s*""(?<id>T\d+)""\s*,\s*""(?<name>[^""]+)""\s*,\s*""(?<cat>[^""]+)""", RegexOptions.Multiline)]
     private static partial Regex TestCaseDeclarationRegex();
 }

@@ -43,6 +43,90 @@
   z-index: 10;
 }
 
+.dx-ws-preview-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #EEF3FF;
+  border: 1px solid #C9DAFF;
+  color: #143F9A;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.dx-ws:not(.is-editor-light) .dx-ws-preview-pill {
+  background: rgba(78, 140, 255, 0.16);
+  border-color: rgba(78, 140, 255, 0.35);
+  color: #93BCFF;
+}
+
+.dx-ws-preview-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 7px 14px;
+  font-size: 12.5px;
+  background: #EEF3FF;
+  border-bottom: 1px solid #C9DAFF;
+  color: #143F9A;
+  flex-shrink: 0;
+}
+
+.dx-ws-preview-banner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.dx-ws-preview-banner a {
+  color: #143F9A;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dx-ws-preview-close {
+  width: 24px;
+  height: 24px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: currentColor;
+  font-size: 17px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.dx-ws-preview-close:hover {
+  background: rgba(20, 63, 154, 0.12);
+}
+
+.dx-ws-preview-close:focus-visible {
+  outline: 2px solid #4E8CFF;
+  outline-offset: 1px;
+}
+
+.dx-ws:not(.is-editor-light) .dx-ws-preview-banner {
+  background: #1F2A3E;
+  border-bottom-color: #304263;
+  color: #C9DCFF;
+}
+
+.dx-ws:not(.is-editor-light) .dx-ws-preview-banner a {
+  color: #93BCFF;
+}
+
+.dx-ws:not(.is-editor-light) .dx-ws-preview-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
 .dx-ws-top-left {
   display: flex;
   align-items: center;
@@ -3549,6 +3633,10 @@ button.dx-ws-squad-link[aria-expanded="true"] {
   background: #0F7A4B;
 }
 
+.dx-ws-team-avatar--teammate {
+  background: #0284C7;
+}
+
 .dx-ws-team-avatar--learner {
   background: #334155;
 }
@@ -4571,6 +4659,15 @@ a.dx-ws-pr-merged-link:hover {
 .dx-ws-pr-comment.is-qa_tester .dx-ws-pr-avatar {
   background: rgba(245, 158, 11, 0.18);
   color: var(--pr-warn);
+}
+
+.dx-ws-pr-comment.is-teammate .dx-ws-pr-avatar {
+  background: rgba(2, 132, 199, 0.18);
+  color: #38BDF8;
+}
+
+.dx-ws.is-editor-light .dx-ws-pr-comment.is-teammate .dx-ws-pr-avatar {
+  color: #0369A1;
 }
 
 .dx-ws-pr-comment.is-learner .dx-ws-pr-avatar {

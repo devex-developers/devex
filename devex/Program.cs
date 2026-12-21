@@ -68,6 +68,8 @@ builder.Services.AddScoped<LearnerProgressService>();
 builder.Services.AddScoped<TaskSubmissionService>();
 builder.Services.AddScoped<PullRequestService>();
 builder.Services.AddScoped<AdminUserService>();
+builder.Services.AddScoped<RunnerSpecValidator>();
+builder.Services.AddScoped<ContentManagementService>();
 
 builder.Services.AddRateLimiter(options =>
 {
