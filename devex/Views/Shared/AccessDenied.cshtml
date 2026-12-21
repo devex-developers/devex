@@ -1,0 +1,19 @@
+@{
+    Layout = "_AppLayout";
+    var title = (string?)ViewData["DeniedTitle"] ?? "Access Restricted";
+    var message = (string?)ViewData["DeniedMessage"] ?? "You do not have permission to view this page.";
+    var homeHref = (string?)ViewData["HomeHref"] ?? "/dashboard";
+    var homeLabel = (string?)ViewData["HomeLabel"] ?? "Return Home";
+}
+
+<link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+
+<section class="dx-panel dx-adm-denied" aria-labelledby="denied-heading">
+    <div class="dx-adm-denied-code dx-mono">403</div>
+    <h1 class="dx-h1" id="denied-heading">@title</h1>
+    <p class="dx-muted">@message</p>
+    <div class="dx-adm-denied-actions">
+        <a class="dx-btn dx-btn--inline" href="@homeHref">@homeLabel</a>
+        <a class="dx-btn-outline dx-btn-cta" href="/profile">View Profile</a>
+    </div>
+</section>

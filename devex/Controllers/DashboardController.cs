@@ -34,6 +34,17 @@ public sealed class DashboardController : Controller
             return Redirect("/auth/sign-in?returnUrl=%2Fdashboard");
         }
 
+        // Enforce role boundaries (FR-38): route internal staff to their dedicated console.
+        if (string.Equals(auth.Profile.Role, UserRoles.Admin, StringComparison.Ordinal))
+        {
+            return Redirect("/admin");
+        }
+
+        if (string.Equals(auth.Profile.Role, UserRoles.ContentCreator, StringComparison.Ordinal))
+        {
+            return Redirect("/content");
+        }
+
         // EF Core DbContext is not thread-safe for concurrent operations on the same scoped instance; run sequentially.
         var progress = await _progressService.GetDashboardProgressAsync(userId, ct);
         var hub = await _teamFeed.GetDashboardHubAsync(
@@ -72,6 +83,7 @@ public sealed class DashboardController : Controller
     }
 
     [HttpGet("results/{code}")]
+    [RequirePageRole(UserRoles.Learner)]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public async Task<IActionResult> Result(
         string code,

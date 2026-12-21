@@ -7,7 +7,7 @@ namespace devex.Controllers;
 
 [ApiController]
 [Route("api/workspace/{idOrCode}/pull-request")]
-[RequireAuth]
+[RequireAuth(UserRoles.Learner)]
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class PullRequestsApiController : ControllerBase
 {

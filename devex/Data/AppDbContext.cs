@@ -36,6 +36,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.ToTable("user", "neon_auth", t => t.ExcludeFromMigrations());
             entity.HasKey(u => u.Id);
             entity.Property(u => u.Id).HasColumnName("id");
+            entity.Property(u => u.Email).HasColumnName("email");
+            entity.Property(u => u.Name).HasColumnName("name");
         });
 
         modelBuilder.Entity<DeveloperProfileEntity>(entity =>

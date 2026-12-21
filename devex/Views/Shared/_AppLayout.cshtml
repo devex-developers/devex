@@ -1,8 +1,14 @@
 @using devex.Filters
+@using devex.Models
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @{
     var csrfToken = Antiforgery.GetAndStoreTokens(Context).RequestToken;
-    var currentUserId = Context.GetDevExAuth()?.User.Id ?? "";
+    var devexAuth = Context.GetDevExAuth();
+    var currentUserId = devexAuth?.User.Id ?? "";
+    var currentRole = devexAuth?.Profile.Role ?? UserRoles.Learner;
+    var isAdmin = string.Equals(currentRole, UserRoles.Admin, StringComparison.Ordinal);
+    var isContentCreator = string.Equals(currentRole, UserRoles.ContentCreator, StringComparison.Ordinal);
+    var isLearner = !isAdmin && !isContentCreator;
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -19,7 +25,7 @@
     <link rel="stylesheet" href="~/css/onboarding.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/hints.css" asp-append-version="true" />
 </head>
-<body class="dx-body" data-user-id="@currentUserId">
+<body class="dx-body" data-user-id="@currentUserId" data-user-role="@currentRole">
     @{ var isFullBleed = ViewData["FullBleed"] is true; }
     <div class="dx-app @(isFullBleed ? "dx-app--workspace" : "")" id="dx-app-shell">
         @if (!isFullBleed)
@@ -44,24 +50,63 @@
                         </svg>
                     </button>
                 </div>
+                @if (!isLearner)
+                {
+                    <div class="dx-nav-text" style="padding:0 12px 10px">
+                        <span class="dx-mono" style="display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:#E6EEFF;color:#143F9A;">
+                            @(isAdmin ? "Admin Console" : "Content Studio")
+                        </span>
+                    </div>
+                }
                 <nav class="dx-nav" aria-label="Main">
                     @{ var active = (string?)ViewData["Nav"]; }
-                    <a class="dx-nav-link @(active == "dashboard" ? "is-active" : "")" href="/dashboard" data-tooltip="Dashboard" aria-current="@(active == "dashboard" ? "page" : null)">
-                        <svg class="dx-nav-ico" width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                            <rect x="2.5" y="2.5" width="6.2" height="6.2" rx="1.6" stroke="currentColor" stroke-width="1.6" />
-                            <rect x="11.3" y="2.5" width="6.2" height="6.2" rx="1.6" stroke="currentColor" stroke-width="1.6" />
-                            <rect x="2.5" y="11.3" width="6.2" height="6.2" rx="1.6" stroke="currentColor" stroke-width="1.6" />
-                            <rect x="11.3" y="11.3" width="6.2" height="6.2" rx="1.6" stroke="currentColor" stroke-width="1.6" />
-                        </svg>
-                        <span class="dx-nav-text">Dashboard</span>
-                        <span class="dx-nav-badge" id="dx-nav-unread-badge" hidden aria-label="Unread team updates">0</span>
-                    </a>
-                    <a class="dx-nav-link @(active == "simulations" ? "is-active" : "")" href="/simulations" data-tooltip="Simulations" aria-current="@(active == "simulations" ? "page" : null)">
-                        <svg class="dx-nav-ico" width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                            <path d="M7 6L3 10L7 14M13 6L17 10L13 14M11.2 4.5L8.8 15.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
-                        <span class="dx-nav-text">Simulations</span>
-                    </a>
+                    @if (isLearner)
+                    {
+                        <a class="dx-nav-link @(active == "dashboard" ? "is-active" : "")" href="/dashboard" data-tooltip="Dashboard" aria-current="@(active == "dashboard" ? "page" : null)">
+                            <svg class="dx-nav-ico" width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                                <rect x="2.5" y="2.5" width="6.2" height="6.2" rx="1.6" stroke="currentColor" stroke-width="1.6" />
+                                <rect x="11.3" y="2.5" width="6.2" height="6.2" rx="1.6" stroke="currentColor" stroke-width="1.6" />
+                                <rect x="2.5" y="11.3" width="6.2" height="6.2" rx="1.6" stroke="currentColor" stroke-width="1.6" />
+                                <rect x="11.3" y="11.3" width="6.2" height="6.2" rx="1.6" stroke="currentColor" stroke-width="1.6" />
+                            </svg>
+                            <span class="dx-nav-text">Dashboard</span>
+                            <span class="dx-nav-badge" id="dx-nav-unread-badge" hidden aria-label="Unread team updates">0</span>
+                        </a>
+                        <a class="dx-nav-link @(active == "simulations" ? "is-active" : "")" href="/simulations" data-tooltip="Simulations" aria-current="@(active == "simulations" ? "page" : null)">
+                            <svg class="dx-nav-ico" width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                                <path d="M7 6L3 10L7 14M13 6L17 10L13 14M11.2 4.5L8.8 15.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                            <span class="dx-nav-text">Simulations</span>
+                        </a>
+                    }
+                    @if (isAdmin)
+                    {
+                        <a class="dx-nav-link @(active == "admin-users" ? "is-active" : "")" href="/admin" data-tooltip="User Directory" aria-current="@(active == "admin-users" ? "page" : null)">
+                            <svg class="dx-nav-ico" width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                                <circle cx="8" cy="6.5" r="2.8" stroke="currentColor" stroke-width="1.6" />
+                                <path d="M3 16c.5-2.5 2.4-4 5-4s4.5 1.5 5 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                                <circle cx="14.5" cy="7.5" r="2" stroke="currentColor" stroke-width="1.5" />
+                                <path d="M14.5 12c1.7 0 3 .9 3.5 2.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                            </svg>
+                            <span class="dx-nav-text">User Directory</span>
+                        </a>
+                    }
+                    @if (isAdmin || isContentCreator)
+                    {
+                        <a class="dx-nav-link @(active == "content" ? "is-active" : "")" href="/content" data-tooltip="Content Studio" aria-current="@(active == "content" ? "page" : null)">
+                            <svg class="dx-nav-ico" width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                                <path d="M4.5 3.5h7.8L16 7.2v9.3a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                                <path d="M12 3.5v4h4M6.8 10.5h6.4M6.8 13.8h4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                            </svg>
+                            <span class="dx-nav-text">Content Studio</span>
+                        </a>
+                        <a class="dx-nav-link @(active == "simulations" ? "is-active" : "")" href="/simulations" data-tooltip="Simulations (Preview)" aria-current="@(active == "simulations" ? "page" : null)">
+                            <svg class="dx-nav-ico" width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                                <path d="M7 6L3 10L7 14M13 6L17 10L13 14M11.2 4.5L8.8 15.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                            <span class="dx-nav-text">Simulations</span>
+                        </a>
+                    }
                     <a class="dx-nav-link @(active == "profile" ? "is-active" : "")" href="/profile" data-tooltip="Profile" aria-current="@(active == "profile" ? "page" : null)">
                         <svg class="dx-nav-ico" width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                             <circle cx="10" cy="6.5" r="3.2" stroke="currentColor" stroke-width="1.6" />

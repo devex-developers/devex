@@ -10,7 +10,7 @@ namespace devex.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/workspace/{idOrCode}/draft")]
-[RequireAuth]
+[RequireAuth(UserRoles.Learner)]
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class WorkspaceDraftsApiController : ControllerBase
 {

@@ -40,9 +40,21 @@ public sealed class ProtectedRoutesMiddleware
         var authResult = await sessionService.GetAuthenticatedUserAsync(context, context.RequestAborted);
         if (!authResult.Ok || authResult.Data is null)
         {
+            if (authResult.StatusCode == StatusCodes.Status403Forbidden)
+            {
+                context.Response.Redirect("/auth/sign-in?deactivated=1");
+                return;
+            }
+
             var returnUrl = Uri.EscapeDataString($"{context.Request.Path}{context.Request.QueryString}");
             context.Response.Redirect($"/auth/sign-in?returnUrl={returnUrl}");
             return;
+        }
+
+        if (path.StartsWithSegments("/admin", StringComparison.OrdinalIgnoreCase)
+            || path.StartsWithSegments("/content", StringComparison.OrdinalIgnoreCase))
+        {
+            RequirePageRoleAttribute.ApplySecurityHeaders(context.Response);
         }
 
         context.Items[RequireAuthAttribute.AuthenticatedContextItemKey] = authResult.Data;
