@@ -7,32 +7,18 @@ using Microsoft.AspNetCore.Mvc;
 namespace devex.Controllers;
 
 [Route("api/enrollments")]
-public sealed class EnrollmentsApiController : ControllerBase
+[AutoValidateAntiforgeryToken]
+public sealed class EnrollmentsApiController : DevExApiControllerBase
 {
-    private readonly EnrollmentService _enrollmentService;
+    private readonly IEnrollmentService _enrollmentService;
     private readonly ILogger<EnrollmentsApiController> _logger;
 
     public EnrollmentsApiController(
-        EnrollmentService enrollmentService,
+        IEnrollmentService enrollmentService,
         ILogger<EnrollmentsApiController> logger)
     {
         _enrollmentService = enrollmentService;
         _logger = logger;
-    }
-
-    private static IActionResult JsonError(string message, int statusCode, object? details = null)
-    {
-        object payload = details is not null
-            ? new { error = message, details }
-            : new { error = message };
-
-        return new JsonResult(payload) { StatusCode = statusCode };
-    }
-
-    private static bool TryGetUserGuid(HttpContext httpContext, out Guid userId)
-    {
-        var raw = httpContext.GetDevExAuth()?.User.Id;
-        return Guid.TryParse(raw, out userId);
     }
 
     /// <summary>

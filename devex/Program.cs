@@ -54,21 +54,21 @@ builder.Services.AddDbContext<AppDbContext>((sp, options) =>
 });
 builder.Services.Configure<CodeExecutionOptions>(
     builder.Configuration.GetSection(CodeExecutionOptions.SectionName));
-builder.Services.AddSingleton<CodeExecutionService>();
-builder.Services.AddSingleton<TestRunnerService>();
+builder.Services.AddSingleton<ICodeExecutionService, CodeExecutionService>();
+builder.Services.AddSingleton<ITestRunnerService, TestRunnerService>();
 
-builder.Services.AddScoped<DeveloperProfileService>();
+builder.Services.AddScoped<IDeveloperProfileService, DeveloperProfileService>();
 builder.Services.AddScoped<NeonAuthService>();
-builder.Services.AddScoped<AuthSessionService>();
-builder.Services.AddScoped<ScenarioService>();
-builder.Services.AddScoped<EnrollmentService>();
+builder.Services.AddScoped<IAuthSessionService, AuthSessionService>();
+builder.Services.AddScoped<IScenarioService, ScenarioService>();
+builder.Services.AddScoped<IEnrollmentService, EnrollmentService>();
 builder.Services.AddScoped<WorkspaceDraftService>();
 builder.Services.AddScoped<TeamFeedService>();
 builder.Services.AddScoped<LearnerProgressService>();
 builder.Services.AddScoped<TaskSubmissionService>();
 builder.Services.AddScoped<PullRequestService>();
 builder.Services.AddScoped<AdminUserService>();
-builder.Services.AddScoped<RunnerSpecValidator>();
+builder.Services.AddScoped<IRunnerSpecValidator, RunnerSpecValidator>();
 builder.Services.AddScoped<ContentManagementService>();
 
 builder.Services.AddRateLimiter(options =>

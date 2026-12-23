@@ -17,7 +17,7 @@ public sealed class InvalidCodeSubmissionException(string message) : Exception(m
 /// 5-second timeout enforcement, memory/CPU/PID caps, bounded queue management,
 /// and content-addressed result caching (Spec: FR-14, FR-16, FR-18, R-01, R-03).
 /// </summary>
-public sealed partial class CodeExecutionService : IDisposable
+public sealed partial class CodeExecutionService : ICodeExecutionService, IDisposable
 {
     private const string RunStartMarker = "===DEVEX_RUN_START===";
     private const int MaxCacheEntries = 128;

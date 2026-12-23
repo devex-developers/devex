@@ -13,7 +13,7 @@ namespace devex.Controllers;
 [Route("api/workspace/{idOrCode}/submissions")]
 [RequireAuth(UserRoles.Learner)]
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-public sealed class TaskSubmissionsApiController : ControllerBase
+public sealed class TaskSubmissionsApiController : DevExApiControllerBase
 {
     private readonly TaskSubmissionService _submissionService;
     private readonly ILogger<TaskSubmissionsApiController> _logger;
@@ -24,12 +24,6 @@ public sealed class TaskSubmissionsApiController : ControllerBase
     {
         _submissionService = submissionService;
         _logger = logger;
-    }
-
-    private static bool TryGetUserGuid(HttpContext httpContext, out Guid userId)
-    {
-        var raw = httpContext.GetDevExAuth()?.User.Id;
-        return Guid.TryParse(raw, out userId);
     }
 
     [HttpGet]

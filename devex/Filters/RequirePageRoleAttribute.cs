@@ -29,7 +29,7 @@ public sealed class RequirePageRoleAttribute : Attribute, IAsyncActionFilter
 
         if (auth is null)
         {
-            var sessionService = httpContext.RequestServices.GetRequiredService<AuthSessionService>();
+            var sessionService = httpContext.RequestServices.GetRequiredService<IAuthSessionService>();
             var resolved = await sessionService.GetAuthenticatedUserAsync(httpContext, httpContext.RequestAborted);
             if (!resolved.Ok || resolved.Data is null)
             {

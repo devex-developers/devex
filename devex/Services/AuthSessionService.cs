@@ -20,12 +20,12 @@ public sealed class AuthResolutionResult
 /// Resolves the active Neon Auth session + DevEx developer profile (FR-02, FR-03, FR-37, FR-38).
 /// Direct port of `lib/auth/session.ts`.
 /// </summary>
-public sealed class AuthSessionService
+public sealed class AuthSessionService : IAuthSessionService
 {
     private readonly NeonAuthService _neonAuth;
-    private readonly DeveloperProfileService _profileService;
+    private readonly IDeveloperProfileService _profileService;
 
-    public AuthSessionService(NeonAuthService neonAuth, DeveloperProfileService profileService)
+    public AuthSessionService(NeonAuthService neonAuth, IDeveloperProfileService profileService)
     {
         _neonAuth = neonAuth;
         _profileService = profileService;

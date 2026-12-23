@@ -38,7 +38,10 @@
       const slot = form.querySelector('[data-error-for="' + name + '"]');
       if (slot) {
         slot.textContent = msgs.join(' ');
-        const input = form.querySelector('[name="' + name + '"]');
+        const pascalName = name ? name.charAt(0).toUpperCase() + name.slice(1) : '';
+        const input = form.querySelector('[name="' + name + '"]')
+          || (pascalName ? form.querySelector('[name="Form.' + pascalName + '"]') : null)
+          || (slot.parentElement ? slot.parentElement.querySelector('input, select, textarea') : null);
         if (input) input.setAttribute('aria-invalid', 'true');
       } else {
         unmatched.push(...msgs);

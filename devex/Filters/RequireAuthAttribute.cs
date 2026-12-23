@@ -24,7 +24,7 @@ public sealed class RequireAuthAttribute : Attribute, IAsyncActionFilter
 
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
-        var sessionService = context.HttpContext.RequestServices.GetRequiredService<AuthSessionService>();
+        var sessionService = context.HttpContext.RequestServices.GetRequiredService<IAuthSessionService>();
         var result = await sessionService.GetAuthenticatedUserAsync(
             context.HttpContext,
             context.HttpContext.RequestAborted);

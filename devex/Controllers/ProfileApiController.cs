@@ -8,15 +8,16 @@ namespace devex.Controllers;
 
 [Route("api/profile")]
 [RequireAuth]
-public sealed class ProfileApiController : ControllerBase
+[AutoValidateAntiforgeryToken]
+public sealed class ProfileApiController : DevExApiControllerBase
 {
-    private readonly DeveloperProfileService _profileService;
+    private readonly IDeveloperProfileService _profileService;
     private readonly AdminUserService _adminUserService;
     private readonly NeonAuthService _neonAuth;
     private readonly ILogger<ProfileApiController> _logger;
 
     public ProfileApiController(
-        DeveloperProfileService profileService,
+        IDeveloperProfileService profileService,
         AdminUserService adminUserService,
         NeonAuthService neonAuth,
         ILogger<ProfileApiController> logger)
@@ -25,15 +26,6 @@ public sealed class ProfileApiController : ControllerBase
         _adminUserService = adminUserService;
         _neonAuth = neonAuth;
         _logger = logger;
-    }
-
-    private static IActionResult JsonError(string message, int statusCode, object? details = null)
-    {
-        object payload = details is not null
-            ? new { error = message, details }
-            : new { error = message };
-
-        return new JsonResult(payload) { StatusCode = statusCode };
     }
 
     /// <summary>

@@ -14,11 +14,11 @@ namespace devex.Controllers;
 public sealed class ContentController : Controller
 {
     private readonly ContentManagementService _contentService;
-    private readonly RunnerSpecValidator _runnerValidator;
+    private readonly IRunnerSpecValidator _runnerValidator;
 
     public ContentController(
         ContentManagementService contentService,
-        RunnerSpecValidator runnerValidator)
+        IRunnerSpecValidator runnerValidator)
     {
         _contentService = contentService;
         _runnerValidator = runnerValidator;

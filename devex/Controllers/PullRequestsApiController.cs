@@ -9,7 +9,7 @@ namespace devex.Controllers;
 [Route("api/workspace/{idOrCode}/pull-request")]
 [RequireAuth(UserRoles.Learner)]
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-public sealed class PullRequestsApiController : ControllerBase
+public sealed class PullRequestsApiController : DevExApiControllerBase
 {
     private readonly PullRequestService _prService;
     private readonly ILogger<PullRequestsApiController> _logger;
@@ -20,12 +20,6 @@ public sealed class PullRequestsApiController : ControllerBase
     {
         _prService = prService;
         _logger = logger;
-    }
-
-    private static bool TryGetUserGuid(HttpContext httpContext, out Guid userId)
-    {
-        var raw = httpContext.GetDevExAuth()?.User.Id;
-        return Guid.TryParse(raw, out userId);
     }
 
     [HttpGet]

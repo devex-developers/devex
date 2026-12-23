@@ -41,7 +41,7 @@
         <aside class="dx-side" id="dx-app-sidebar">
             <div class="dx-side-top">
                 <div class="dx-side-head">
-                    <a class="dx-logo dx-side-logo" href="/" title="DevEx Home">
+                    <a class="dx-logo dx-side-logo" asp-controller="Home" asp-action="Index" title="DevEx Home">
                         <span class="dx-mark">{}</span><span class="dx-logo-text">DevEx</span>
                     </a>
                     <button type="button" class="dx-side-toggle" id="dx-side-toggle" title="Collapse sidebar (Ctrl/Cmd + B)" aria-label="Toggle sidebar" aria-expanded="true">
@@ -62,7 +62,7 @@
                     @{ var active = (string?)ViewData["Nav"]; }
                     @if (isLearner)
                     {
-                        <a class="dx-nav-link @(active == "dashboard" ? "is-active" : "")" href="/dashboard" data-tooltip="Dashboard" aria-current="@(active == "dashboard" ? "page" : null)">
+                        <a class="dx-nav-link @(active == "dashboard" ? "is-active" : "")" asp-controller="Dashboard" asp-action="Index" data-tooltip="Dashboard" aria-current="@(active == "dashboard" ? "page" : null)">
                             <svg class="dx-nav-ico" width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                                 <rect x="2.5" y="2.5" width="6.2" height="6.2" rx="1.6" stroke="currentColor" stroke-width="1.6" />
                                 <rect x="11.3" y="2.5" width="6.2" height="6.2" rx="1.6" stroke="currentColor" stroke-width="1.6" />
@@ -72,7 +72,7 @@
                             <span class="dx-nav-text">Dashboard</span>
                             <span class="dx-nav-badge" id="dx-nav-unread-badge" hidden aria-label="Unread team updates">0</span>
                         </a>
-                        <a class="dx-nav-link @(active == "simulations" ? "is-active" : "")" href="/simulations" data-tooltip="Simulations" aria-current="@(active == "simulations" ? "page" : null)">
+                        <a class="dx-nav-link @(active == "simulations" ? "is-active" : "")" asp-controller="Simulations" asp-action="Index" data-tooltip="Simulations" aria-current="@(active == "simulations" ? "page" : null)">
                             <svg class="dx-nav-ico" width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                                 <path d="M7 6L3 10L7 14M13 6L17 10L13 14M11.2 4.5L8.8 15.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
                             </svg>
@@ -81,7 +81,7 @@
                     }
                     @if (isAdmin)
                     {
-                        <a class="dx-nav-link @(active == "admin-users" ? "is-active" : "")" href="/admin" data-tooltip="User Directory" aria-current="@(active == "admin-users" ? "page" : null)">
+                        <a class="dx-nav-link @(active == "admin-users" ? "is-active" : "")" asp-controller="Admin" asp-action="Index" data-tooltip="User Directory" aria-current="@(active == "admin-users" ? "page" : null)">
                             <svg class="dx-nav-ico" width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                                 <circle cx="8" cy="6.5" r="2.8" stroke="currentColor" stroke-width="1.6" />
                                 <path d="M3 16c.5-2.5 2.4-4 5-4s4.5 1.5 5 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
@@ -93,21 +93,21 @@
                     }
                     @if (isAdmin || isContentCreator)
                     {
-                        <a class="dx-nav-link @(active == "content" ? "is-active" : "")" href="/content" data-tooltip="Content Studio" aria-current="@(active == "content" ? "page" : null)">
+                        <a class="dx-nav-link @(active == "content" ? "is-active" : "")" asp-controller="Content" asp-action="Index" data-tooltip="Content Studio" aria-current="@(active == "content" ? "page" : null)">
                             <svg class="dx-nav-ico" width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                                 <path d="M4.5 3.5h7.8L16 7.2v9.3a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
                                 <path d="M12 3.5v4h4M6.8 10.5h6.4M6.8 13.8h4.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
                             </svg>
                             <span class="dx-nav-text">Content Studio</span>
                         </a>
-                        <a class="dx-nav-link @(active == "simulations" ? "is-active" : "")" href="/simulations" data-tooltip="Simulations (Preview)" aria-current="@(active == "simulations" ? "page" : null)">
+                        <a class="dx-nav-link @(active == "simulations" ? "is-active" : "")" asp-controller="Simulations" asp-action="Index" data-tooltip="Simulations (Preview)" aria-current="@(active == "simulations" ? "page" : null)">
                             <svg class="dx-nav-ico" width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                                 <path d="M7 6L3 10L7 14M13 6L17 10L13 14M11.2 4.5L8.8 15.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
                             </svg>
                             <span class="dx-nav-text">Simulations</span>
                         </a>
                     }
-                    <a class="dx-nav-link @(active == "profile" ? "is-active" : "")" href="/profile" data-tooltip="Profile" aria-current="@(active == "profile" ? "page" : null)">
+                    <a class="dx-nav-link @(active == "profile" ? "is-active" : "")" asp-controller="Profile" asp-action="Index" data-tooltip="Profile" aria-current="@(active == "profile" ? "page" : null)">
                         <svg class="dx-nav-ico" width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                             <circle cx="10" cy="6.5" r="3.2" stroke="currentColor" stroke-width="1.6" />
                             <path d="M4 16.5C4.6 13.7 7 12 10 12C13 12 15.4 13.7 16 16.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />

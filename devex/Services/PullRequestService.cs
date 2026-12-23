@@ -26,15 +26,15 @@ public sealed class PullRequestService
     };
 
     private readonly AppDbContext _db;
-    private readonly ScenarioService _scenarioService;
-    private readonly TestRunnerService _testRunnerService;
+    private readonly IScenarioService _scenarioService;
+    private readonly ITestRunnerService _testRunnerService;
     private readonly TaskSubmissionService _submissionService;
     private readonly TeamFeedService _teamFeed;
 
     public PullRequestService(
         AppDbContext db,
-        ScenarioService scenarioService,
-        TestRunnerService testRunnerService,
+        IScenarioService scenarioService,
+        ITestRunnerService testRunnerService,
         TaskSubmissionService submissionService,
         TeamFeedService teamFeed)
     {
