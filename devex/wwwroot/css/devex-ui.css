@@ -175,19 +175,20 @@
 @keyframes dx-card-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @keyframes dx-dialog-pop{from{opacity:0}to{opacity:1}}
 @keyframes dx-xp-shine{0%{transform:translateX(-120%)}100%{transform:translateX(220%)}}
-@keyframes dx-float{0%,100%{transform:translateY(0) scale(1);opacity:.35}50%{transform:translateY(-6px) scale(1.15);opacity:.85}}
+@keyframes dx-float{0%,100%{transform:translateY(0) scale(1);opacity:.22}50%{transform:translateY(-5px) scale(1.12);opacity:.58}}
 
 .dx-quest-hero{margin-bottom:22px;border-radius:22px;color:#fff;position:relative;overflow:hidden;
   background:radial-gradient(ellipse 90% 80% at 90% 10%,rgba(111,168,255,.35) 0%,rgba(26,85,200,0) 65%),linear-gradient(135deg,#07103F 0%,#0F2E9E 55%,#1E5AE0 100%);
   box-shadow:0 16px 36px rgba(15,46,158,.22);border-bottom:4px solid #07103F}
 .dx-pixel-strip{height:24px;width:100%;opacity:.32;background-image:conic-gradient(rgba(255,255,255,.35) 90deg,transparent 90deg 180deg,rgba(255,255,255,.18) 180deg 270deg,transparent 270deg);background-size:24px 24px}
-.dx-hero-sparkles{position:absolute;inset:0;pointer-events:none}
-.dx-sparkle{position:absolute;color:#FDE68A;font-size:13px;animation:dx-float 3.4s ease-in-out infinite}
-.dx-sparkle.s1{top:44px;left:42%;animation-delay:0s}
-.dx-sparkle.s2{bottom:26px;left:52%;font-size:10px;color:#BBD8FF;animation-delay:.9s}
-.dx-sparkle.s3{top:38px;right:34%;font-size:11px;animation-delay:1.6s}
-.dx-sparkle.s4{bottom:22px;right:40%;color:#BBD8FF;animation-delay:2.2s}
-.dx-quest-hero-inner{position:relative;display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap;padding:18px 32px 28px}
+.dx-hero-sparkles{position:absolute;inset:0;pointer-events:none;z-index:0}
+.dx-sparkle{position:absolute;color:#FDE68A;font-size:12px;animation:dx-float 3.8s ease-in-out infinite}
+.dx-sparkle.s1{top:42px;left:44%;animation-delay:0s}
+.dx-sparkle.s2{bottom:24px;left:50%;font-size:10px;color:#BBD8FF;animation-delay:.9s}
+.dx-sparkle.s3{top:34px;right:34%;font-size:11px;animation-delay:1.6s}
+.dx-sparkle.s4{bottom:20px;right:38%;color:#BBD8FF;animation-delay:2.2s}
+.dx-quest-hero-inner{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap;padding:18px 32px 28px}
+@media (prefers-reduced-motion:reduce){.dx-sparkle{animation:none;opacity:.32}}
 .dx-quest-hero-main{max-width:600px}
 .dx-quest-eyebrow{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#FDE68A;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);padding:4px 11px;border-radius:999px;margin-bottom:10px}
 .dx-quest-hero .dx-h1{color:#fff}
