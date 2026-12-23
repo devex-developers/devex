@@ -40,21 +40,29 @@
     if (skillInput.value.trim()) { addSkill(skillInput.value); skillInput.value = ''; }
     const btn = form.querySelector('button[type="submit"]');
     setBusy(btn, true, 'Saving…');
+    const displayNameInput = document.getElementById('p-name');
+    const usernameInput = document.getElementById('p-user');
+    const bioInput = document.getElementById('p-bio');
+    const levelInput = document.getElementById('p-level');
+    const schoolInput = document.getElementById('p-school');
+    const githubInput = document.getElementById('p-gh');
+    const portfolioInput = document.getElementById('p-pf');
+
     const res = await api('PATCH', '/api/profile', {
-      displayName: form.displayName.value.trim(),
-      username: orNull(form.username.value),
-      bio: orNull(form.bio.value),
-      experienceLevel: form.experienceLevel.value,
-      schoolOrOrganization: orNull(form.schoolOrOrganization.value),
-      githubUrl: orNull(form.githubUrl.value),
-      portfolioUrl: orNull(form.portfolioUrl.value),
+      displayName: displayNameInput.value.trim(),
+      username: orNull(usernameInput.value),
+      bio: orNull(bioInput.value),
+      experienceLevel: levelInput.value,
+      schoolOrOrganization: orNull(schoolInput.value),
+      githubUrl: orNull(githubInput.value),
+      portfolioUrl: orNull(portfolioInput.value),
       skills: currentSkills()
     });
     setBusy(btn, false);
     if (res.ok) {
       form.querySelector('[data-form-ok]').textContent = 'Profile saved.';
       const name = document.querySelector('.dx-who-text h2');
-      if (name) name.textContent = form.displayName.value.trim();
+      if (name) name.textContent = displayNameInput.value.trim();
     } else showErrors(form, res);
   });
 
