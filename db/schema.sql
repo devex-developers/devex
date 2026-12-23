@@ -383,3 +383,10 @@ CREATE TABLE IF NOT EXISTS public.task_status_history (
 
 CREATE INDEX IF NOT EXISTS idx_task_status_history_task_changed
   ON public.task_status_history (task_id, changed_at);
+
+CREATE TABLE IF NOT EXISTS public.data_protection_keys (
+  id SERIAL PRIMARY KEY,
+  friendly_name TEXT NOT NULL,
+  xml TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

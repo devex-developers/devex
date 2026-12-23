@@ -4,9 +4,12 @@ using devex.Data;
 using devex.Filters;
 using devex.Middleware;
 using devex.Services;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -27,6 +30,27 @@ builder.Services
     {
         options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
     });
+
+builder.Services.AddDataProtection()
+    .SetApplicationName("devex");
+
+builder.Services.AddSingleton<IConfigureOptions<KeyManagementOptions>>(sp =>
+{
+    var config = sp.GetRequiredService<IConfiguration>();
+    var logger = sp.GetRequiredService<ILogger<PostgresDataProtectionXmlRepository>>();
+    return new ConfigureOptions<KeyManagementOptions>(options =>
+    {
+        try
+        {
+            var connStr = NeonDatabase.ResolveRuntimeConnectionString(config);
+            options.XmlRepository = new PostgresDataProtectionXmlRepository(connStr, logger);
+        }
+        catch (InvalidOperationException ex)
+        {
+            logger.LogWarning(ex, "Database connection string unavailable; using default local Data Protection key storage.");
+        }
+    });
+});
 
 builder.Services.AddAntiforgery(options =>
 {
@@ -92,6 +116,7 @@ builder.Services.AddRateLimiter(options =>
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = null;
     options.KnownIPNetworks.Clear();
     options.KnownProxies.Clear();
 });

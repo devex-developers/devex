@@ -7,6 +7,7 @@ namespace devex.Controllers;
 /// /auth/sign-in is the URL ProtectedRoutesMiddleware already redirects to.
 /// </summary>
 [Route("auth")]
+[ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class AuthController : Controller
 {
     [HttpGet("sign-in")]

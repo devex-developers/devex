@@ -196,6 +196,12 @@ public sealed class AuthApiController : DevExApiControllerBase
 
             if (!signInResult.IsSuccess || signInResult.Data?.User is null)
             {
+                _logger.LogWarning(
+                    "[POST /api/auth/login] Neon Auth sign-in rejected (HTTP {StatusCode}, Code={ErrorCode}, Message={ErrorMessage}, Origin={Origin})",
+                    signInResult.StatusCode,
+                    signInResult.ErrorCode,
+                    signInResult.ErrorMessage,
+                    origin);
                 return JsonError("Invalid email address or password.", StatusCodes.Status401Unauthorized);
             }
 
