@@ -27,9 +27,9 @@
     <header class="dx-adm-head" id="cm-page-head">
         <div>
             <h1 class="dx-h1">Content Studio</h1>
-            <p class="dx-muted">Create, edit, publish, and archive C# simulation scenarios.</p>
+            <p class="dx-muted">Create, edit, validate, publish, and archive C# simulation scenarios.</p>
         </div>
-        <button type="button" class="dx-btn dx-btn--inline" id="cm-new-scenario-btn">+ New Scenario</button>
+        <button type="button" class="dx-btn dx-btn--inline dx-adm-cta" id="cm-new-scenario-btn">+ New Scenario</button>
     </header>
 
     <div class="dx-adm-banner dx-adm-banner--err" id="cm-global-err" role="alert" hidden></div>
@@ -37,11 +37,27 @@
 
     <!-- VIEW 1: CATALOG -->
     <div id="cm-catalog-view" class="dx-cm-catalog">
-        <div class="dx-adm-strip" aria-label="Scenario counts">
-            <span class="dx-adm-strip-item"><strong class="dx-adm-strip-val dx-mono" id="cm-stat-total">@stats.TotalScenarios</strong> Total</span>
-            <span class="dx-adm-strip-item"><strong class="dx-adm-strip-val dx-mono" id="cm-stat-published">@stats.PublishedCount</strong> Published</span>
-            <span class="dx-adm-strip-item"><strong class="dx-adm-strip-val dx-mono" id="cm-stat-drafts">@stats.DraftCount</strong> Drafts</span>
-            <span class="dx-adm-strip-item"><strong class="dx-adm-strip-val dx-mono" id="cm-stat-archived">@stats.ArchivedCount</strong> Archived</span>
+        <div class="dx-adm-kpis" aria-label="Scenario counts">
+            <div class="dx-adm-kpi">
+                <span class="dx-adm-kpi-lbl">Total</span>
+                <span class="dx-adm-kpi-val dx-num" id="cm-stat-total">@stats.TotalScenarios</span>
+                <span class="dx-adm-kpi-sub">All scenarios</span>
+            </div>
+            <div class="dx-adm-kpi">
+                <span class="dx-adm-kpi-lbl">Published</span>
+                <span class="dx-adm-kpi-val dx-num" id="cm-stat-published">@stats.PublishedCount</span>
+                <span class="dx-adm-kpi-sub">Live to learners</span>
+            </div>
+            <div class="dx-adm-kpi">
+                <span class="dx-adm-kpi-lbl">Drafts</span>
+                <span class="dx-adm-kpi-val dx-num" id="cm-stat-drafts">@stats.DraftCount</span>
+                <span class="dx-adm-kpi-sub">In authoring</span>
+            </div>
+            <div class="dx-adm-kpi">
+                <span class="dx-adm-kpi-lbl">Archived</span>
+                <span class="dx-adm-kpi-val dx-num" id="cm-stat-archived">@stats.ArchivedCount</span>
+                <span class="dx-adm-kpi-sub">Hidden from catalog</span>
+            </div>
         </div>
 
         <section class="dx-panel" aria-label="Scenarios">
@@ -133,7 +149,7 @@
                     <div class="dx-cm-grid3">
                         <div>
                             <label class="dx-lbl" for="cm-code">Code</label>
-                            <input type="text" id="cm-code" class="dx-in dx-mono" placeholder="SCEN-CS-005" maxlength="32" required />
+                            <input type="text" id="cm-code" class="dx-in dx-num" placeholder="SCEN-CS-005" maxlength="32" required />
                         </div>
                         <div>
                             <label class="dx-lbl" for="cm-difficulty">Difficulty</label>
@@ -166,11 +182,11 @@
                     <div class="dx-cm-grid3">
                         <div>
                             <label class="dx-lbl" for="cm-xp">XP reward</label>
-                            <input type="number" id="cm-xp" class="dx-in dx-mono" min="10" max="5000" value="100" />
+                            <input type="number" id="cm-xp" class="dx-in dx-num" min="10" max="5000" value="100" />
                         </div>
                         <div>
                             <label class="dx-lbl" for="cm-minutes">Duration (min)</label>
-                            <input type="number" id="cm-minutes" class="dx-in dx-mono" min="5" max="480" value="45" />
+                            <input type="number" id="cm-minutes" class="dx-in dx-num" min="5" max="480" value="45" />
                         </div>
                         <div>
                             <label class="dx-lbl" for="cm-skills">Skills (comma-separated)</label>
@@ -211,7 +227,7 @@
                             </div>
                             <div>
                                 <label class="dx-lbl" for="cm-team-ticket">Ticket ID</label>
-                                <input type="text" id="cm-team-ticket" class="dx-in dx-mono" placeholder="BILL-101" />
+                                <input type="text" id="cm-team-ticket" class="dx-in dx-num" placeholder="BILL-101" />
                             </div>
                         </div>
                         <div>
@@ -303,10 +319,10 @@
                     </div>
                     <div class="dx-cm-limit-inputs">
                         <label>Timeout (s)
-                            <input type="number" id="cm-rs-timeout" class="dx-in dx-mono" min="1" max="@rs.MaxTimeoutSeconds" value="@rs.MaxTimeoutSeconds" />
+                            <input type="number" id="cm-rs-timeout" class="dx-in dx-num" min="1" max="@rs.MaxTimeoutSeconds" value="@rs.MaxTimeoutSeconds" />
                         </label>
                         <label>RAM (MB)
-                            <input type="number" id="cm-rs-mem" class="dx-in dx-mono" min="64" max="@rs.MaxMemoryLimitMb" value="@rs.MaxMemoryLimitMb" />
+                            <input type="number" id="cm-rs-mem" class="dx-in dx-num" min="64" max="@rs.MaxMemoryLimitMb" value="@rs.MaxMemoryLimitMb" />
                         </label>
                     </div>
                 </div>
@@ -319,8 +335,8 @@
                                 <path d="M6 3.5L10.5 8 6 12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
                             </svg>
                             <span class="dx-cm-acc-title dx-mono">Tests.cs</span>
-                            <span class="dx-cm-pill-mini dx-cm-pill-mini--entry" id="cm-parsed-tests-count">0 tests</span>
-                            <span class="dx-cm-acc-meta dx-mono" id="cm-tests-meta">0 lines</span>
+                            <span class="dx-cm-pill-mini dx-cm-pill-mini--entry dx-num" id="cm-parsed-tests-count">0 tests</span>
+                            <span class="dx-cm-acc-meta dx-num" id="cm-tests-meta">0 lines</span>
                         </div>
                         <div class="dx-adm-row-actions" data-stop-toggle>
                             <input type="file" id="cm-tests-upload-input" accept=".cs,text/plain" hidden />
@@ -344,7 +360,7 @@
                             </svg>
                             <span class="dx-cm-acc-title dx-mono">SampleRunner.cs</span>
                             <span class="dx-cm-pill-mini dx-cm-pill-mini--ro">Optional · Run harness</span>
-                            <span class="dx-cm-acc-meta dx-mono" id="cm-sample-meta">0 lines</span>
+                            <span class="dx-cm-acc-meta dx-num" id="cm-sample-meta">0 lines</span>
                         </div>
                         <div class="dx-adm-row-actions" data-stop-toggle>
                             <input type="file" id="cm-sample-upload-input" accept=".cs,text/plain" hidden />
@@ -499,7 +515,7 @@
                             <h3>Scoring Rubric</h3>
                             <p class="dx-cm-card-sub">Weights must total 100 points.</p>
                         </div>
-                        <span class="dx-mono" id="cm-weight-sum" style="font-size:13.5px;font-weight:700">100 / 100</span>
+                        <span class="dx-num dx-cm-weight-pill" id="cm-weight-sum">100 / 100</span>
                     </div>
 
                     <div class="dx-cm-rubric-bar" aria-hidden="true">
@@ -511,22 +527,22 @@
                     <div class="dx-cm-grid3">
                         <div>
                             <label class="dx-lbl" for="cm-w-correctness">Test correctness</label>
-                            <input type="number" id="cm-w-correctness" class="dx-in dx-mono" min="0" max="100" value="75" />
+                            <input type="number" id="cm-w-correctness" class="dx-in dx-num" min="0" max="100" value="75" />
                         </div>
                         <div>
                             <label class="dx-lbl" for="cm-w-build">Build &amp; runtime</label>
-                            <input type="number" id="cm-w-build" class="dx-in dx-mono" min="0" max="100" value="15" />
+                            <input type="number" id="cm-w-build" class="dx-in dx-num" min="0" max="100" value="15" />
                         </div>
                         <div>
                             <label class="dx-lbl" for="cm-w-quality">Code quality</label>
-                            <input type="number" id="cm-w-quality" class="dx-in dx-mono" min="0" max="100" value="10" />
+                            <input type="number" id="cm-w-quality" class="dx-in dx-num" min="0" max="100" value="10" />
                         </div>
                     </div>
 
                     <div class="dx-cm-grid2">
                         <div>
                             <label class="dx-lbl" for="cm-pass-threshold">Pass threshold (score / 100)</label>
-                            <input type="number" id="cm-pass-threshold" class="dx-in dx-mono" min="1" max="100" value="75" />
+                            <input type="number" id="cm-pass-threshold" class="dx-in dx-num" min="1" max="100" value="75" />
                         </div>
                         <div style="display:flex;align-items:flex-end;padding-bottom:10px">
                             <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600">

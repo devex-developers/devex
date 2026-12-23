@@ -126,7 +126,7 @@
         const tdStatus = el('td');
         tdStatus.appendChild(el('span', `dx-adm-tag ${u.isActive ? 'dx-adm-tag--active' : 'dx-adm-tag--deactivated'}`, u.isActive ? 'Active' : 'Deactivated'));
 
-        const tdDate = el('td', 'dx-mono', formatDate(u.createdAt));
+        const tdDate = el('td', 'dx-num dx-adm-date', formatDate(u.createdAt));
 
         const tdActions = el('td');
         const actions = el('div', 'dx-adm-row-actions');

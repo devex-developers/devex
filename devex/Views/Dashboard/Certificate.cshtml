@@ -137,7 +137,7 @@
 
                     <div class="dx-cert-seal" aria-label="Evaluation seal">
                         <div class="dx-cert-seal-ring">
-                            <span class="dx-cert-seal-score dx-mono">@cert.BestScore</span>
+                            <span class="dx-cert-seal-score dx-num">@cert.BestScore</span>
                             <span class="dx-cert-seal-label">@cert.BestRating</span>
                         </div>
                         <span class="dx-cert-seal-ribbon">VERIFIED</span>
@@ -155,7 +155,7 @@
                     <p class="dx-cert-desc">
                         For successfully completing <strong>@cert.ScenarioTitle</strong>
                         as a <strong>@cert.RoleTrack</strong> with @cert.SquadName at @cert.CompanyName, achieving a final score of
-                        <strong class="dx-mono">@cert.BestScore/100</strong> with @testsText.
+                        <strong class="dx-num">@cert.BestScore/100</strong> with @testsText.
                     </p>
                 </div>
 
@@ -171,7 +171,7 @@
                     <div class="dx-cert-sig">
                         <span class="dx-cert-sig-value">DevEx Evaluation Engine</span>
                         <span class="dx-cert-sig-line" aria-hidden="true"></span>
-                        <span class="dx-cert-sig-caption">ISSUED BY | <span class="dx-mono">@cert.CertificateId</span></span>
+                        <span class="dx-cert-sig-caption">ISSUED BY | <span class="dx-id">@cert.CertificateId</span></span>
                     </div>
                 </footer>
             </div>
@@ -182,7 +182,7 @@
             <div class="dx-cert-summary-card">
                 <div class="dx-cert-summary-head">
                     <h3>Skill Performance Breakdown</h3>
-                    <span class="dx-mono dx-cert-summary-meta">Duration: @FormatDuration(cert.ElapsedSeconds)</span>
+                    <span class="dx-num dx-cert-summary-meta">Duration: @FormatDuration(cert.ElapsedSeconds)</span>
                 </div>
                 <div class="dx-cert-skills">
                     @foreach (var sk in cert.SkillBreakdown)
@@ -192,7 +192,7 @@
                                 <strong>@sk.Label</strong>
                                 <div class="dx-cert-skill-meta">
                                     <span class="dx-cert-prof">@sk.Proficiency</span>
-                                    <span class="dx-mono dx-cert-skill-num">@sk.Score/100</span>
+                                    <span class="dx-num dx-cert-skill-num">@sk.Score/100</span>
                                 </div>
                             </div>
                             <div class="dx-cert-skill-bar" aria-hidden="true">
@@ -206,7 +206,7 @@
             <div class="dx-cert-summary-card">
                 <div class="dx-cert-summary-head">
                     <h3>Delivered Requirements</h3>
-                    <span class="dx-mono dx-cert-summary-meta">@cert.TicketId</span>
+                    <span class="dx-id dx-cert-summary-meta">@cert.TicketId</span>
                 </div>
                 @if (cert.DeliveredRequirements.Count > 0)
                 {

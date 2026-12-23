@@ -244,7 +244,7 @@
       }
 
       const time = document.createElement('time');
-      time.className = 'dx-mono dx-history-time';
+      time.className = 'dx-num dx-history-time';
       time.dateTime = item.changedAt;
       time.textContent = formatFullDateTime(item.changedAt);
 

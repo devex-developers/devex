@@ -1804,7 +1804,7 @@
       left.className = 'dx-ws-sub-card-left';
 
       const attempt = document.createElement('span');
-      attempt.className = 'dx-mono dx-ws-sub-attempt';
+      attempt.className = 'dx-num dx-ws-sub-attempt';
       attempt.textContent = `#${item.attemptNumber}`;
       left.appendChild(attempt);
 
@@ -1823,7 +1823,7 @@
       const scoreWrap = document.createElement('div');
       scoreWrap.className = 'dx-ws-sub-score-wrap';
       const scoreEl = document.createElement('span');
-      scoreEl.className = 'dx-mono dx-ws-sub-score';
+      scoreEl.className = 'dx-num dx-ws-sub-score';
       scoreEl.textContent = `${item.score}/100`;
       scoreWrap.appendChild(scoreEl);
 
@@ -1912,7 +1912,7 @@
     const scoreBox = document.createElement('div');
     scoreBox.className = 'dx-ws-detail-score-box';
     const scoreNum = document.createElement('div');
-    scoreNum.className = 'dx-mono dx-ws-detail-score-num';
+    scoreNum.className = 'dx-num dx-ws-detail-score-num';
     scoreNum.textContent = String(detail.score);
     const scoreMax = document.createElement('span');
     scoreMax.className = 'dx-ws-detail-score-max';
@@ -1963,7 +1963,7 @@
         const lbl = document.createElement('span');
         lbl.textContent = c.label;
         const pts = document.createElement('span');
-        pts.className = 'dx-mono';
+        pts.className = 'dx-num';
         pts.textContent = `${c.earnedPoints}/${c.maxPoints}`;
         head.appendChild(lbl);
         head.appendChild(pts);
@@ -3642,10 +3642,10 @@
     const top = document.createElement('div');
     top.className = 'dx-ws-task-card-top';
     const keyEl = document.createElement('span');
-    keyEl.className = 'dx-mono dx-ws-task-key';
+    keyEl.className = 'dx-id dx-ws-task-key';
     keyEl.textContent = task.taskKey || '';
     const reqPill = document.createElement('span');
-    reqPill.className = 'dx-mono dx-ws-task-req';
+    reqPill.className = 'dx-id dx-ws-task-req';
     reqPill.textContent = task.requirementId || 'TASK';
     top.append(keyEl, reqPill);
 
@@ -3749,7 +3749,7 @@
       title.textContent = meta.label;
 
       const count = document.createElement('span');
-      count.className = 'dx-mono dx-ws-board-group-count';
+      count.className = 'dx-num dx-ws-board-group-count';
       count.textContent = String(groupTasks.length);
 
       headLeft.append(ring, title, count);
@@ -3826,7 +3826,7 @@
     if (boardDetailPillsEl) {
       boardDetailPillsEl.innerHTML = '';
       const req = document.createElement('span');
-      req.className = 'dx-mono dx-ws-task-req';
+      req.className = 'dx-id dx-ws-task-req';
       req.textContent = task.requirementId || 'TASK';
       boardDetailPillsEl.appendChild(req);
 
@@ -3900,7 +3900,7 @@
             trans.textContent = `Assigned to ${toLbl}`;
           }
           const time = document.createElement('time');
-          time.className = 'dx-mono dx-ws-board-history-time';
+          time.className = 'dx-num dx-ws-board-history-time';
           time.dateTime = item.changedAt || '';
           time.textContent = formatRelativeTime(item.changedAt);
           time.title = formatFullTime(item.changedAt);

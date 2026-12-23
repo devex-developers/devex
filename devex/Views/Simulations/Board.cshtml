@@ -19,12 +19,7 @@
     <div class="dx-board-page">
         <header class="dx-quest-hero dx-board-hero">
             <div class="dx-pixel-strip" aria-hidden="true"></div>
-            <div class="dx-hero-sparkles" aria-hidden="true">
-                <span class="dx-sparkle s1">✦</span>
-                <span class="dx-sparkle s2">✦</span>
-                <span class="dx-sparkle s3">✦</span>
-                <span class="dx-sparkle s4">✦</span>
-            </div>
+            <partial name="_HeroSparkles" />
             <div class="dx-quest-hero-inner dx-board-hero-inner">
                 <div class="dx-board-hero-main">
                     <span class="dx-quest-eyebrow dx-board-eyebrow">Kanban Task Board</span>
@@ -93,12 +88,7 @@ else
 <div class="dx-board-page" id="task-board-root" data-scenario-code="@scenario.Code">
     <header class="dx-quest-hero dx-board-hero">
         <div class="dx-pixel-strip" aria-hidden="true"></div>
-        <div class="dx-hero-sparkles" aria-hidden="true">
-            <span class="dx-sparkle s1">✦</span>
-            <span class="dx-sparkle s2">✦</span>
-            <span class="dx-sparkle s3">✦</span>
-            <span class="dx-sparkle s4">✦</span>
-        </div>
+        <partial name="_HeroSparkles" />
         <div class="dx-quest-hero-inner dx-board-hero-inner">
             <div class="dx-board-hero-main">
                 <div class="dx-board-breadcrumb">
@@ -136,7 +126,7 @@ else
                                 <rect x="10.8" y="2.5" width="3.2" height="9.2" rx="0.8" stroke="currentColor" stroke-width="1.35" />
                             </svg>
                             <span>Switch Board</span>
-                            <span class="dx-mono dx-board-switch-count">@enrolledBoards.Count</span>
+                            <span class="dx-num dx-board-switch-count">@enrolledBoards.Count</span>
                             <svg class="dx-board-switch-caret" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                                 <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
                             </svg>
@@ -154,7 +144,7 @@ else
                     <div class="dx-player-meta">
                         <div class="dx-player-name-row">
                             <span class="dx-player-name">@Model.PlayerName</span>
-                            <span class="dx-player-lvl dx-mono" id="board-progress-pct">@progress.CompletionPercent%</span>
+                            <span class="dx-player-lvl dx-num" id="board-progress-pct">@progress.CompletionPercent%</span>
                         </div>
                         <span class="dx-player-role" id="board-progress-summary" role="status" aria-live="polite">
                             @progress.DoneCount of @progress.TotalTasks tasks done
@@ -192,16 +182,16 @@ else
 
             <div class="dx-board-legend" aria-label="Task counts by status">
                 <span class="dx-board-legend-item dx-board-legend-item--todo">
-                    <i aria-hidden="true"></i>To Do <strong class="dx-mono" id="stat-count-todo">@progress.TodoCount</strong>
+                    <i aria-hidden="true"></i>To Do <strong class="dx-num" id="stat-count-todo">@progress.TodoCount</strong>
                 </span>
                 <span class="dx-board-legend-item dx-board-legend-item--in-progress">
-                    <i aria-hidden="true"></i>In Progress <strong class="dx-mono" id="stat-count-in_progress">@progress.InProgressCount</strong>
+                    <i aria-hidden="true"></i>In Progress <strong class="dx-num" id="stat-count-in_progress">@progress.InProgressCount</strong>
                 </span>
                 <span class="dx-board-legend-item dx-board-legend-item--in-review">
-                    <i aria-hidden="true"></i>In Review <strong class="dx-mono" id="stat-count-in_review">@progress.InReviewCount</strong>
+                    <i aria-hidden="true"></i>In Review <strong class="dx-num" id="stat-count-in_review">@progress.InReviewCount</strong>
                 </span>
                 <span class="dx-board-legend-item dx-board-legend-item--done">
-                    <i aria-hidden="true"></i>Done <strong class="dx-mono" id="stat-count-done">@progress.DoneCount</strong>
+                    <i aria-hidden="true"></i>Done <strong class="dx-num" id="stat-count-done">@progress.DoneCount</strong>
                 </span>
             </div>
         </div>
@@ -218,7 +208,7 @@ else
                     <div class="dx-kanban-col-title-wrap">
                         <span class="dx-kanban-col-dot" aria-hidden="true"></span>
                         <h2 class="dx-kanban-col-title">@col.Title</h2>
-                        <span class="dx-mono dx-kanban-col-count" data-col-count="@col.Status">@colTasks.Count</span>
+                        <span class="dx-num dx-kanban-col-count" data-col-count="@col.Status">@colTasks.Count</span>
                     </div>
                 </header>
 
@@ -237,7 +227,7 @@ else
                             </h3>
 
                             <div class="dx-task-tags">
-                                <span class="dx-mono dx-task-req-pill">@task.RequirementId</span>
+                                <span class="dx-id dx-task-req-pill">@task.RequirementId</span>
                                 <span class="dx-task-ac-pill">@task.AcceptanceCriteria.Count @(task.AcceptanceCriteria.Count == 1 ? "criterion" : "criteria")</span>
                                 <span class="dx-task-due @(isOverdue ? "is-overdue" : "")" data-due-iso="@task.DueAt.ToString("O")" title="Deadline">
                                     Due <span data-due-text>@task.DueAt.ToString("MMM dd, HH:mm") UTC</span>
@@ -252,7 +242,7 @@ else
                                             <path d="M4.8 8.2L7 10.4L11.4 5.8" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
                                         </svg>
                                     </span>
-                                    <button type="button" class="dx-mono dx-task-key-btn" data-open-task="@task.Id">@task.TaskKey</button>
+                                    <button type="button" class="dx-id dx-task-key-btn" data-open-task="@task.Id">@task.TaskKey</button>
                                 </div>
 
                                 <div class="dx-task-foot-right">
@@ -280,7 +270,7 @@ else
     <div class="dx-board-switch-menu" id="board-switcher-menu" role="menu" aria-label="Switch simulation board" hidden>
         <div class="dx-board-switch-menu-head">
             <span>Simulation Boards</span>
-            <span class="dx-mono dx-board-switch-menu-count">@enrolledBoards.Count</span>
+            <span class="dx-num dx-board-switch-menu-count">@enrolledBoards.Count</span>
         </div>
         <div class="dx-board-switch-menu-list">
             @foreach (var item in enrolledBoards)
@@ -300,7 +290,7 @@ else
                     <span class="dx-board-switch-dot dx-board-switch-dot--@item.EnrollmentStatus" aria-hidden="true"></span>
                     <span class="dx-board-switch-opt-body">
                         <span class="dx-board-switch-opt-top">
-                            <span class="dx-mono dx-board-switch-opt-ticket">@item.TicketId</span>
+                            <span class="dx-id dx-board-switch-opt-ticket">@item.TicketId</span>
                             <span class="dx-board-switch-opt-status dx-board-switch-opt-status--@item.EnrollmentStatus">@statusText</span>
                         </span>
                         <span class="dx-board-switch-opt-title">@item.ScenarioTitle</span>
@@ -326,9 +316,9 @@ else
                     <path d="M4.8 8.2L7 10.4L11.4 5.8" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
             </span>
-            <span class="dx-mono dx-jira-crumb-parent">@scenario.TeamContext.TicketId</span>
+            <span class="dx-id dx-jira-crumb-parent">@scenario.TeamContext.TicketId</span>
             <span class="dx-jira-crumb-sep" aria-hidden="true">/</span>
-            <span class="dx-mono dx-jira-crumb-key" id="task-modal-key"></span>
+            <span class="dx-id dx-jira-crumb-key" id="task-modal-key"></span>
         </div>
 
         <div class="dx-jira-modal-head-actions">
@@ -389,7 +379,7 @@ else
                     </div>
                     <div class="dx-jira-details-row">
                         <dt>Requirement</dt>
-                        <dd><span class="dx-mono dx-task-req-pill" id="task-modal-req"></span></dd>
+                        <dd><span class="dx-id dx-task-req-pill" id="task-modal-req"></span></dd>
                     </div>
                     <div class="dx-jira-details-row">
                         <dt>Due date</dt>
@@ -401,11 +391,11 @@ else
                     </div>
                     <div class="dx-jira-details-row">
                         <dt>Assigned</dt>
-                        <dd class="dx-mono dx-jira-time-val" id="task-modal-assigned"></dd>
+                        <dd class="dx-num dx-jira-time-val" id="task-modal-assigned"></dd>
                     </div>
                     <div class="dx-jira-details-row">
                         <dt>Updated</dt>
-                        <dd class="dx-mono dx-jira-time-val" id="task-modal-updated"></dd>
+                        <dd class="dx-num dx-jira-time-val" id="task-modal-updated"></dd>
                     </div>
                 </dl>
             </div>

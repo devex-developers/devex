@@ -25,15 +25,31 @@
     <header class="dx-adm-head">
         <div>
             <h1 class="dx-h1">Users</h1>
-            <p class="dx-muted">Manage user accounts, roles, and access.</p>
+            <p class="dx-muted">Manage user accounts, platform roles, and active workspace access.</p>
         </div>
     </header>
 
-    <div class="dx-adm-strip" aria-label="Account counts">
-        <span class="dx-adm-strip-item"><strong class="dx-adm-strip-val dx-mono" id="adm-stat-total">@stats.TotalUsers</strong> Total</span>
-        <span class="dx-adm-strip-item"><strong class="dx-adm-strip-val dx-mono" id="adm-stat-learners">@stats.LearnerCount</strong> Learners</span>
-        <span class="dx-adm-strip-item"><strong class="dx-adm-strip-val dx-mono" id="adm-stat-staff">@(stats.AdminCount + stats.ContentCreatorCount)</strong> Staff</span>
-        <span class="dx-adm-strip-item"><strong class="dx-adm-strip-val dx-mono" id="adm-stat-deactivated">@stats.DeactivatedCount</strong> Deactivated</span>
+    <div class="dx-adm-kpis" aria-label="Account counts">
+        <div class="dx-adm-kpi">
+            <span class="dx-adm-kpi-lbl">Total</span>
+            <span class="dx-adm-kpi-val dx-num" id="adm-stat-total">@stats.TotalUsers</span>
+            <span class="dx-adm-kpi-sub">Registered accounts</span>
+        </div>
+        <div class="dx-adm-kpi">
+            <span class="dx-adm-kpi-lbl">Learners</span>
+            <span class="dx-adm-kpi-val dx-num" id="adm-stat-learners">@stats.LearnerCount</span>
+            <span class="dx-adm-kpi-sub">Simulation track</span>
+        </div>
+        <div class="dx-adm-kpi">
+            <span class="dx-adm-kpi-lbl">Staff</span>
+            <span class="dx-adm-kpi-val dx-num" id="adm-stat-staff">@(stats.AdminCount + stats.ContentCreatorCount)</span>
+            <span class="dx-adm-kpi-sub">Admins &amp; Creators</span>
+        </div>
+        <div class="dx-adm-kpi">
+            <span class="dx-adm-kpi-lbl">Deactivated</span>
+            <span class="dx-adm-kpi-val dx-num" id="adm-stat-deactivated">@stats.DeactivatedCount</span>
+            <span class="dx-adm-kpi-sub">Restricted access</span>
+        </div>
     </div>
 
     <section class="dx-panel" aria-label="User directory">

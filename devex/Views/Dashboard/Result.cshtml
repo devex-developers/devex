@@ -136,10 +136,11 @@
         <!-- Result Hero Banner with Floating Score Card -->
         <header class="dx-dr-hero">
             <div class="dx-pixel-strip" aria-hidden="true"></div>
+            <partial name="_HeroSparkles" />
             <div class="dx-dr-hero-inner">
                 <div class="dx-dr-hero-copy">
                     <div class="dx-dr-eyebrow">
-                        <span class="dx-mono dx-dr-pill-ticket">@sim.TicketId</span>
+                        <span class="dx-id dx-dr-pill-ticket">@sim.TicketId</span>
                         <span class="dx-dr-pill-done">Completed</span>
                         <span class="dx-dr-pill-diff">@FormatDifficulty(sim.DifficultyLevel)</span>
                         <span class="dx-dr-pill-xp">+@sim.XpReward XP</span>
@@ -153,12 +154,12 @@
                     <div class="dx-dr-hero-meta">
                         <time datetime="@completedAtUtc.ToString("O")" data-time-format="full">@completedAt</time>
                         <span class="dx-dr-sep">·</span>
-                        <span>Duration <strong class="dx-mono">@FormatDuration(sim.ElapsedSeconds)</strong></span>
+                        <span>Duration <strong class="dx-num">@FormatDuration(sim.ElapsedSeconds)</strong></span>
                         @if (res.ScoreImprovement.HasValue && res.ScoreImprovement.Value != 0)
                         {
                             var sign = res.ScoreImprovement.Value > 0 ? "+" : "";
                             <span class="dx-dr-sep">·</span>
-                            <span class="dx-dr-improve">@(res.ScoreImprovement.Value > 0 ? "▲" : "▼") @sign@res.ScoreImprovement pts overall</span>
+                            <span class="dx-dr-improve dx-num">@(res.ScoreImprovement.Value > 0 ? "▲" : "▼") @sign@res.ScoreImprovement pts overall</span>
                         }
                     </div>
                 </div>
@@ -170,7 +171,7 @@
                             <circle class="dx-dr-ring-fill" id="dr-score-ring-fill" cx="60" cy="60" r="50" />
                         </svg>
                         <div class="dx-dr-ring-num">
-                            <b class="dx-mono" id="dr-score-val">@initialScore</b>
+                            <b class="dx-num" id="dr-score-val">@initialScore</b>
                             <span>/ 100</span>
                         </div>
                     </div>
@@ -212,72 +213,9 @@
             </div>
         </header>
 
-        <!-- 2-Column Drill-Down Content -->
-        <div class="dx-dr-grid">
-            <!-- Left Rail: Attempts Switcher -->
-            <aside class="dx-dr-rail" aria-label="Attempt history">
-                <section class="dx-panel dx-dash-panel-compact">
-                    <div class="dx-dash-rail-head">
-                        <h2 class="dx-dash-section-title">Submission Attempts</h2>
-                        <span class="dx-mono dx-dash-pill-count">@res.Attempts.Count</span>
-                    </div>
-
-                    @if (res.Attempts.Count == 0)
-                    {
-                        <p class="dx-muted" style="margin:0;font-size:13px">No recorded submission attempts for this simulation.</p>
-                    }
-                    else
-                    {
-                        <div class="dx-dr-attempts" id="dr-attempt-list" role="listbox" aria-label="Select submission attempt to inspect">
-                            @foreach (var att in res.Attempts)
-                            {
-                                var isSelected = selected is not null && att.Id == selected.Id;
-                                var isFinal = att.AttemptNumber == latestAttemptNum;
-                                var isBest = res.Attempts.Count > 1 && res.BestScore.HasValue && att.Score == res.BestScore.Value && !isFinal;
-                                var tone = StatusTone(att.Status);
-
-                                <button
-                                    type="button"
-                                    class="dx-dr-attempt @(isSelected ? "is-active" : "")"
-                                    role="option"
-                                    aria-selected="@(isSelected ? "true" : "false")"
-                                    data-attempt-id="@att.Id">
-                                    <div class="dx-dr-attempt-top">
-                                        <span class="dx-dr-attempt-title">
-                                            <strong>Attempt #@att.AttemptNumber</strong>
-                                            @if (isFinal)
-                                            {
-                                                <span class="dx-dr-mini-tag dx-dr-mini-tag--final">Final</span>
-                                            }
-                                            else if (isBest)
-                                            {
-                                                <span class="dx-dr-mini-tag dx-dr-mini-tag--best">Best</span>
-                                            }
-                                        </span>
-                                        <span class="dx-mono dx-dr-att-score dx-dr-att-score--@tone">@att.Score</span>
-                                    </div>
-
-                                    <div class="dx-dr-attempt-mid">
-                                        <span class="dx-dr-chip dx-dr-chip--@tone">@FormatStatusLabel(att.Status)</span>
-                                        <span class="dx-mono dx-dr-att-tests">@att.PassedTests/@att.TotalTests tests</span>
-                                    </div>
-
-                                    @if (!string.IsNullOrWhiteSpace(att.RevisionNote))
-                                    {
-                                        <p class="dx-dr-att-note">@att.RevisionNote</p>
-                                    }
-
-                                    <time class="dx-dash-time" datetime="@att.CreatedAt.ToString("O")">
-                                        @att.CreatedAt.ToUniversalTime().ToString("MMM d, HH:mm 'UTC'")
-                                    </time>
-                                </button>
-                            }
-                        </div>
-                    }
-                </section>
-            </aside>
-
-            <!-- Main Column: Evaluation Details + Code Snapshot + PR Review -->
+        <!-- Priority-First Single-Column Drill-Down Content -->
+        <div class="dx-dr-stack">
+            <!-- Main Column: Evaluation Details + Attempts Strip + Collapsible Code Snapshot + PR Review -->
             <div class="dx-dr-main">
                 <!-- Dynamic Selected Attempt Evaluation Panel -->
                 <section class="dx-panel dx-dr-panel" id="dr-eval-panel" aria-live="polite" aria-label="Attempt evaluation feedback">
@@ -293,7 +231,7 @@
                                 <div class="dx-dr-eval-head-left">
                                     <h2 class="dx-h2">Evaluation</h2>
                                 </div>
-                                <div class="dx-dr-timings dx-mono">
+                                <div class="dx-dr-timings dx-num">
                                     <span>@selected.CompileMs ms build</span>
                                     <span>·</span>
                                     <span>@selected.ExecutionMs ms run</span>
@@ -328,7 +266,7 @@
                                                     <span class="dx-dr-chip dx-dr-chip--@(c.Status == "partial" ? "warn" : c.Status)">@cLabel</span>
                                                 </div>
                                                 <p class="dx-dr-crit-pts">
-                                                    <b class="dx-mono">@c.EarnedPoints</b>
+                                                    <b class="dx-num">@c.EarnedPoints</b>
                                                     <span>/ @c.MaxPoints pts</span>
                                                 </p>
                                                 <div class="dx-dr-bar"><i class="dx-dr-bar--@(c.Status == "partial" ? "warn" : c.Status)" style="width:@(pct)%"></i></div>
@@ -349,7 +287,7 @@
                                 <div class="dx-dr-subsec">
                                     <div class="dx-dr-subsec-head">
                                         <h3 class="dx-dr-subsec-title">Test Results</h3>
-                                        <span class="dx-mono dx-dash-pill-count">@passedTests.Count / @selected.Feedback.Tests.Count passed</span>
+                                        <span class="dx-num dx-dash-pill-count">@passedTests.Count / @selected.Feedback.Tests.Count passed</span>
                                     </div>
                                     @if (failedTests.Count > 0)
                                     {
@@ -402,7 +340,7 @@
                                 <div class="dx-dr-subsec">
                                     <div class="dx-dr-subsec-head">
                                         <h3 class="dx-dr-subsec-title">Compiler Diagnostics</h3>
-                                        <span class="dx-mono dx-dash-pill-count">@selected.Feedback.Diagnostics.Count</span>
+                                        <span class="dx-num dx-dash-pill-count">@selected.Feedback.Diagnostics.Count</span>
                                     </div>
                                     <ul class="dx-dr-test-list">
                                         @foreach (var d in selected.Feedback.Diagnostics)
@@ -425,7 +363,7 @@
                                 <div class="dx-dr-subsec">
                                     <div class="dx-dr-subsec-head">
                                         <h3 class="dx-dr-subsec-title">Code Quality &amp; Linting</h3>
-                                        <span class="dx-mono dx-dash-pill-count">@selected.Feedback.QualityChecks.Count</span>
+                                        <span class="dx-num dx-dash-pill-count">@selected.Feedback.QualityChecks.Count</span>
                                     </div>
                                     <ul class="dx-dr-test-list">
                                         @foreach (var q in selected.Feedback.QualityChecks)
@@ -465,43 +403,122 @@
                     }
                 </section>
 
-                <!-- Read-Only Submitted C# Code Snapshot Viewer -->
-                @if (selected is not null)
-                {
-                    <section class="dx-panel dx-dr-panel" id="dr-code-panel" aria-label="Submitted C# code snapshot">
-                        <div class="dx-dr-code-head">
-                            <h2 class="dx-h2" style="margin:0">Submitted Code</h2>
-                            <button type="button" class="dx-dash-btn-sub" id="dr-copy-code-btn">Copy code</button>
+                <!-- Horizontal Submission Attempts Strip -->
+                <section class="dx-panel dx-dr-attempts-panel" aria-label="Attempt history">
+                    <div class="dx-dr-attempts-head">
+                        <div class="dx-ov-head-left">
+                            <h2 class="dx-dash-section-title">Submission Attempts</h2>
+                            <span class="dx-num dx-dash-pill-count">@res.Attempts.Count</span>
                         </div>
+                        @if (res.Attempts.Count > 1)
+                        {
+                            <span class="dx-dr-attempts-hint">Select an attempt to inspect its evaluation &amp; code</span>
+                        }
+                    </div>
 
-                        <div class="dx-dr-code-tabs" id="dr-code-tabs" role="tablist" aria-label="Submitted files">
-                            @for (var i = 0; i < selected.CodeSnapshot.Count; i++)
+                    @if (res.Attempts.Count == 0)
+                    {
+                        <p class="dx-muted" style="margin:0;font-size:13px">No recorded submission attempts for this simulation.</p>
+                    }
+                    else
+                    {
+                        <div class="dx-dr-attempts-strip" id="dr-attempt-list" role="listbox" aria-label="Select submission attempt to inspect">
+                            @foreach (var att in res.Attempts)
                             {
-                                var file = selected.CodeSnapshot[i];
+                                var isSelected = selected is not null && att.Id == selected.Id;
+                                var isFinal = att.AttemptNumber == latestAttemptNum;
+                                var isBest = res.Attempts.Count > 1 && res.BestScore.HasValue && att.Score == res.BestScore.Value && !isFinal;
+                                var tone = StatusTone(att.Status);
+
                                 <button
                                     type="button"
-                                    class="dx-dr-code-tab dx-mono @(i == 0 ? "is-active" : "")"
-                                    role="tab"
-                                    aria-selected="@(i == 0 ? "true" : "false")"
-                                    data-file-idx="@i">
-                                    @file.Path
+                                    class="dx-dr-attempt @(isSelected ? "is-active" : "")"
+                                    role="option"
+                                    aria-selected="@(isSelected ? "true" : "false")"
+                                    data-attempt-id="@att.Id">
+                                    <div class="dx-dr-attempt-top">
+                                        <span class="dx-dr-attempt-title">
+                                            <strong>Attempt #@att.AttemptNumber</strong>
+                                            @if (isFinal)
+                                            {
+                                                <span class="dx-dr-mini-tag dx-dr-mini-tag--final">Final</span>
+                                            }
+                                            else if (isBest)
+                                            {
+                                                <span class="dx-dr-mini-tag dx-dr-mini-tag--best">Best</span>
+                                            }
+                                        </span>
+                                        <span class="dx-num dx-dr-att-score dx-dr-att-score--@tone">@att.Score</span>
+                                    </div>
+
+                                    <div class="dx-dr-attempt-mid">
+                                        <span class="dx-dr-chip dx-dr-chip--@tone">@FormatStatusLabel(att.Status)</span>
+                                        <span class="dx-num dx-dr-att-tests">@att.PassedTests/@att.TotalTests tests</span>
+                                    </div>
+
+                                    @if (!string.IsNullOrWhiteSpace(att.RevisionNote))
+                                    {
+                                        <p class="dx-dr-att-note">@att.RevisionNote</p>
+                                    }
+
+                                    <time class="dx-dash-time" datetime="@att.CreatedAt.ToString("O")">
+                                        @att.CreatedAt.ToUniversalTime().ToString("MMM d, HH:mm 'UTC'")
+                                    </time>
                                 </button>
                             }
                         </div>
+                    }
+                </section>
 
-                        <div class="dx-dr-code-surface" id="dr-code-surface" role="tabpanel">
-                            @if (selected.CodeSnapshot.Count == 0)
-                            {
-                                <p class="dx-dr-code-empty">No editable code files were recorded for this attempt.</p>
-                            }
-                            else
-                            {
-                                var firstFile = selected.CodeSnapshot[0];
-                                var lines = (firstFile.Content ?? string.Empty).Replace("\r\n", "\n").Split('\n');
-                                <pre class="dx-dr-code-pre dx-mono"><code>@for (var ln = 0; ln < lines.Length; ln++)
+                <!-- Collapsible Read-Only Submitted C# Code Snapshot Viewer -->
+                @if (selected is not null)
+                {
+                    var fileCount = selected.CodeSnapshot.Count;
+                    <section class="dx-panel dx-dr-panel dx-dr-code-panel" id="dr-code-panel" aria-label="Submitted C# code snapshot">
+                        <details class="dx-dr-code-details" id="dr-code-details">
+                            <summary class="dx-dr-code-summary">
+                                <div class="dx-dr-code-summary-left">
+                                    <span class="dx-dr-code-chev" aria-hidden="true">▸</span>
+                                    <h2 class="dx-h2" style="margin:0">Submitted Code</h2>
+                                    <span class="dx-num dx-dash-pill-count" id="dr-code-file-count">@fileCount @(fileCount == 1 ? "file" : "files")</span>
+                                </div>
+                                <span class="dx-dr-code-toggle-lbl" id="dr-code-toggle-lbl">Show code</span>
+                            </summary>
+
+                            <div class="dx-dr-code-body">
+                                <div class="dx-dr-code-bar">
+                                    <div class="dx-dr-code-tabs" id="dr-code-tabs" role="tablist" aria-label="Submitted files">
+                                        @for (var i = 0; i < selected.CodeSnapshot.Count; i++)
+                                        {
+                                            var file = selected.CodeSnapshot[i];
+                                            <button
+                                                type="button"
+                                                class="dx-dr-code-tab dx-mono @(i == 0 ? "is-active" : "")"
+                                                role="tab"
+                                                aria-selected="@(i == 0 ? "true" : "false")"
+                                                data-file-idx="@i">
+                                                @file.Path
+                                            </button>
+                                        }
+                                    </div>
+                                    <button type="button" class="dx-dash-btn-sub dx-dr-copy-btn" id="dr-copy-code-btn">Copy code</button>
+                                </div>
+
+                                <div class="dx-dr-code-surface" id="dr-code-surface" role="tabpanel">
+                                    @if (selected.CodeSnapshot.Count == 0)
+                                    {
+                                        <p class="dx-dr-code-empty">No editable code files were recorded for this attempt.</p>
+                                    }
+                                    else
+                                    {
+                                        var firstFile = selected.CodeSnapshot[0];
+                                        var lines = (firstFile.Content ?? string.Empty).Replace("\r\n", "\n").Split('\n');
+                                        <pre class="dx-dr-code-pre dx-mono"><code>@for (var ln = 0; ln < lines.Length; ln++)
 {<span class="dx-dr-code-line"><span class="dx-dr-ln">@(ln + 1)</span><span class="dx-dr-lc">@lines[ln]</span></span>}</code></pre>
-                            }
-                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </details>
                     </section>
                 }
 
@@ -512,7 +529,7 @@
                         <div class="dx-dr-pr-head">
                             <div class="dx-dr-pr-title-wrap">
                                 <div class="dx-dr-pr-eyebrow">
-                                    <span class="dx-mono dx-dr-pr-num">PR #@pr.PrNumber</span>
+                                    <span class="dx-id dx-dr-pr-num">PR #@pr.PrNumber</span>
                                     <span class="dx-pr-mini dx-pr-mini--@pr.Status">
                                         @(pr.Status == "merged" ? "Merged" : pr.Status == "approved" ? "Approved" : "Changes Requested")
                                     </span>

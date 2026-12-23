@@ -26,11 +26,10 @@
 .gd-dark .dx-ws-modal-btn--cancel:hover{background:#404040}
 
 /* Simulations hero utility button group (shared by Tour and Tips) */
-.dx-hero-utils{display:inline-flex;align-items:center;gap:8px;padding-left:10px;border-left:1px solid rgba(255,255,255,.22)}
+.dx-hero-utils{display:inline-flex;align-items:center;gap:8px}
 .dx-hero-btn--util{padding:0 12px;background:rgba(7,16,63,.34);color:#E8F0FF;border:1px solid rgba(255,255,255,.2);border-bottom:2px solid rgba(7,16,63,.55);font-weight:600}
 .dx-hero-btn--util:hover{background:rgba(255,255,255,.18);color:#fff}
 .dx-hero-btn--util[aria-expanded="true"]{background:rgba(255,255,255,.26);border-color:rgba(255,255,255,.55);color:#fff}
 @media (max-width:560px){
   .gd-foot{flex-wrap:wrap}
-  .dx-hero-utils{padding-left:0;border-left:0}
 }

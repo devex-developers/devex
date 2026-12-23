@@ -762,10 +762,10 @@ public sealed class LearnerProgressService
 
         if (hasDraft)
         {
-            return (25, "Coding in progress");
+            return (20, "Coding in progress");
         }
 
-        return (10, "Reviewing brief");
+        return (0, "Not started");
     }
 
     private static TaskSubmissionDetailDto MapSubmissionDetail(

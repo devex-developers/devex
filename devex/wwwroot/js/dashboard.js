@@ -37,6 +37,8 @@
   const rosterListEl = document.getElementById('dash-roster-list');
   const feedWsLinkEl = document.getElementById('dash-feed-ws-link');
 
+  const activeTicketEl = document.getElementById('dash-active-ticket');
+  const activeSquadEl = document.getElementById('dash-active-squad');
   const activeCompanyEl = document.getElementById('dash-active-company');
   const markReadBtn = document.getElementById('dash-mark-read-btn');
   const filterUnreadNumEl = document.getElementById('dash-filter-unread-num');
@@ -95,6 +97,11 @@
       tabUnreadBadge.textContent = unread > 99 ? '99+' : String(unread);
       tabUnreadBadge.hidden = unread <= 0;
     }
+    const recentUnreadPill = document.getElementById('ov-recent-unread-pill');
+    if (recentUnreadPill) {
+      recentUnreadPill.textContent = `${unread} unread`;
+      recentUnreadPill.hidden = unread <= 0;
+    }
   }
 
   function renderProgressMetrics() {
@@ -108,14 +115,18 @@
       statActivePausedEl.textContent = a === 0 && p === 0
         ? 'None started'
         : p === 0
-          ? `${a} active`
+          ? 'All active'
           : a === 0
-            ? `${p} paused`
+            ? 'All paused'
             : `${a} active · ${p} paused`;
     }
     if (statCompletedEl) statCompletedEl.textContent = String(prog.completedCount || 0);
     if (statCompletionRateEl) {
-      statCompletionRateEl.textContent = `of ${prog.totalPublishedScenarios || 0} · ${prog.completionRatePercent || 0}%`;
+      statCompletionRateEl.textContent = `${prog.completionRatePercent || 0}%`;
+    }
+    const statCompletionBarEl = document.getElementById('dash-stat-completion-bar');
+    if (statCompletionBarEl) {
+      statCompletionBarEl.style.width = `${Math.max(0, Math.min(100, prog.completionRatePercent || 0))}%`;
     }
 
     const useCompletedAvg = (prog.completedCount || 0) > 0 && typeof prog.completedAverageScore === 'number';
@@ -125,18 +136,22 @@
     }
     if (statAvgScoreSubEl) {
       statAvgScoreSubEl.textContent = useCompletedAvg
-        ? `Across ${prog.completedCount} completed`
+        ? 'Completed avg'
         : typeof prog.overallAverageScore === 'number'
-          ? 'Across active attempts'
+          ? 'Active attempts'
           : 'No submissions yet';
     }
 
     const xp = prog.earnedXp || 0;
     const lvl = 1 + Math.floor(xp / 500);
-    const subs = prog.totalSubmissions || 0;
+    const xpPct = Math.round(((xp % 500) * 100) / 500);
     if (statXpEl) statXpEl.textContent = String(xp);
     if (statXpSubEl) {
-      statXpSubEl.textContent = `LVL ${lvl} · ${subs} ${subs === 1 ? 'submission' : 'submissions'}`;
+      statXpSubEl.textContent = `Lvl ${lvl}`;
+    }
+    const statXpBarEl = document.getElementById('dash-stat-xp-bar');
+    if (statXpBarEl) {
+      statXpBarEl.style.width = `${Math.max(0, Math.min(100, xpPct))}%`;
     }
 
     const primaryActive = Array.isArray(state.progress.inProgressSimulations)
@@ -332,17 +347,19 @@
     const wsUrl = `/simulations/${encodeURIComponent(ch.scenarioCode)}/workspace`;
     if (feedWsLinkEl) {
       feedWsLinkEl.href = wsUrl;
-      feedWsLinkEl.textContent = `Open ${ch.ticketId} Workspace →`;
+      feedWsLinkEl.textContent = 'Open Workspace →';
     }
 
     if (!rosterListEl) return;
+    const rosterCountEl = document.getElementById('dash-roster-count');
+    if (rosterCountEl) rosterCountEl.textContent = String((ch.roster || []).length + 1);
     rosterListEl.innerHTML = '';
     (ch.roster || []).forEach(member => {
       const li = document.createElement('li');
       li.className = 'dx-dash-roster-item';
 
       const avatar = document.createElement('span');
-      avatar.className = `dx-dash-avatar dx-dash-avatar--${member.role}`;
+      avatar.className = `dx-dash-avatar dx-dash-avatar--sm dx-dash-avatar--${member.role}`;
       avatar.setAttribute('aria-hidden', 'true');
       avatar.textContent = member.avatarInitials || 'TM';
 
@@ -363,7 +380,7 @@
     const youLi = document.createElement('li');
     youLi.className = 'dx-dash-roster-item is-you';
     const youAvatar = document.createElement('span');
-    youAvatar.className = 'dx-dash-avatar dx-dash-avatar--learner';
+    youAvatar.className = 'dx-dash-avatar dx-dash-avatar--sm dx-dash-avatar--learner';
     youAvatar.setAttribute('aria-hidden', 'true');
     youAvatar.textContent = state.playerInitials || 'DX';
     const youInfo = document.createElement('div');
@@ -422,10 +439,10 @@
     authorStrong.textContent = msg.authorName;
     authorWrap.appendChild(authorStrong);
 
-    const rolePill = document.createElement('span');
-    rolePill.className = `dx-dash-role-pill dx-dash-role-pill--${msg.personaRole}`;
-    rolePill.textContent = msg.authorTitle;
-    authorWrap.appendChild(rolePill);
+    const roleText = document.createElement('span');
+    roleText.className = 'dx-dash-role-text';
+    roleText.textContent = msg.authorTitle;
+    authorWrap.appendChild(roleText);
 
     if (isReport && msg.statusBadge) {
       const statusLabels = { on_track: 'On Track', blocked: 'Blocked', ready_for_review: 'Ready for Review' };
@@ -433,17 +450,12 @@
       statusPill.className = `dx-dash-status-pill dx-dash-status-pill--${msg.statusBadge}`;
       statusPill.textContent = statusLabels[msg.statusBadge] || msg.statusBadge;
       authorWrap.appendChild(statusPill);
-    } else if (msg.triggerLabel) {
-      const triggerPill = document.createElement('span');
-      triggerPill.className = 'dx-dash-trigger-pill';
-      triggerPill.textContent = msg.triggerLabel;
-      authorWrap.appendChild(triggerPill);
     }
 
     if (!msg.isRead) {
       const newPill = document.createElement('span');
       newPill.className = 'dx-dash-new-pill';
-      newPill.textContent = 'NEW';
+      newPill.textContent = 'Unread';
       authorWrap.appendChild(newPill);
     }
 
@@ -510,7 +522,9 @@
 
   function renderChannelHeader(ch) {
     if (!ch) return;
-    if (activeCompanyEl) activeCompanyEl.textContent = `${ch.companyName} (${ch.squadName})`;
+    if (activeTicketEl) activeTicketEl.textContent = ch.ticketId || '';
+    if (activeSquadEl) activeSquadEl.textContent = ch.squadName || '';
+    if (activeCompanyEl) activeCompanyEl.textContent = ch.companyName || '';
 
     const unread = ch.unreadCount || 0;
     if (markReadBtn) markReadBtn.hidden = unread <= 0;
@@ -642,8 +656,8 @@
     }
     if (toggleBlockersBtn) {
       toggleBlockersBtn.textContent = shouldShowBlockers
-        ? 'Hide blockers note'
-        : '+ Add blockers note';
+        ? 'Hide blockers'
+        : '+ Blockers';
     }
   }
 
@@ -651,7 +665,7 @@
     if (!submitBtn) return;
     clearInterval(cooldownTimer);
     cooldownRemaining = Math.max(1, seconds);
-    const defaultLabel = 'Post Status Report';
+    const defaultLabel = 'Post Report';
     submitBtn.disabled = true;
     submitBtn.textContent = `Posted (${cooldownRemaining}s)`;
     cooldownTimer = setInterval(() => {
@@ -670,6 +684,13 @@
   tabBtns.forEach(btn => {
     btn.addEventListener('click', () => {
       setActiveTab(btn.dataset.dashTab || 'overview', true);
+    });
+  });
+
+  // Quick-jump triggers from Overview's Recent Team Updates card
+  document.querySelectorAll('[data-open-team-feed]').forEach(trigger => {
+    trigger.addEventListener('click', () => {
+      setActiveTab('feed', true);
     });
   });
 

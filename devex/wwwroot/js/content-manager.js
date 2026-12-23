@@ -343,7 +343,7 @@
       btn.type = 'button';
       const top = el('div', 'dx-cm-card-head');
       top.appendChild(el('span', `dx-badge dx-badge--${tpl.difficultyLevel}`, formatDiffLabel(tpl.difficultyLevel)));
-      top.appendChild(el('span', 'dx-mono dx-cm-acc-meta', `${tpl.starterFiles.length} files`));
+      top.appendChild(el('span', 'dx-num dx-cm-acc-meta', `${tpl.starterFiles.length} files`));
       btn.appendChild(top);
       btn.appendChild(el('strong', '', tpl.name));
       btn.appendChild(el('span', '', tpl.summary));
@@ -382,7 +382,7 @@
       const tdMain = el('td');
       const cell = el('div', 'dx-adm-user-cell');
       cell.appendChild(el('span', 'dx-adm-user-name', s.title));
-      cell.appendChild(el('span', 'dx-adm-user-sub dx-mono', `${s.code} · +${s.xpReward} XP`));
+      cell.appendChild(el('span', 'dx-adm-user-sub dx-num', `${s.code} · +${s.xpReward} XP`));
       tdMain.appendChild(cell);
 
       const tdDiff = el('td');
@@ -391,7 +391,7 @@
       const tdStatus = el('td');
       tdStatus.appendChild(el('span', `dx-adm-tag dx-adm-tag--${s.contentStatus}`, formatStatusLabel(s.contentStatus)));
 
-      const tdTests = el('td', 'dx-mono', `${s.testCaseCount}`);
+      const tdTests = el('td', 'dx-num dx-adm-date', `${s.testCaseCount}`);
 
       const tdAct = el('td');
       const actions = el('div', 'dx-adm-row-actions');
@@ -779,7 +779,7 @@
 
       const left = el('div', 'dx-cm-acc-left');
       left.innerHTML = CHEVRON_SVG;
-      const idTag = el('span', 'dx-cm-pill-mini dx-cm-pill-mini--entry dx-mono', req.id || `FR-${String(idx + 1).padStart(2, '0')}`);
+      const idTag = el('span', 'dx-cm-pill-mini dx-cm-pill-mini--entry dx-id', req.id || `FR-${String(idx + 1).padStart(2, '0')}`);
       const titleSpan = el('span', 'dx-cm-acc-title', req.title || 'Untitled requirement');
       const acMeta = el('span', 'dx-cm-acc-meta', `${(req.acceptanceCriteria || []).length} criteria`);
       left.append(idTag, titleSpan, acMeta);
@@ -797,7 +797,7 @@
 
       const idWrap = el('div');
       idWrap.appendChild(el('label', 'dx-lbl', 'Requirement ID'));
-      const idIn = el('input', 'dx-in dx-mono');
+      const idIn = el('input', 'dx-in dx-num');
       idIn.value = req.id || `FR-${String(idx + 1).padStart(2, '0')}`;
       idIn.addEventListener('input', () => { req.id = idIn.value; idTag.textContent = idIn.value || 'FR'; });
       idWrap.appendChild(idIn);
@@ -857,9 +857,9 @@
 
       const left = el('div', 'dx-cm-acc-left');
       left.innerHTML = CHEVRON_SVG;
-      const idTag = el('span', 'dx-cm-pill-mini dx-cm-pill-mini--ro dx-mono', t.id || `TASK-${idx + 1}`);
+      const idTag = el('span', 'dx-cm-pill-mini dx-cm-pill-mini--ro dx-id', t.id || `TASK-${idx + 1}`);
       const titleSpan = el('span', 'dx-cm-acc-title', t.title || 'Untitled task');
-      const hrsMeta = el('span', 'dx-cm-acc-meta dx-mono', `${t.deadlineOffsetHours || 4}h`);
+      const hrsMeta = el('span', 'dx-cm-acc-meta dx-num', `${t.deadlineOffsetHours || 4}h`);
       left.append(idTag, titleSpan, hrsMeta);
 
       const right = el('div', 'dx-adm-row-actions');
@@ -875,7 +875,7 @@
 
       const idWrap = el('div');
       idWrap.appendChild(el('label', 'dx-lbl', 'Task ID'));
-      const idIn = el('input', 'dx-in dx-mono');
+      const idIn = el('input', 'dx-in dx-num');
       idIn.value = t.id || `TASK-${idx + 1}`;
       idIn.addEventListener('input', () => { t.id = idIn.value; idTag.textContent = idIn.value || 'TASK'; });
       idWrap.appendChild(idIn);
@@ -890,7 +890,7 @@
 
       const hrsWrap = el('div');
       hrsWrap.appendChild(el('label', 'dx-lbl', 'Deadline offset (hours)'));
-      const hrsIn = el('input', 'dx-in dx-mono');
+      const hrsIn = el('input', 'dx-in dx-num');
       hrsIn.type = 'number'; hrsIn.min = '1'; hrsIn.max = '168';
       hrsIn.value = String(t.deadlineOffsetHours || 4);
       hrsIn.addEventListener('input', () => { t.deadlineOffsetHours = Number(hrsIn.value) || 4; hrsMeta.textContent = `${t.deadlineOffsetHours}h`; });
@@ -950,7 +950,7 @@
       const modePill = el('span', `dx-cm-pill-mini ${f.isReadOnly ? 'dx-cm-pill-mini--ro' : 'dx-cm-pill-mini--edit'}`, f.isReadOnly ? 'Read-only' : 'Editable');
       const entryPill = el('span', 'dx-cm-pill-mini dx-cm-pill-mini--entry', 'Entry');
       entryPill.hidden = !f.isEntryPoint;
-      const metaSpan = el('span', 'dx-cm-acc-meta dx-mono', `${countLines(f.content)} lines · ${formatKb(byteLen(f.content))}`);
+      const metaSpan = el('span', 'dx-cm-acc-meta dx-num', `${countLines(f.content)} lines · ${formatKb(byteLen(f.content))}`);
       left.append(pathSpan, modePill, entryPill, metaSpan);
 
       const right = el('div', 'dx-adm-row-actions');
@@ -1430,7 +1430,7 @@
     (r.issues || []).forEach(issue => {
       const cls = issue.severity === 'error' ? 'dx-cm-issue--error' : 'dx-cm-issue--warning';
       const li = el('li', `dx-cm-issue ${cls}`);
-      li.appendChild(el('strong', 'dx-mono', `[${issue.code}]`));
+      li.appendChild(el('strong', 'dx-id', `[${issue.code}]`));
       li.appendChild(document.createTextNode(issue.message));
       list.appendChild(li);
     });
@@ -1449,7 +1449,7 @@
         tr.tests.forEach(t => {
           const row = el('div', 'dx-cm-test-row');
           row.appendChild(el('span', `dx-adm-tag ${t.passed ? 'dx-adm-tag--active' : 'dx-adm-tag--deactivated'}`, t.passed ? 'PASS' : 'FAIL'));
-          row.appendChild(el('strong', 'dx-mono', t.id));
+          row.appendChild(el('strong', 'dx-id', t.id));
           const txt = el('span', '', t.name + (t.message ? ` — ${t.message}` : ''));
           row.appendChild(txt);
           resultsWrap.appendChild(row);

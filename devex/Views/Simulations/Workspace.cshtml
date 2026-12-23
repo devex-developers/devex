@@ -57,7 +57,7 @@
             </a>
 
             <h1 class="dx-ws-title" title="@Model.Scenario.Title">@Model.Scenario.Title</h1>
-            <span class="dx-mono dx-ws-ticket">@Model.Scenario.TeamContext.TicketId</span>
+            <span class="dx-id dx-ws-ticket">@Model.Scenario.TeamContext.TicketId</span>
             <span class="dx-ws-diff dx-ws-diff--@Model.Scenario.DifficultyLevel">@diffLabel</span>
         </div>
 
@@ -637,7 +637,7 @@
             <div class="dx-ws-board-head-info">
                 <div class="dx-ws-board-head-row">
                     <h2 class="dx-ws-board-title">Task Board</h2>
-                    <span class="dx-mono dx-ws-board-ticket">@Model.Scenario.TeamContext.TicketId</span>
+                    <span class="dx-id dx-ws-board-ticket">@Model.Scenario.TeamContext.TicketId</span>
                 </div>
                 <span class="dx-ws-board-sub" id="ws-board-sub" role="status" aria-live="polite">
                     @(Model.TaskProgress is not null

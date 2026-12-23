@@ -25,6 +25,9 @@
   const evalBody = document.getElementById('dr-eval-body');
 
   const codePanel = document.getElementById('dr-code-panel');
+  const codeDetailsEl = document.getElementById('dr-code-details');
+  const codeToggleLblEl = document.getElementById('dr-code-toggle-lbl');
+  const codeFileCountEl = document.getElementById('dr-code-file-count');
   const codeTabsEl = document.getElementById('dr-code-tabs');
   const codeSurfaceEl = document.getElementById('dr-code-surface');
   const copyCodeBtn = document.getElementById('dr-copy-code-btn');
@@ -125,7 +128,7 @@
     left.appendChild(h('h2', 'dx-h2', 'Evaluation'));
     head.appendChild(left);
 
-    const timings = h('div', 'dx-dr-timings dx-mono');
+    const timings = h('div', 'dx-dr-timings dx-num');
     timings.appendChild(h('span', '', `${attempt.compileMs || 0} ms build`));
     timings.appendChild(h('span', '', '·'));
     timings.appendChild(h('span', '', `${attempt.executionMs || 0} ms run`));
@@ -160,7 +163,7 @@
         li.appendChild(top);
 
         const pts = h('p', 'dx-dr-crit-pts');
-        pts.appendChild(h('b', 'dx-mono', String(c.earnedPoints)));
+        pts.appendChild(h('b', 'dx-num', String(c.earnedPoints)));
         pts.appendChild(h('span', '', `/ ${c.maxPoints} pts`));
         li.appendChild(pts);
 
@@ -186,7 +189,7 @@
       const sec = h('div', 'dx-dr-subsec');
       const shead = h('div', 'dx-dr-subsec-head');
       shead.appendChild(h('h3', 'dx-dr-subsec-title', 'Test Results'));
-      shead.appendChild(h('span', 'dx-mono dx-dash-pill-count', `${passed.length} / ${tests.length} passed`));
+      shead.appendChild(h('span', 'dx-num dx-dash-pill-count', `${passed.length} / ${tests.length} passed`));
       sec.appendChild(shead);
 
       if (failed.length > 0) {
@@ -218,7 +221,7 @@
       const sec = h('div', 'dx-dr-subsec');
       const shead = h('div', 'dx-dr-subsec-head');
       shead.appendChild(h('h3', 'dx-dr-subsec-title', 'Compiler Diagnostics'));
-      shead.appendChild(h('span', 'dx-mono dx-dash-pill-count', String(diagnostics.length)));
+      shead.appendChild(h('span', 'dx-num dx-dash-pill-count', String(diagnostics.length)));
       sec.appendChild(shead);
 
       const ul = h('ul', 'dx-dr-test-list');
@@ -242,7 +245,7 @@
       const sec = h('div', 'dx-dr-subsec');
       const shead = h('div', 'dx-dr-subsec-head');
       shead.appendChild(h('h3', 'dx-dr-subsec-title', 'Code Quality & Linting'));
-      shead.appendChild(h('span', 'dx-mono dx-dash-pill-count', String(quality.length)));
+      shead.appendChild(h('span', 'dx-num dx-dash-pill-count', String(quality.length)));
       sec.appendChild(shead);
 
       const ul = h('ul', 'dx-dr-test-list');
@@ -306,6 +309,10 @@
   function renderCodeSnapshot(attempt) {
     if (!codeTabsEl || !codeSurfaceEl || !attempt) return;
     const files = Array.isArray(attempt.codeSnapshot) ? attempt.codeSnapshot : [];
+
+    if (codeFileCountEl) {
+      codeFileCountEl.textContent = `${files.length} ${files.length === 1 ? 'file' : 'files'}`;
+    }
 
     codeTabsEl.textContent = '';
     files.forEach((file, idx) => {
@@ -470,6 +477,13 @@
   }
 
   localizeTimestamps();
+
+  // Wire collapsible Submitted Code summary label toggle
+  if (codeDetailsEl && codeToggleLblEl) {
+    codeDetailsEl.addEventListener('toggle', () => {
+      codeToggleLblEl.textContent = codeDetailsEl.open ? 'Hide code' : 'Show code';
+    });
+  }
 
   // Wire initial details toggle text updates for server-rendered details
   document.querySelectorAll('#dr-eval-body .dx-dr-details').forEach(det => {

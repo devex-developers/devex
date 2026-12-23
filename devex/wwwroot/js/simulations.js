@@ -63,6 +63,7 @@
   const briefBody = document.getElementById('brief-body');
   const briefReward = document.getElementById('brief-reward');
   const briefDropBtn = document.getElementById('brief-drop-btn');
+  const briefPauseBtn = document.getElementById('brief-pause-btn');
   const briefBoardBtn = document.getElementById('brief-board-btn');
   const briefWorkspaceBtn = document.getElementById('brief-workspace-btn');
   const briefPrimaryBtn = document.getElementById('brief-primary-btn');
@@ -310,7 +311,7 @@
     const tVal = el('span', 'dx-context-v');
     tVal.appendChild(el('strong', null, s.teamContext.squadName));
     tVal.appendChild(el('span', 'dx-dot', '·'));
-    tVal.appendChild(el('span', 'dx-mono dx-ticket-pill', s.teamContext.ticketId));
+    tVal.appendChild(el('span', 'dx-id dx-ticket-pill', s.teamContext.ticketId));
     tRow.appendChild(tVal);
     strip.appendChild(tRow);
 
@@ -330,58 +331,75 @@
 
     const foot = el('div', 'dx-card-foot');
 
-    const actions = el('div', 'dx-card-actions');
     if (canEnroll && status === 'active') {
-      const pauseBtn = el('button', 'dx-btn-outline dx-btn--sm dx-btn-state-pause', 'Pause');
+      const sec = el('div', 'dx-card-actions-sec');
+      const briefBtn = el('button', 'dx-btn-brief-ghost', 'Brief');
+      briefBtn.type = 'button';
+      briefBtn.dataset.viewBrief = s.code;
+      sec.appendChild(briefBtn);
+
+      const boardLink = el('a', 'dx-btn-brief-ghost', 'Board');
+      boardLink.href = `/simulations/${encodeURIComponent(s.code)}/board`;
+      sec.appendChild(boardLink);
+
+      const pri = el('div', 'dx-card-actions-pri');
+      const pauseBtn = el('button', 'dx-btn-outline dx-btn--sm dx-btn-state-pause');
       pauseBtn.type = 'button';
       pauseBtn.dataset.enrollmentAction = 'pause';
       pauseBtn.dataset.code = s.code;
-      actions.appendChild(pauseBtn);
-
-      const briefBtn = el('button', 'dx-btn-brief-ghost', 'Brief');
-      briefBtn.type = 'button';
-      briefBtn.dataset.viewBrief = s.code;
-      actions.appendChild(briefBtn);
-
-      const boardLink = el('a', 'dx-btn-brief-ghost', 'Board');
-      boardLink.href = `/simulations/${encodeURIComponent(s.code)}/board`;
-      actions.appendChild(boardLink);
+      pauseBtn.innerHTML = '<svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>Pause';
+      pri.appendChild(pauseBtn);
 
       const ideLink = el('a', 'dx-btn-workspace', 'Continue Coding');
       ideLink.href = `/simulations/${encodeURIComponent(s.code)}/workspace`;
-      actions.appendChild(ideLink);
-    } else if (canEnroll && status === 'paused') {
-      const resumeBtn = el('button', 'dx-btn dx-btn--sm dx-btn-state-resume', 'Resume');
-      resumeBtn.type = 'button';
-      resumeBtn.dataset.enrollmentAction = 'resume';
-      resumeBtn.dataset.code = s.code;
-      actions.appendChild(resumeBtn);
+      pri.appendChild(ideLink);
 
+      foot.appendChild(sec);
+      foot.appendChild(pri);
+    } else if (canEnroll && status === 'paused') {
+      const sec = el('div', 'dx-card-actions-sec');
       const briefBtn = el('button', 'dx-btn-brief-ghost', 'Brief');
       briefBtn.type = 'button';
       briefBtn.dataset.viewBrief = s.code;
-      actions.appendChild(briefBtn);
+      sec.appendChild(briefBtn);
 
       const boardLink = el('a', 'dx-btn-brief-ghost', 'Board');
       boardLink.href = `/simulations/${encodeURIComponent(s.code)}/board`;
-      actions.appendChild(boardLink);
+      sec.appendChild(boardLink);
+
+      const pri = el('div', 'dx-card-actions-pri');
+      const resumeBtn = el('button', 'dx-btn dx-btn--sm dx-btn-state-resume');
+      resumeBtn.type = 'button';
+      resumeBtn.dataset.enrollmentAction = 'resume';
+      resumeBtn.dataset.code = s.code;
+      resumeBtn.innerHTML = '<svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2.5 1.7a.75.75 0 0 1 1.13-.65l6.8 4.3a.75.75 0 0 1 0 1.3l-6.8 4.3A.75.75 0 0 1 2.5 10.3V1.7z"/></svg>Resume';
+      pri.appendChild(resumeBtn);
+
+      foot.appendChild(sec);
+      foot.appendChild(pri);
     } else if (canEnroll && status === 'completed') {
+      const sec = el('div', 'dx-card-actions-sec');
       const boardLink = el('a', 'dx-btn-brief-ghost', 'Board');
       boardLink.href = `/simulations/${encodeURIComponent(s.code)}/board`;
-      actions.appendChild(boardLink);
+      sec.appendChild(boardLink);
 
+      const pri = el('div', 'dx-card-actions-pri');
       const viewBtn = el('button', 'dx-btn dx-btn--sm dx-btn-mission', 'Review');
       viewBtn.type = 'button';
       viewBtn.dataset.viewBrief = s.code;
-      actions.appendChild(viewBtn);
+      pri.appendChild(viewBtn);
+
+      foot.appendChild(sec);
+      foot.appendChild(pri);
     } else {
+      const pri = el('div', 'dx-card-actions-pri dx-card-actions-pri--solo');
       const viewBtn = el('button', 'dx-btn dx-btn--sm dx-btn-mission', !canEnroll ? 'Preview' : 'Start Simulation');
       viewBtn.type = 'button';
       viewBtn.dataset.viewBrief = s.code;
-      actions.appendChild(viewBtn);
+      pri.appendChild(viewBtn);
+      foot.appendChild(pri);
     }
 
-    foot.appendChild(actions);
     content.appendChild(foot);
     article.appendChild(content);
     return article;
@@ -435,18 +453,28 @@
     emptyEl.hidden = scenarios.length > 0;
   }
 
+  function getPerView() {
+    if (window.innerWidth <= 1020) return 1;
+    const width = (carouselViewport && carouselViewport.clientWidth)
+      || (gridEl && gridEl.clientWidth)
+      || window.innerWidth;
+    if (width < 760) return 1;
+    if (width >= 1320) return 3;
+    return 2;
+  }
+
   function getCarouselStep() {
     const first = gridEl.querySelector('.dx-scenario-card:not([hidden])');
     if (!first) return gridEl.clientWidth;
     const gap = parseFloat(getComputedStyle(gridEl).gap) || 24;
-    const perView = window.innerWidth <= 1020 ? 1 : 2;
+    const perView = getPerView();
     return (first.offsetWidth + gap) * perView;
   }
 
   function updateCarouselControls() {
     if (!carouselNav || !carouselDots || !carouselPrev || !carouselNext) return;
     const cards = gridEl.querySelectorAll('.dx-scenario-card:not([hidden])').length;
-    const perView = window.innerWidth <= 1020 ? 1 : 2;
+    const perView = getPerView();
     const pages = Math.max(1, Math.ceil(cards / perView));
 
     if (carouselHead) carouselHead.hidden = cards === 0;
@@ -461,13 +489,31 @@
     }
 
     const step = getCarouselStep();
-    const activePage = step > 0 ? Math.min(pages - 1, Math.round(gridEl.scrollLeft / step)) : 0;
+    const firstCard = gridEl.querySelector('.dx-scenario-card:not([hidden])');
+    const gap = parseFloat(getComputedStyle(gridEl).gap) || 24;
+    const cardStep = firstCard ? firstCard.offsetWidth + gap : 0;
+
+    let activePage = 0;
+    if (pages > 1 && maxScroll > 0) {
+      if (!hasPrev) {
+        activePage = 0;
+      } else if (!hasNext) {
+        activePage = pages - 1;
+      } else if (pages === 2) {
+        activePage = gridEl.scrollLeft >= maxScroll / 2 ? 1 : 0;
+      } else if (step > 0) {
+        activePage = Math.min(pages - 2, Math.max(1, Math.round(gridEl.scrollLeft / step)));
+      }
+    }
 
     if (carouselRange) {
       if (cards === 0) {
         carouselRange.textContent = '';
       } else {
-        const start = activePage * perView + 1;
+        const firstVisibleIdx = cardStep > 0
+          ? Math.min(Math.max(0, cards - perView), Math.round(gridEl.scrollLeft / cardStep))
+          : activePage * perView;
+        const start = firstVisibleIdx + 1;
         const end = Math.min(cards, start + perView - 1);
         carouselRange.textContent = start === end
           ? `Showing ${start} of ${cards}`
@@ -490,7 +536,11 @@
         dot.setAttribute('role', 'tab');
         dot.setAttribute('aria-label', `Page ${i + 1}`);
         dot.addEventListener('click', () => {
-          gridEl.scrollTo({ left: i * getCarouselStep(), behavior: 'smooth' });
+          const currentMax = Math.max(0, gridEl.scrollWidth - gridEl.clientWidth);
+          const targetLeft = i === pages - 1
+            ? currentMax
+            : Math.min(currentMax, i * getCarouselStep());
+          gridEl.scrollTo({ left: targetLeft, behavior: 'smooth' });
         });
         carouselDots.appendChild(dot);
       }
@@ -537,14 +587,17 @@
       briefStateBanner.classList.add(`dx-enrollment-banner--${status}`);
 
       const stateTitle = status === 'active'
-        ? (enrollment.resumedAt ? 'Simulation Resumed & Active' : 'Simulation Active')
+        ? (enrollment.resumedAt ? 'Active · Resumed' : 'Active')
         : status === 'paused'
-          ? 'Simulation Paused'
-          : 'Simulation Completed';
+          ? 'Paused'
+          : 'Completed';
 
-      briefStateBanner.appendChild(el('strong', null, stateTitle));
+      const statusGroup = el('span', 'dx-enr-status');
+      statusGroup.appendChild(el('span', `dx-enr-dot dx-enr-dot--${status}`));
+      statusGroup.appendChild(el('strong', null, stateTitle));
+      briefStateBanner.appendChild(statusGroup);
 
-      const metaSpan = el('span', 'dx-enrollment-banner-meta');
+      const metaSpan = el('span', 'dx-num dx-enrollment-banner-meta');
       const staticPrefix = [];
       if (status === 'active') {
         if (enrollment.resumedAt) {
@@ -594,7 +647,10 @@
     } else if (!canEnroll) {
       briefStateBanner.hidden = false;
       briefStateBanner.classList.add('dx-enrollment-banner--info');
-      briefStateBanner.appendChild(el('strong', null, 'Learner-only enrollment'));
+      const statusGroup = el('span', 'dx-enr-status');
+      statusGroup.appendChild(el('span', 'dx-enr-dot dx-enr-dot--info'));
+      statusGroup.appendChild(el('strong', null, 'Learner-only enrollment'));
+      briefStateBanner.appendChild(statusGroup);
       briefStateBanner.appendChild(el('span', 'dx-enrollment-banner-meta', 'Administrators and content creators can preview scenarios but do not enroll in learner simulations.'));
     } else {
       briefStateBanner.hidden = true;
@@ -602,10 +658,20 @@
 
     briefPrimaryBtn.classList.remove('is-enrolled-active', 'is-enrolled-paused');
 
+    const isEnrolledLifecycle = canEnroll && (status === 'active' || status === 'paused');
+    if (briefReward) {
+      briefReward.hidden = isEnrolledLifecycle;
+    }
+
     if (briefDropBtn) {
-      const canDrop = canEnroll && (status === 'active' || status === 'paused');
-      briefDropBtn.hidden = !canDrop;
-      briefDropBtn.disabled = !canDrop;
+      briefDropBtn.hidden = !isEnrolledLifecycle;
+      briefDropBtn.disabled = !isEnrolledLifecycle;
+    }
+
+    if (briefPauseBtn) {
+      const canPause = canEnroll && status === 'active';
+      briefPauseBtn.hidden = !canPause;
+      briefPauseBtn.disabled = !canPause;
     }
 
     if (briefBoardBtn) {
@@ -632,24 +698,20 @@
       return;
     }
 
-    briefPrimaryBtn.hidden = false;
     briefPrimaryBtn.className = 'dx-spec-btn dx-spec-btn--primary';
 
-    if (status === 'active') {
-      briefPrimaryBtn.className = 'dx-spec-btn dx-spec-btn--secondary';
-      briefPrimaryBtn.textContent = 'Pause';
-      briefPrimaryBtn.disabled = false;
-      briefPrimaryBtn.dataset.action = 'pause';
+    if (status === 'active' || status === 'completed') {
+      briefPrimaryBtn.hidden = true;
+      briefPrimaryBtn.disabled = true;
+      briefPrimaryBtn.dataset.action = '';
     } else if (status === 'paused') {
+      briefPrimaryBtn.hidden = false;
       briefPrimaryBtn.textContent = 'Resume Simulation';
       briefPrimaryBtn.disabled = false;
       briefPrimaryBtn.dataset.action = 'resume';
       briefPrimaryBtn.classList.add('is-enrolled-active');
-    } else if (status === 'completed') {
-      briefPrimaryBtn.hidden = true;
-      briefPrimaryBtn.disabled = true;
-      briefPrimaryBtn.dataset.action = '';
     } else {
+      briefPrimaryBtn.hidden = false;
       briefPrimaryBtn.textContent = 'Start Simulation →';
       briefPrimaryBtn.disabled = false;
       briefPrimaryBtn.dataset.action = 'enroll';
@@ -768,6 +830,7 @@
     if (briefReward) briefReward.textContent = '';
     if (briefStateBanner) briefStateBanner.hidden = true;
     if (briefDropBtn) briefDropBtn.hidden = true;
+    if (briefPauseBtn) briefPauseBtn.hidden = true;
     if (briefBoardBtn) briefBoardBtn.hidden = true;
     if (briefWorkspaceBtn) briefWorkspaceBtn.hidden = true;
     if (briefPrimaryBtn) {
@@ -794,10 +857,10 @@
 
     briefBadges.innerHTML = '';
     if (s.teamContext && s.teamContext.ticketId) {
-      briefBadges.appendChild(el('span', 'dx-mono dx-spec-ticket', s.teamContext.ticketId));
+      briefBadges.appendChild(el('span', 'dx-id dx-spec-ticket', s.teamContext.ticketId));
     }
     if (s.code) {
-      briefBadges.appendChild(el('span', 'dx-mono dx-spec-code', s.code));
+      briefBadges.appendChild(el('span', 'dx-id dx-spec-code', s.code));
     }
     briefBadges.appendChild(createDifficultyBadge(s.difficultyLevel));
 
@@ -817,14 +880,20 @@
     metaBlock.appendChild(el('h3', 'dx-spec-label', 'Parameters'));
     const kvList = el('dl', 'dx-spec-kv');
     const kvRows = [
-      ['Difficulty', formatDifficulty(s.difficultyLevel)],
-      ['Est. Time', `${s.estimatedMinutes} min`],
-      ['Reward', `+${s.xpReward} XP`]
+      ['Difficulty', formatDifficulty(s.difficultyLevel), ''],
+      ['Est. Time', `${s.estimatedMinutes} min`, ''],
+      ['Reward', `+${s.xpReward} XP`, 'dx-spec-kv-xp']
     ];
-    kvRows.forEach(([k, v]) => {
+    kvRows.forEach(([k, v, extraCls]) => {
       const row = el('div', 'dx-spec-kv-row');
       row.appendChild(el('dt', null, k));
-      row.appendChild(el('dd', 'dx-mono', v));
+      const dd = el('dd', 'dx-num');
+      if (extraCls) {
+        dd.appendChild(el('span', extraCls, v));
+      } else {
+        dd.textContent = v;
+      }
+      row.appendChild(dd);
       kvList.appendChild(row);
     });
     metaBlock.appendChild(kvList);
@@ -863,13 +932,16 @@
       const fileList = el('ul', 'dx-spec-file-list');
       s.starterFiles.forEach(f => {
         const row = el('li', 'dx-spec-file-item');
+        const lead = el('span', 'dx-spec-file-lead');
+        lead.innerHTML = '<svg class="dx-spec-file-ico" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 2.5h5.2L12.5 5.8v7.7a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M9 2.5V6h3.5" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
         const pathEl = el('span', 'dx-mono dx-spec-file-path', f.virtualPath || '');
         pathEl.title = f.virtualPath || '';
-        row.appendChild(pathEl);
+        lead.appendChild(pathEl);
+        row.appendChild(lead);
         if (f.isReadOnly) {
-          row.appendChild(el('span', 'dx-mono dx-spec-file-tag', 'READ-ONLY'));
+          row.appendChild(el('span', 'dx-id dx-spec-file-tag', 'READ-ONLY'));
         } else if (f.isEntryPoint) {
-          row.appendChild(el('span', 'dx-mono dx-spec-file-tag dx-spec-file-tag--entry', 'ENTRY'));
+          row.appendChild(el('span', 'dx-id dx-spec-file-tag dx-spec-file-tag--entry', 'ENTRY'));
         }
         fileList.appendChild(row);
       });
@@ -882,21 +954,52 @@
     // Right Main Pane: Overview, Functional Requirements, Constraints
     const main = el('div', 'dx-spec-main');
     const brief = s.projectBrief || {};
+    const reqs = Array.isArray(brief.functionalRequirements) ? brief.functionalRequirements : [];
+    const rawConstraints = Array.isArray(brief.constraints) ? brief.constraints : [];
+
+    function appendFormattedText(container, text) {
+      const raw = String(text || '');
+      const regex = /`([^`]+)`/g;
+      let lastIndex = 0;
+      let match;
+      while ((match = regex.exec(raw)) !== null) {
+        if (match.index > lastIndex) {
+          container.appendChild(document.createTextNode(raw.slice(lastIndex, match.index)));
+        }
+        container.appendChild(el('code', 'dx-spec-inline-code', match[1]));
+        lastIndex = regex.lastIndex;
+      }
+      if (lastIndex < raw.length) {
+        container.appendChild(document.createTextNode(raw.slice(lastIndex)));
+      }
+    }
 
     const ovSec = el('section', 'dx-spec-section');
-    ovSec.appendChild(el('h3', 'dx-spec-label', 'Overview'));
+    const ovHead = el('div', 'dx-spec-section-head');
+    ovHead.appendChild(el('h3', 'dx-spec-label', 'Mission Overview'));
+    ovSec.appendChild(ovHead);
+
     if (brief.overview) {
-      ovSec.appendChild(el('p', 'dx-spec-overview', brief.overview));
+      const ovP = el('p', 'dx-spec-overview');
+      appendFormattedText(ovP, brief.overview);
+      ovSec.appendChild(ovP);
     } else {
       ovSec.appendChild(el('p', 'dx-spec-empty', 'No overview provided.'));
     }
+
+    const skills = Array.isArray(s.requiredSkills) ? s.requiredSkills : [];
+    if (skills.length > 0) {
+      const skillsRow = el('div', 'dx-spec-skills-row');
+      skillsRow.appendChild(el('span', 'dx-spec-skills-lbl', 'Focus'));
+      skills.forEach(sk => skillsRow.appendChild(el('span', 'dx-spec-skill-chip', sk)));
+      ovSec.appendChild(skillsRow);
+    }
     main.appendChild(ovSec);
 
-    const reqs = Array.isArray(brief.functionalRequirements) ? brief.functionalRequirements : [];
     const reqSec = el('section', 'dx-spec-section');
     const reqHead = el('div', 'dx-spec-section-head');
     reqHead.appendChild(el('h3', 'dx-spec-label', 'Functional Requirements'));
-    reqHead.appendChild(el('span', 'dx-mono dx-spec-count', String(reqs.length)));
+    reqHead.appendChild(el('span', 'dx-num dx-spec-count', String(reqs.length)));
     reqSec.appendChild(reqHead);
 
     if (reqs.length > 0) {
@@ -904,17 +1007,23 @@
       reqs.forEach((req, idx) => {
         const row = el('div', 'dx-spec-req-row');
         const idGutter = el('div', 'dx-spec-req-gutter');
-        idGutter.appendChild(el('span', 'dx-mono dx-spec-req-id', req.id || `FR-${String(idx + 1).padStart(2, '0')}`));
+        idGutter.appendChild(el('span', 'dx-id dx-spec-req-id', req.id || `FR-${String(idx + 1).padStart(2, '0')}`));
         row.appendChild(idGutter);
 
         const content = el('div', 'dx-spec-req-content');
         content.appendChild(el('h4', 'dx-spec-req-title', req.title || 'Requirement'));
         if (req.description) {
-          content.appendChild(el('p', 'dx-spec-req-desc', req.description));
+          const descP = el('p', 'dx-spec-req-desc');
+          appendFormattedText(descP, req.description);
+          content.appendChild(descP);
         }
         if (Array.isArray(req.acceptanceCriteria) && req.acceptanceCriteria.length > 0) {
           const ul = el('ul', 'dx-spec-ac-list');
-          req.acceptanceCriteria.forEach(ac => ul.appendChild(el('li', null, ac)));
+          req.acceptanceCriteria.forEach(ac => {
+            const li = el('li');
+            appendFormattedText(li, ac);
+            ul.appendChild(li);
+          });
           content.appendChild(ul);
         }
         row.appendChild(content);
@@ -926,11 +1035,10 @@
     }
     main.appendChild(reqSec);
 
-    const rawConstraints = Array.isArray(brief.constraints) ? brief.constraints : [];
     const conSec = el('section', 'dx-spec-section');
     const conHead = el('div', 'dx-spec-section-head');
     conHead.appendChild(el('h3', 'dx-spec-label', 'Constraints'));
-    conHead.appendChild(el('span', 'dx-mono dx-spec-count', String(rawConstraints.length)));
+    conHead.appendChild(el('span', 'dx-num dx-spec-count', String(rawConstraints.length)));
     conSec.appendChild(conHead);
 
     if (rawConstraints.length > 0) {
@@ -941,11 +1049,13 @@
         const item = el('li', `dx-spec-constraint-row${c.severity === 'hard' ? ' is-hard' : ''}`);
         const badges = el('div', 'dx-spec-constraint-badges');
         if (c.severity === 'hard') {
-          badges.appendChild(el('span', 'dx-mono dx-spec-badge dx-spec-badge--hard', 'HARD'));
+          badges.appendChild(el('span', 'dx-spec-badge dx-spec-badge--hard', 'HARD'));
         }
-        badges.appendChild(el('span', 'dx-mono dx-spec-badge dx-spec-badge--cat', c.category));
+        badges.appendChild(el('span', 'dx-spec-badge dx-spec-badge--cat', c.category));
         item.appendChild(badges);
-        item.appendChild(el('span', 'dx-spec-constraint-rule', c.rule));
+        const ruleSpan = el('span', 'dx-spec-constraint-rule');
+        appendFormattedText(ruleSpan, c.rule);
+        item.appendChild(ruleSpan);
         conList.appendChild(item);
       });
       conSec.appendChild(conList);
@@ -1091,6 +1201,13 @@
     briefDropBtn.addEventListener('click', () => {
       if (!currentModalScenario) return;
       runEnrollmentTransition('drop', currentModalScenario.code, briefDropBtn);
+    });
+  }
+
+  if (briefPauseBtn) {
+    briefPauseBtn.addEventListener('click', () => {
+      if (!currentModalScenario) return;
+      runEnrollmentTransition('pause', currentModalScenario.code, briefPauseBtn);
     });
   }
 

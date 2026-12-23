@@ -46,7 +46,8 @@
 
 .dx-board-eyebrow {
     margin-bottom: 0;
-    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.05em;
 }
 
 /* In-Hero Board Switcher Button & Popover Menu (0px extra vertical height) */

@@ -23,12 +23,7 @@
 <div class="dx-skills-page">
     <header class="dx-quest-hero dx-skills-hero">
         <div class="dx-pixel-strip" aria-hidden="true"></div>
-        <div class="dx-hero-sparkles" aria-hidden="true">
-            <span class="dx-sparkle s1">✦</span>
-            <span class="dx-sparkle s2">✦</span>
-            <span class="dx-sparkle s3">✦</span>
-            <span class="dx-sparkle s4">✦</span>
-        </div>
+        <partial name="_HeroSparkles" />
         <div class="dx-quest-hero-inner">
             <div class="dx-quest-hero-main">
                 <span class="dx-quest-eyebrow">Skill Analytics</span>
@@ -48,7 +43,7 @@
                     <div class="dx-player-meta">
                         <div class="dx-player-name-row">
                             <span class="dx-player-name">@Model.PlayerName</span>
-                            <span class="dx-player-lvl dx-mono">@(skills.HasData ? $"{skills.OverallScore}/100" : "-")</span>
+                            <span class="dx-player-lvl dx-num">@(skills.HasData ? $"{skills.OverallScore}/100" : "-")</span>
                         </div>
                         <span class="dx-player-role">@skills.OverallProficiency</span>
                         <div class="dx-xp-bar-wrap" title="Overall skill score">
@@ -71,11 +66,11 @@
         <div class="dx-ov-head">
             <div class="dx-ov-head-left">
                 <h2 class="dx-h2" id="core-skills-heading">Core Engineering Skills</h2>
-                <span class="dx-mono dx-dash-pill-count">@skills.OverallProficiency</span>
+                <span class="dx-dash-pill-count">@skills.OverallProficiency</span>
             </div>
             @if (skills.HasData)
             {
-                <span class="dx-mono dx-skills-overall-score">Overall @skills.OverallScore / 100</span>
+                <span class="dx-num dx-skills-overall-score">Overall @skills.OverallScore / 100</span>
             }
         </div>
 
@@ -91,7 +86,7 @@
                         <span class="dx-skill-tier dx-skill-tier--@toneClass">@metric.Proficiency</span>
                     </div>
                     <div class="dx-skill-score-row">
-                        <span class="dx-mono dx-skill-score">@(metric.DataPoints > 0 ? $"{metric.Score}" : "-")</span>
+                        <span class="dx-num dx-skill-score">@(metric.DataPoints > 0 ? $"{metric.Score}" : "-")</span>
                         <span class="dx-skill-score-cap">/ 100</span>
                     </div>
                     <div class="dx-skill-bar" role="progressbar" aria-valuenow="@metric.Score" aria-valuemin="0" aria-valuemax="100" aria-label="@metric.Label score">
@@ -110,7 +105,7 @@
             <div class="dx-ov-head">
                 <div class="dx-ov-head-left">
                     <h2 class="dx-h2" id="topic-skills-heading">Technical Skills Practiced</h2>
-                    <span class="dx-mono dx-dash-pill-count">@skills.TopicSkills.Count</span>
+                    <span class="dx-num dx-dash-pill-count">@skills.TopicSkills.Count</span>
                 </div>
             </div>
 
@@ -120,7 +115,7 @@
                     <div class="dx-topic-card">
                         <div class="dx-topic-card-top">
                             <strong class="dx-topic-card-name">@topic.SkillName</strong>
-                            <span class="dx-mono dx-topic-card-score">@(topic.AverageScore > 0 ? $"{topic.AverageScore}%" : "In progress")</span>
+                            <span class="dx-num dx-topic-card-score">@(topic.AverageScore > 0 ? $"{topic.AverageScore}%" : "In progress")</span>
                         </div>
                         <div class="dx-skill-bar" aria-hidden="true">
                             <i style="width: @(topic.AverageScore)%"></i>
@@ -139,7 +134,7 @@
         <div class="dx-ov-head">
             <div class="dx-ov-head-left">
                 <h2 class="dx-h2" id="certificates-heading">Completion Certificates</h2>
-                <span class="dx-mono dx-dash-pill-count">@completed.Count</span>
+                <span class="dx-num dx-dash-pill-count">@completed.Count</span>
             </div>
         </div>
 
@@ -168,12 +163,12 @@
                     <article class="dx-cert-list-row">
                         <div class="dx-cert-list-lead">
                             <div class="dx-res-score dx-res-score--pass" aria-label="Score @scoreVal out of 100">
-                                <span class="dx-mono dx-res-score-num">@scoreVal</span>
+                                <span class="dx-num dx-res-score-num">@scoreVal</span>
                                 <span class="dx-res-score-cap">/ 100</span>
                             </div>
                             <div class="dx-cert-list-info">
                                 <div class="dx-res-eyebrow">
-                                    <span class="dx-mono dx-dash-ticket">@sim.TicketId</span>
+                                    <span class="dx-id dx-dash-ticket">@sim.TicketId</span>
                                     <span class="dx-badge dx-badge--@sim.DifficultyLevel">@FormatDifficulty(sim.DifficultyLevel)</span>
                                     <span class="dx-xp-pill">+@sim.XpReward XP</span>
                                 </div>

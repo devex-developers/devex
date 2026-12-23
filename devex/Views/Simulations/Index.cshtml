@@ -27,12 +27,7 @@
 
 <header class="dx-quest-hero" data-can-enroll="@(Model.CanEnroll ? "true" : "false")">
     <div class="dx-pixel-strip" aria-hidden="true"></div>
-    <div class="dx-hero-sparkles" aria-hidden="true">
-        <span class="dx-sparkle s1">✦</span>
-        <span class="dx-sparkle s2">✦</span>
-        <span class="dx-sparkle s3">✦</span>
-        <span class="dx-sparkle s4">✦</span>
-    </div>
+    <partial name="_HeroSparkles" />
     <div class="dx-quest-hero-inner">
         <div class="dx-quest-hero-main">
             <h1 class="dx-h1">Simulations</h1>
@@ -230,7 +225,7 @@
                             <span class="dx-context-v">
                                 <strong>@s.TeamContext.SquadName</strong>
                                 <span class="dx-dot">·</span>
-                                <span class="dx-mono dx-ticket-pill">@s.TeamContext.TicketId</span>
+                                <span class="dx-id dx-ticket-pill">@s.TeamContext.TicketId</span>
                             </span>
                         </div>
                     </div>
@@ -244,34 +239,52 @@
                     </div>
 
                     <div class="dx-card-foot">
-                        <div class="dx-card-actions">
-                            @if (Model.CanEnroll && enrollmentStatus == "active")
-                            {
-                                <button type="button" class="dx-btn-outline dx-btn--sm dx-btn-state-pause" data-enrollment-action="pause" data-code="@s.Code">Pause</button>
+                        @if (Model.CanEnroll && enrollmentStatus == "active")
+                        {
+                            <div class="dx-card-actions-sec">
                                 <button type="button" class="dx-btn-brief-ghost" data-view-brief="@s.Code">Brief</button>
                                 <a class="dx-btn-brief-ghost" href="/simulations/@Uri.EscapeDataString(s.Code)/board">Board</a>
+                            </div>
+                            <div class="dx-card-actions-pri">
+                                <button type="button" class="dx-btn-outline dx-btn--sm dx-btn-state-pause" data-enrollment-action="pause" data-code="@s.Code">
+                                    <svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>
+                                    Pause
+                                </button>
                                 <a class="dx-btn-workspace" href="/simulations/@Uri.EscapeDataString(s.Code)/workspace">Continue Coding</a>
-                            }
-                            else if (Model.CanEnroll && enrollmentStatus == "paused")
-                            {
-                                <button type="button" class="dx-btn dx-btn--sm dx-btn-state-resume" data-enrollment-action="resume" data-code="@s.Code">Resume</button>
+                            </div>
+                        }
+                        else if (Model.CanEnroll && enrollmentStatus == "paused")
+                        {
+                            <div class="dx-card-actions-sec">
                                 <button type="button" class="dx-btn-brief-ghost" data-view-brief="@s.Code">Brief</button>
                                 <a class="dx-btn-brief-ghost" href="/simulations/@Uri.EscapeDataString(s.Code)/board">Board</a>
-                            }
-                            else if (Model.CanEnroll && enrollmentStatus == "completed")
-                            {
+                            </div>
+                            <div class="dx-card-actions-pri">
+                                <button type="button" class="dx-btn dx-btn--sm dx-btn-state-resume" data-enrollment-action="resume" data-code="@s.Code">
+                                    <svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2.5 1.7a.75.75 0 0 1 1.13-.65l6.8 4.3a.75.75 0 0 1 0 1.3l-6.8 4.3A.75.75 0 0 1 2.5 10.3V1.7z"/></svg>
+                                    Resume
+                                </button>
+                            </div>
+                        }
+                        else if (Model.CanEnroll && enrollmentStatus == "completed")
+                        {
+                            <div class="dx-card-actions-sec">
                                 <a class="dx-btn-brief-ghost" href="/simulations/@Uri.EscapeDataString(s.Code)/board">Board</a>
+                            </div>
+                            <div class="dx-card-actions-pri">
                                 <button type="button" class="dx-btn dx-btn--sm dx-btn-mission" data-view-brief="@s.Code">
                                     Review
                                 </button>
-                            }
-                            else
-                            {
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="dx-card-actions-pri dx-card-actions-pri--solo">
                                 <button type="button" class="dx-btn dx-btn--sm dx-btn-mission" data-view-brief="@s.Code">
                                     @(!Model.CanEnroll ? "Preview" : "Start Simulation")
                                 </button>
-                            }
-                        </div>
+                            </div>
+                        }
                     </div>
                 </div>
             </article>
@@ -284,7 +297,7 @@
             <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M10 3.5L5.5 8l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
         <div class="dx-carousel-dots" id="carousel-dots" role="tablist" aria-label="Quest pages"></div>
-        <span class="dx-carousel-page dx-mono" id="carousel-page" aria-live="polite"></span>
+        <span class="dx-carousel-page dx-num" id="carousel-page" aria-live="polite"></span>
         <button type="button" class="dx-carousel-btn" id="carousel-next" aria-label="Next quests">
             <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
@@ -313,11 +326,17 @@
     <div id="brief-state-banner" class="dx-enrollment-banner" hidden></div>
     <div id="brief-body" class="dx-spec-modal-body"></div>
     <footer class="dx-spec-modal-foot">
-        <span class="dx-mono dx-spec-reward" id="brief-reward"></span>
-        <div class="dx-dialog-actions" id="brief-actions">
+        <div class="dx-spec-foot-left">
+            <span class="dx-num dx-spec-reward" id="brief-reward"></span>
             <button type="button" class="dx-spec-btn dx-spec-btn--danger-ghost" id="brief-drop-btn" hidden>Drop</button>
-            <button type="button" class="dx-spec-btn dx-spec-btn--primary" id="brief-primary-btn">Start Simulation →</button>
+            <button type="button" class="dx-spec-btn dx-spec-btn--pause-ghost" id="brief-pause-btn" hidden>
+                <svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>
+                Pause
+            </button>
+        </div>
+        <div class="dx-dialog-actions" id="brief-actions">
             <a class="dx-spec-btn dx-spec-btn--secondary" id="brief-board-btn" href="#" hidden>Task Board</a>
+            <button type="button" class="dx-spec-btn dx-spec-btn--primary" id="brief-primary-btn">Start Simulation →</button>
             <a class="dx-spec-btn dx-spec-btn--primary" id="brief-workspace-btn" href="#" hidden>Open Workspace <span class="dx-arrow" aria-hidden="true">→</span></a>
         </div>
     </footer>
