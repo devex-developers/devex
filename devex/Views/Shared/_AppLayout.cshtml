@@ -78,6 +78,12 @@
                             </svg>
                             <span class="dx-nav-text">Simulations</span>
                         </a>
+                        <a class="dx-nav-link @(active == "skills" ? "is-active" : "")" href="/dashboard/skills" data-tooltip="Skills" aria-current="@(active == "skills" ? "page" : null)">
+                            <svg class="dx-nav-ico" width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                                <path d="M3.5 15.5V10.5M8 15.5V6.5M12.5 15.5V9M17 15.5V4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                            </svg>
+                            <span class="dx-nav-text">Skills</span>
+                        </a>
                     }
                     @if (isAdmin)
                     {

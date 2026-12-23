@@ -1,0 +1,133 @@
+/* Dedicated Skills & Certificates Page (DEVEX-90 / FR-34, FR-35) */
+
+.dx-skills-page {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding-bottom: 36px;
+}
+
+.dx-skills-hero {
+    margin-bottom: 0;
+}
+
+.dx-skills-hero .dx-hero-btn {
+    text-decoration: none !important;
+}
+
+.dx-skills-hero a.dx-hero-btn--primary {
+    color: var(--ink) !important;
+}
+
+.dx-skills-hero a.dx-hero-btn--ghost {
+    color: #FFFFFF !important;
+}
+
+.dx-skills-hud {
+    min-width: 300px;
+}
+
+.dx-skills-hud-foot {
+    justify-content: space-between;
+}
+
+.dx-skills-hud-chip {
+    font-size: 12px;
+    font-weight: 600;
+    color: #DCE8FF;
+}
+
+.dx-skills-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+/* Practiced Technical Topics Grid */
+.dx-topic-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.dx-topic-card {
+    background: #FFFFFF;
+    border: 1px solid #DDE3EF;
+    border-radius: 14px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-shadow: 0 1px 0 #E1E6F0, 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.dx-topic-card-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.dx-topic-card-name {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--ink);
+}
+
+.dx-topic-card-score {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--blue);
+    white-space: nowrap;
+}
+
+.dx-topic-card-meta {
+    font-size: 11.5px;
+    color: var(--muted);
+}
+
+/* Earned Certificates List */
+.dx-cert-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.dx-cert-list-row {
+    background: #FFFFFF;
+    border: 1px solid #DDE3EF;
+    border-radius: 16px;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    box-shadow: 0 1px 0 #E1E6F0, 0 4px 14px rgba(15, 23, 42, 0.04);
+}
+
+.dx-cert-list-lead {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+}
+
+.dx-cert-list-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+@media (max-width: 1120px) {
+    .dx-topic-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .dx-topic-grid {
+        grid-template-columns: 1fr;
+    }
+}

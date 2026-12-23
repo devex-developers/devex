@@ -124,4 +124,63 @@ public sealed class LearnerProgressApiController : ControllerBase
             return StatusCode(StatusCodes.Status500InternalServerError, new { error = "Failed to load attempt details." });
         }
     }
+
+    /// <summary>
+    /// GET /api/dashboard/skills
+    /// FR-34: Returns skill-based performance summaries (debugging, coding, requirements analysis).
+    /// </summary>
+    [HttpGet("skills")]
+    public async Task<IActionResult> GetSkills(CancellationToken ct)
+    {
+        if (!TryGetUserGuid(HttpContext, out var userId))
+        {
+            return Unauthorized(new { error = "Invalid authenticated user identifier." });
+        }
+
+        try
+        {
+            var skills = await _progressService.GetSkillPerformanceAsync(userId, ct);
+            return Ok(skills);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to compute skill performance analytics for user {UserId}.", userId);
+            return StatusCode(StatusCodes.Status500InternalServerError, new { error = "Failed to load skill performance analytics." });
+        }
+    }
+
+    /// <summary>
+    /// GET /api/dashboard/results/{code}/certificate
+    /// FR-35: Returns the completion summary certificate payload for a finished simulation.
+    /// </summary>
+    [HttpGet("results/{code}/certificate")]
+    public async Task<IActionResult> GetCertificate(string code, CancellationToken ct)
+    {
+        if (!TryGetUserGuid(HttpContext, out var userId))
+        {
+            return Unauthorized(new { error = "Invalid authenticated user identifier." });
+        }
+
+        var learnerName = HttpContext.GetDevExAuth()?.Profile.DisplayName ?? "DevEx Learner";
+
+        try
+        {
+            var lookup = await _progressService.GetCompletionCertificateAsync(userId, learnerName, code, ct);
+            return lookup.Status switch
+            {
+                CompletedResultLookupStatus.Found => Ok(lookup.Certificate),
+                CompletedResultLookupStatus.NotCompleted => Conflict(new
+                {
+                    error = "Simulation has not been completed yet. Finish all tasks and merge the pull request to issue a completion certificate.",
+                    scenarioCode = lookup.ScenarioCode
+                }),
+                _ => NotFound(new { error = "Completion certificate not found." })
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to load completion certificate for scenario {ScenarioCode} and user {UserId}.", code, userId);
+            return StatusCode(StatusCodes.Status500InternalServerError, new { error = "Failed to load completion certificate." });
+        }
+    }
 }

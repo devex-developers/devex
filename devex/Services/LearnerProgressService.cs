@@ -69,12 +69,16 @@ public sealed class LearnerProgressService
                 HighestScore: null,
                 TotalElapsedSeconds: 0);
 
-            return new LearnerProgressDashboardDto(emptyOverview, [], []);
+            return new LearnerProgressDashboardDto(
+                emptyOverview,
+                [],
+                [],
+                BuildEmptySkillSummary());
         }
 
         var scenarioIds = enrollments.Select(e => e.ScenarioId).Distinct().ToList();
 
-        // Lightweight projection — avoids fetching CodeSnapshotJson / FeedbackJson for list view.
+        // Lightweight projection to avoid fetching CodeSnapshotJson / FeedbackJson for list view.
         var submissionRows = await _db.TaskSubmissions
             .AsNoTracking()
             .Where(s => s.UserId == userId && scenarioIds.Contains(s.ScenarioId))
@@ -85,9 +89,19 @@ public sealed class LearnerProgressService
                 s.Status,
                 s.Score,
                 s.Rating,
+                s.Compiled,
+                s.TimedOut,
+                s.MemoryExceeded,
                 s.PassedTests,
                 s.TotalTests,
                 s.CreatedAt))
+            .ToListAsync(ct);
+
+        var enrollmentIds = enrollments.Select(e => e.Id).Distinct().ToList();
+        var taskStatusRows = await _db.SimulationTasks
+            .AsNoTracking()
+            .Where(t => t.UserId == userId && enrollmentIds.Contains(t.EnrollmentId))
+            .Select(t => new TaskStatusLightRow(t.ScenarioId, t.Status))
             .ToListAsync(ct);
 
         var submissionsByScenario = submissionRows
@@ -202,7 +216,149 @@ public sealed class LearnerProgressService
             HighestScore: highestScore,
             TotalElapsedSeconds: totalElapsed);
 
-        return new LearnerProgressDashboardDto(overview, inProgress, completed);
+        var skills = ComputeSkillPerformanceSummary(items, submissionRows, taskStatusRows);
+
+        return new LearnerProgressDashboardDto(overview, inProgress, completed, skills);
+    }
+
+    /// <summary>
+    /// FR-34: Returns skill-based performance summaries (debugging, coding, requirements analysis).
+    /// </summary>
+    public async Task<SkillPerformanceSummaryDto> GetSkillPerformanceAsync(
+        Guid userId,
+        CancellationToken ct = default)
+    {
+        var dashboard = await GetDashboardProgressAsync(userId, ct);
+        return dashboard.Skills ?? BuildEmptySkillSummary();
+    }
+
+    /// <summary>
+    /// FR-35: Issues a structured completion summary certificate for a finished simulation.
+    /// </summary>
+    public async Task<CompletionCertificateLookup> GetCompletionCertificateAsync(
+        Guid userId,
+        string learnerName,
+        string scenarioCode,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(scenarioCode))
+        {
+            return new CompletionCertificateLookup(CompletedResultLookupStatus.NotFound);
+        }
+
+        var normalized = scenarioCode.Trim().ToUpperInvariant();
+        var enrollment = await _db.SimulationEnrollments
+            .AsNoTracking()
+            .Include(e => e.Scenario)
+            .FirstOrDefaultAsync(
+                e => e.UserId == userId
+                     && e.Status != EnrollmentStatus.Dropped
+                     && e.Scenario != null
+                     && e.Scenario.Code.ToUpper() == normalized,
+                ct);
+
+        if (enrollment?.Scenario is null)
+        {
+            return new CompletionCertificateLookup(CompletedResultLookupStatus.NotFound);
+        }
+
+        var scenario = enrollment.Scenario;
+        if (enrollment.Status != EnrollmentStatus.Completed)
+        {
+            return new CompletionCertificateLookup(
+                CompletedResultLookupStatus.NotCompleted,
+                ScenarioCode: scenario.Code,
+                ScenarioTitle: scenario.Title);
+        }
+
+        var submissionRows = await _db.TaskSubmissions
+            .AsNoTracking()
+            .Where(s => s.UserId == userId && s.ScenarioId == scenario.Id)
+            .OrderBy(s => s.AttemptNumber)
+            .Select(s => new SubmissionLightRow(
+                s.ScenarioId,
+                s.AttemptNumber,
+                s.Status,
+                s.Score,
+                s.Rating,
+                s.Compiled,
+                s.TimedOut,
+                s.MemoryExceeded,
+                s.PassedTests,
+                s.TotalTests,
+                s.CreatedAt))
+            .ToListAsync(ct);
+
+        var pr = await _db.SimulatedPullRequests
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.UserId == userId && p.ScenarioId == scenario.Id, ct);
+
+        var taskRows = await _db.SimulationTasks
+            .AsNoTracking()
+            .Where(t => t.EnrollmentId == enrollment.Id)
+            .OrderBy(t => t.SortOrder)
+            .Select(t => new { t.RequirementId, t.Title, t.Status })
+            .ToListAsync(ct);
+
+        var (company, team) = ParseContexts(scenario);
+        var ticketId = string.IsNullOrWhiteSpace(team.TicketId) ? scenario.Code : team.TicketId;
+        var prLight = pr is null
+            ? null
+            : new PullRequestLightRow(pr.ScenarioId, pr.PrNumber, pr.Status, pr.PushCount, pr.MergedAt, pr.UpdatedAt);
+
+        var progressItem = BuildProgressItem(
+            enrollment,
+            scenario,
+            submissionRows,
+            prLight,
+            hasDraft: false,
+            lastDraftAt: null,
+            DateTimeOffset.UtcNow);
+
+        var taskStatusLight = taskRows
+            .Select(t => new TaskStatusLightRow(scenario.Id, t.Status))
+            .ToList();
+
+        var scenarioSkills = ComputeSkillPerformanceSummary([progressItem], submissionRows, taskStatusLight);
+
+        var deliveredRequirements = taskRows.Count > 0
+            ? taskRows.Select(t => $"{t.RequirementId}: {t.Title}").ToList()
+            : ExtractRequirementTitlesFromBrief(scenario.ProjectBrief);
+
+        var bestSub = submissionRows.OrderByDescending(s => s.Score).ThenByDescending(s => s.AttemptNumber).FirstOrDefault();
+        var latestSub = submissionRows.Count > 0 ? submissionRows[^1] : null;
+        var certSuffix = enrollment.Id.ToString("N")[..8].ToUpperInvariant();
+        var certificateId = $"DX-{ticketId}-{certSuffix}";
+
+        var cert = new CompletionCertificateDto(
+            CertificateId: certificateId,
+            LearnerName: string.IsNullOrWhiteSpace(learnerName) ? "DevEx Learner" : learnerName.Trim(),
+            ScenarioCode: scenario.Code,
+            ScenarioTitle: scenario.Title,
+            TicketId: ticketId,
+            RoleTrack: scenario.RoleTrack,
+            DifficultyLevel: scenario.DifficultyLevel.ToDbString(),
+            CompanyName: company.Name,
+            CompanyIndustry: company.Industry,
+            SquadName: team.SquadName,
+            XpReward: scenario.XpReward,
+            CompletedAt: (enrollment.CompletedAt ?? enrollment.UpdatedAt).ToUniversalTime(),
+            ElapsedSeconds: progressItem.ElapsedSeconds,
+            TotalAttempts: submissionRows.Count,
+            FinalScore: latestSub?.Score ?? bestSub?.Score ?? 100,
+            BestScore: bestSub?.Score ?? latestSub?.Score ?? 100,
+            BestRating: bestSub?.Rating ?? latestSub?.Rating ?? "Completed",
+            PassedTests: bestSub?.PassedTests ?? latestSub?.PassedTests ?? 0,
+            TotalTests: bestSub?.TotalTests ?? latestSub?.TotalTests ?? 0,
+            RequiredSkills: scenario.RequiredSkills ?? [],
+            SkillBreakdown: scenarioSkills.CoreSkills,
+            DeliveredRequirements: deliveredRequirements);
+
+        return new CompletionCertificateLookup(
+            CompletedResultLookupStatus.Found,
+            cert,
+            scenario.Code,
+            scenario.Title);
     }
 
     public async Task<CompletedResultLookup> GetCompletedSimulationResultAsync(
@@ -328,6 +484,9 @@ public sealed class LearnerProgressService
                 s.Status,
                 s.Score,
                 s.Rating,
+                s.Compiled,
+                s.TimedOut,
+                s.MemoryExceeded,
                 s.PassedTests,
                 s.TotalTests,
                 s.CreatedAt))
@@ -728,15 +887,205 @@ public sealed class LearnerProgressService
         }
     }
 
+    private static SkillPerformanceSummaryDto BuildEmptySkillSummary()
+    {
+        return new SkillPerformanceSummaryDto(
+            HasData: false,
+            OverallScore: 0,
+            OverallProficiency: "Not Evaluated",
+            CoreSkills:
+            [
+                new SkillMetricDto("debugging", "Debugging", 0, "Not Evaluated", "Submit code attempts to measure build reliability and defect resolution.", 0),
+                new SkillMetricDto("coding", "Coding", 0, "Not Evaluated", "Run and submit unit tests to measure C# implementation accuracy.", 0),
+                new SkillMetricDto("requirements_analysis", "Requirements Analysis", 0, "Not Evaluated", "Complete scenario tasks and acceptance criteria to measure requirement coverage.", 0)
+            ],
+            TopicSkills: []);
+    }
+
+    private static SkillPerformanceSummaryDto ComputeSkillPerformanceSummary(
+        IReadOnlyList<LearnerSimulationProgressItemDto> items,
+        IReadOnlyList<SubmissionLightRow> submissions,
+        IReadOnlyList<TaskStatusLightRow> taskRows)
+    {
+        if (submissions.Count == 0 && taskRows.Count == 0 && items.Count == 0)
+        {
+            return BuildEmptySkillSummary();
+        }
+
+        // 1. Debugging: compile reliability + runtime stability + defect recovery across attempts.
+        int debuggingScore = 0;
+        string debuggingSummary;
+        if (submissions.Count > 0)
+        {
+            var compiledCount = submissions.Count(s => s.Compiled);
+            var cleanRuntimeCount = submissions.Count(s =>
+                !s.TimedOut && !s.MemoryExceeded &&
+                !string.Equals(s.Status, TaskSubmissionConstants.Statuses.RuntimeError, StringComparison.Ordinal));
+
+            var compileRate = 100.0 * compiledCount / submissions.Count;
+            var runtimeRate = 100.0 * cleanRuntimeCount / submissions.Count;
+
+            var byScenario = submissions.GroupBy(s => s.ScenarioId).ToList();
+            var recoveredOrClean = byScenario.Count(g =>
+                g.Any(s => string.Equals(s.Status, TaskSubmissionConstants.Statuses.Passed, StringComparison.Ordinal)));
+            var resolutionRate = byScenario.Count > 0 ? 100.0 * recoveredOrClean / byScenario.Count : 0;
+
+            debuggingScore = Math.Clamp(
+                (int)Math.Round(compileRate * 0.4 + runtimeRate * 0.25 + resolutionRate * 0.35, MidpointRounding.AwayFromZero),
+                0,
+                100);
+            debuggingSummary = $"{compiledCount} of {submissions.Count} builds compiled cleanly; {recoveredOrClean} of {byScenario.Count} scenarios resolved.";
+        }
+        else
+        {
+            debuggingSummary = "No code submissions evaluated yet.";
+        }
+
+        // 2. Coding: average best scenario score (60%) + best unit test pass rate (40%).
+        int codingScore = 0;
+        string codingSummary;
+        var evaluatedItems = items.Where(i => i.BestScore.HasValue).ToList();
+        if (evaluatedItems.Count > 0)
+        {
+            var avgBestScore = evaluatedItems.Average(i => i.BestScore!.Value);
+            var bestSubsByScenario = submissions
+                .GroupBy(s => s.ScenarioId)
+                .Select(g => g.OrderByDescending(s => s.Score).ThenByDescending(s => s.AttemptNumber).First())
+                .ToList();
+            var totalPassedTests = bestSubsByScenario.Sum(s => s.PassedTests);
+            var totalTests = bestSubsByScenario.Sum(s => s.TotalTests);
+            var testPassRate = totalTests > 0 ? 100.0 * totalPassedTests / totalTests : avgBestScore;
+
+            codingScore = Math.Clamp(
+                (int)Math.Round(avgBestScore * 0.6 + testPassRate * 0.4, MidpointRounding.AwayFromZero),
+                0,
+                100);
+            codingSummary = totalTests > 0
+                ? $"{totalPassedTests} of {totalTests} unit tests passed; average score {Math.Round(avgBestScore, 0, MidpointRounding.AwayFromZero)}/100."
+                : $"Average evaluation score {Math.Round(avgBestScore, 0, MidpointRounding.AwayFromZero)}/100 across {evaluatedItems.Count} scenarios.";
+        }
+        else
+        {
+            codingSummary = "Submit a solution to evaluate unit tests and code quality.";
+        }
+
+        // 3. Requirements Analysis: scenario task completion rate + completed simulation verification.
+        int reqScore = 0;
+        string reqSummary;
+        var completedTasks = taskRows.Count(t => string.Equals(t.Status, SimulationTaskStatus.Done, StringComparison.Ordinal));
+        var totalTasks = taskRows.Count;
+        var completedScenarios = items.Count(i => string.Equals(i.EnrollmentStatus, "completed", StringComparison.Ordinal));
+
+        if (totalTasks > 0 || items.Count > 0)
+        {
+            var taskRate = totalTasks > 0 ? 100.0 * completedTasks / totalTasks : (items.Count > 0 ? 100.0 * completedScenarios / items.Count : 0);
+            var scenarioCompletionRate = items.Count > 0 ? 100.0 * completedScenarios / items.Count : 0;
+            var bestTestCoverage = evaluatedItems.Count > 0
+                ? evaluatedItems.Average(i => i.LatestTotalTests > 0 ? 100.0 * i.LatestPassedTests / i.LatestTotalTests : (i.BestScore ?? 0))
+                : taskRate;
+
+            reqScore = Math.Clamp(
+                (int)Math.Round(taskRate * 0.45 + bestTestCoverage * 0.35 + scenarioCompletionRate * 0.20, MidpointRounding.AwayFromZero),
+                0,
+                100);
+
+            reqSummary = totalTasks > 0
+                ? $"{completedTasks} of {totalTasks} assigned requirements completed across {items.Count} {(items.Count == 1 ? "project" : "projects")}."
+                : $"{completedScenarios} of {items.Count} simulated projects verified and completed.";
+        }
+        else
+        {
+            reqSummary = "Start a simulation to track requirement completion.";
+        }
+
+        var coreSkills = new List<SkillMetricDto>
+        {
+            new("debugging", "Debugging", debuggingScore, FormatProficiency(debuggingScore, submissions.Count > 0), debuggingSummary, submissions.Count),
+            new("coding", "Coding", codingScore, FormatProficiency(codingScore, evaluatedItems.Count > 0), codingSummary, evaluatedItems.Count),
+            new("requirements_analysis", "Requirements Analysis", reqScore, FormatProficiency(reqScore, totalTasks > 0 || items.Count > 0), reqSummary, totalTasks > 0 ? totalTasks : items.Count)
+        };
+
+        var hasData = submissions.Count > 0 || completedTasks > 0 || completedScenarios > 0;
+        var activeCoreScores = coreSkills.Where(s => s.DataPoints > 0).Select(s => s.Score).ToList();
+        var overallScore = activeCoreScores.Count > 0
+            ? (int)Math.Round(activeCoreScores.Average(), MidpointRounding.AwayFromZero)
+            : 0;
+
+        // Per-topic skill metrics derived from enrolled/evaluated scenarios' RequiredSkills.
+        var topicAccumulator = new Dictionary<string, (int ScoreSum, int ScoredCount, int Practiced, int Completed)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in items)
+        {
+            var isDone = string.Equals(item.EnrollmentStatus, "completed", StringComparison.Ordinal);
+            foreach (var rawSkill in item.RequiredSkills)
+            {
+                var skill = rawSkill?.Trim();
+                if (string.IsNullOrWhiteSpace(skill)) continue;
+
+                topicAccumulator.TryGetValue(skill, out var acc);
+                var nextScoreSum = acc.ScoreSum + (item.BestScore ?? (isDone ? 100 : 0));
+                var nextScoredCount = acc.ScoredCount + (item.BestScore.HasValue || isDone ? 1 : 0);
+                topicAccumulator[skill] = (
+                    nextScoreSum,
+                    nextScoredCount,
+                    acc.Practiced + 1,
+                    acc.Completed + (isDone ? 1 : 0));
+            }
+        }
+
+        var topicSkills = topicAccumulator
+            .Select(kvp => new TopicSkillMetricDto(
+                kvp.Key,
+                kvp.Value.ScoredCount > 0
+                    ? (int)Math.Round((double)kvp.Value.ScoreSum / kvp.Value.ScoredCount, MidpointRounding.AwayFromZero)
+                    : 0,
+                kvp.Value.Practiced,
+                kvp.Value.Completed))
+            .OrderByDescending(t => t.AverageScore)
+            .ThenByDescending(t => t.ScenariosCompleted)
+            .ThenBy(t => t.SkillName, StringComparer.OrdinalIgnoreCase)
+            .Take(8)
+            .ToList();
+
+        return new SkillPerformanceSummaryDto(
+            HasData: hasData,
+            OverallScore: overallScore,
+            OverallProficiency: FormatProficiency(overallScore, hasData),
+            CoreSkills: coreSkills,
+            TopicSkills: topicSkills);
+    }
+
+    private static string FormatProficiency(int score, bool hasData)
+    {
+        if (!hasData) return "Not Evaluated";
+        if (score >= 90) return "Advanced";
+        if (score >= 75) return "Proficient";
+        if (score >= 50) return "Developing";
+        return "Foundational";
+    }
+
+    private static IReadOnlyList<string> ExtractRequirementTitlesFromBrief(string rawJson)
+    {
+        using var doc = ParseDoc(rawJson);
+        var parsed = SpecificationHelper.Parse(doc.RootElement);
+        return parsed.Requirements.Select(r => $"{r.Id}: {r.Title}").ToList();
+    }
+
     private sealed record SubmissionLightRow(
         Guid ScenarioId,
         int AttemptNumber,
         string Status,
         int Score,
         string Rating,
+        bool Compiled,
+        bool TimedOut,
+        bool MemoryExceeded,
         int PassedTests,
         int TotalTests,
         DateTimeOffset CreatedAt);
+
+    private sealed record TaskStatusLightRow(
+        Guid ScenarioId,
+        string Status);
 
     private sealed record SubmissionSummaryRow(
         Guid Id,

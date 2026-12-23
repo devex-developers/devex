@@ -110,4 +110,58 @@ public sealed class DashboardController : Controller
 
         return View(vm);
     }
+
+    [HttpGet("results/{code}/certificate")]
+    [RequirePageRole(UserRoles.Learner)]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public async Task<IActionResult> Certificate(string code, CancellationToken ct)
+    {
+        var auth = HttpContext.GetDevExAuth();
+        if (auth is null || !Guid.TryParse(auth.User.Id, out var userId))
+        {
+            var returnUrl = Uri.EscapeDataString($"/dashboard/results/{code}/certificate");
+            return Redirect($"/auth/sign-in?returnUrl={returnUrl}");
+        }
+
+        var lookup = await _progressService.GetCompletionCertificateAsync(
+            userId,
+            auth.Profile.DisplayName,
+            code,
+            ct);
+
+        var initials = TeamEventScriptCatalog.ComputeInitials(auth.Profile.DisplayName);
+
+        var vm = new CompletionCertificateViewModel(
+            lookup.Status,
+            lookup.Certificate,
+            lookup.ScenarioCode ?? code,
+            lookup.ScenarioTitle,
+            auth.Profile.DisplayName,
+            initials);
+
+        return View(vm);
+    }
+
+    [HttpGet("skills")]
+    [RequirePageRole(UserRoles.Learner)]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public async Task<IActionResult> Skills(CancellationToken ct)
+    {
+        var auth = HttpContext.GetDevExAuth();
+        if (auth is null || !Guid.TryParse(auth.User.Id, out var userId))
+        {
+            return Redirect("/auth/sign-in?returnUrl=%2Fdashboard%2Fskills");
+        }
+
+        var progress = await _progressService.GetDashboardProgressAsync(userId, ct);
+        var initials = TeamEventScriptCatalog.ComputeInitials(auth.Profile.DisplayName);
+
+        var vm = new SkillsPageViewModel(
+            progress,
+            auth.Profile.DisplayName,
+            "Junior C# Developer",
+            initials);
+
+        return View(vm);
+    }
 }
