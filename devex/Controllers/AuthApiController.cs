@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace devex.Controllers;
 
 [Route("api/auth")]
+[AutoValidateAntiforgeryToken]
 public sealed class AuthApiController : DevExApiControllerBase
 {
     private readonly NeonAuthService _neonAuth;

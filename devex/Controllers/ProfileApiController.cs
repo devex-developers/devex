@@ -8,6 +8,7 @@ namespace devex.Controllers;
 
 [Route("api/profile")]
 [RequireAuth]
+[AutoValidateAntiforgeryToken]
 public sealed class ProfileApiController : DevExApiControllerBase
 {
     private readonly IDeveloperProfileService _profileService;

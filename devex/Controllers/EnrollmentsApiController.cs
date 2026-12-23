@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace devex.Controllers;
 
 [Route("api/enrollments")]
+[AutoValidateAntiforgeryToken]
 public sealed class EnrollmentsApiController : DevExApiControllerBase
 {
     private readonly IEnrollmentService _enrollmentService;
