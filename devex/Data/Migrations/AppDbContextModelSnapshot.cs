@@ -541,6 +541,168 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("devex.Data.Entities.SimulationTaskEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id")
+                    .HasDefaultValueSql("gen_random_uuid()");
+
+                b.Property<string>("AcceptanceCriteria")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("acceptance_criteria")
+                    .HasDefaultValueSql("'[]'::jsonb");
+
+                b.Property<DateTimeOffset>("AssignedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("assigned_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<DateTimeOffset?>("CompletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("completed_at");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("description");
+
+                b.Property<DateTimeOffset>("DueAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("due_at");
+
+                b.Property<Guid>("EnrollmentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("enrollment_id");
+
+                b.Property<string>("RequirementId")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("requirement_id");
+
+                b.Property<Guid>("ScenarioId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("scenario_id");
+
+                b.Property<int>("SortOrder")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("sort_order");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text")
+                    .HasDefaultValue("todo")
+                    .HasColumnName("status");
+
+                b.Property<DateTimeOffset>("StatusChangedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("status_changed_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<string>("TaskKey")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("task_key");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("title");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ScenarioId");
+
+                b.HasIndex("EnrollmentId", "RequirementId")
+                    .IsUnique()
+                    .HasDatabaseName("simulation_tasks_enrollment_requirement_key");
+
+                b.HasIndex("EnrollmentId", "Status")
+                    .HasDatabaseName("idx_simulation_tasks_enrollment_status");
+
+                b.HasIndex("UserId", "ScenarioId", "SortOrder")
+                    .HasDatabaseName("idx_simulation_tasks_user_scenario_sort");
+
+                b.ToTable("simulation_tasks", "public", t =>
+                    {
+                        t.HasCheckConstraint("simulation_tasks_status_check", "status IN ('todo', 'in_progress', 'in_review', 'done')");
+                    });
+            });
+
+        modelBuilder.Entity("devex.Data.Entities.TaskStatusHistoryEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id")
+                    .HasDefaultValueSql("gen_random_uuid()");
+
+                b.Property<DateTimeOffset>("ChangedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("changed_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<string>("FromStatus")
+                    .HasColumnType("text")
+                    .HasColumnName("from_status");
+
+                b.Property<string>("Note")
+                    .HasColumnType("text")
+                    .HasColumnName("note");
+
+                b.Property<Guid>("TaskId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("task_id");
+
+                b.Property<string>("ToStatus")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("to_status");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.HasIndex("TaskId", "ChangedAt")
+                    .HasDatabaseName("idx_task_status_history_task_changed");
+
+                b.ToTable("task_status_history", "public", t =>
+                    {
+                        t.HasCheckConstraint("task_status_history_from_status_check", "from_status IS NULL OR from_status IN ('todo', 'in_progress', 'in_review', 'done')");
+
+                        t.HasCheckConstraint("task_status_history_to_status_check", "to_status IN ('todo', 'in_progress', 'in_review', 'done')");
+                    });
+            });
+
         modelBuilder.Entity("devex.Data.Entities.TaskSubmissionEntity", b =>
             {
                 b.Property<Guid>("Id")
@@ -960,6 +1122,57 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("AuthUser");
 
                 b.Navigation("Scenario");
+            });
+
+        modelBuilder.Entity("devex.Data.Entities.SimulationTaskEntity", b =>
+            {
+                b.HasOne("devex.Data.Entities.SimulationEnrollmentEntity", "Enrollment")
+                    .WithMany()
+                    .HasForeignKey("EnrollmentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("simulation_tasks_enrollment_id_fkey");
+
+                b.HasOne("devex.Data.Entities.ScenarioEntity", "Scenario")
+                    .WithMany()
+                    .HasForeignKey("ScenarioId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("simulation_tasks_scenario_id_fkey");
+
+                b.HasOne("devex.Data.Entities.NeonAuthUser", "AuthUser")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("simulation_tasks_user_id_fkey");
+
+                b.Navigation("AuthUser");
+
+                b.Navigation("Enrollment");
+
+                b.Navigation("Scenario");
+            });
+
+        modelBuilder.Entity("devex.Data.Entities.TaskStatusHistoryEntity", b =>
+            {
+                b.HasOne("devex.Data.Entities.SimulationTaskEntity", "Task")
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("task_status_history_task_id_fkey");
+
+                b.HasOne("devex.Data.Entities.NeonAuthUser", "AuthUser")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("task_status_history_user_id_fkey");
+
+                b.Navigation("AuthUser");
+
+                b.Navigation("Task");
             });
 
         modelBuilder.Entity("devex.Data.Entities.TaskSubmissionEntity", b =>

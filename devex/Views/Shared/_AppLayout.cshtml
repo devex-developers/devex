@@ -78,6 +78,20 @@
                             </svg>
                             <span class="dx-nav-text">Simulations</span>
                         </a>
+                        <a class="dx-nav-link @(active == "board" ? "is-active" : "")" asp-controller="Simulations" asp-action="BoardIndex" data-tooltip="Board" aria-current="@(active == "board" ? "page" : null)">
+                            <svg class="dx-nav-ico" width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                                <rect x="2.75" y="3.25" width="3.8" height="13.5" rx="1" stroke="currentColor" stroke-width="1.55" />
+                                <rect x="8.1" y="3.25" width="3.8" height="9" rx="1" stroke="currentColor" stroke-width="1.55" />
+                                <rect x="13.45" y="3.25" width="3.8" height="11.2" rx="1" stroke="currentColor" stroke-width="1.55" />
+                            </svg>
+                            <span class="dx-nav-text">Board</span>
+                        </a>
+                        <a class="dx-nav-link @(active == "skills" ? "is-active" : "")" asp-controller="Dashboard" asp-action="Skills" data-tooltip="Skills" aria-current="@(active == "skills" ? "page" : null)">
+                            <svg class="dx-nav-ico" width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                                <path d="M3.5 15.5V10.5M8 15.5V6.5M12.5 15.5V9M17 15.5V4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                            </svg>
+                            <span class="dx-nav-text">Skills</span>
+                        </a>
                     }
                     @if (isAdmin)
                     {

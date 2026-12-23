@@ -1,0 +1,207 @@
+@using devex.Models
+@model devex.Models.SkillsPageViewModel
+@{
+    ViewData["Title"] = "Skills & Certificates";
+    ViewData["Nav"] = "skills";
+    Layout = "_AppLayout";
+
+    var overview = Model.Progress.Overview;
+    var skills = Model.Progress.Skills ?? new SkillPerformanceSummaryDto(false, 0, "Not Evaluated", [], []);
+    var completed = Model.Progress.CompletedSimulations;
+
+    static string FormatDifficulty(string diff) => diff switch
+    {
+        "intermediate" => "Intermediate",
+        "advanced" => "Advanced",
+        _ => "Beginner"
+    };
+}
+
+<link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/skills.css" asp-append-version="true" />
+
+<div class="dx-skills-page">
+    <header class="dx-quest-hero dx-skills-hero">
+        <div class="dx-pixel-strip" aria-hidden="true"></div>
+        <div class="dx-quest-hero-inner">
+            <div class="dx-quest-hero-main">
+                <span class="dx-quest-eyebrow">Skill Analytics</span>
+                <h1 class="dx-h1">Skills &amp; Certificates</h1>
+                <p class="dx-quest-sub">
+                    Track your performance across debugging, coding, and requirements analysis, and access completion summary certificates for finished simulations.
+                </p>
+                <div class="dx-hero-actions">
+                    <a class="dx-hero-btn dx-hero-btn--primary" href="/simulations">Explore Simulations</a>
+                    <a class="dx-hero-btn dx-hero-btn--ghost" href="/dashboard">Back to Dashboard</a>
+                </div>
+            </div>
+
+            <div class="dx-player-card dx-skills-hud" aria-label="Overall skill proficiency">
+                <div class="dx-player-top">
+                    <div class="dx-player-avatar" aria-hidden="true">@Model.PlayerInitials</div>
+                    <div class="dx-player-meta">
+                        <div class="dx-player-name-row">
+                            <span class="dx-player-name">@Model.PlayerName</span>
+                            <span class="dx-player-lvl dx-mono">@(skills.HasData ? $"{skills.OverallScore}/100" : "-")</span>
+                        </div>
+                        <span class="dx-player-role">@skills.OverallProficiency</span>
+                        <div class="dx-xp-bar-wrap" title="Overall skill score">
+                            <div class="dx-xp-bar" role="progressbar" aria-valuenow="@skills.OverallScore" aria-valuemin="0" aria-valuemax="100" aria-label="Overall skill score">
+                                <i style="width: @(skills.OverallScore)%"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="dx-player-bounty dx-skills-hud-foot">
+                    <span class="dx-skills-hud-chip">@completed.Count @(completed.Count == 1 ? "Certificate" : "Certificates")</span>
+                    <span class="dx-hud-xp">+@overview.EarnedXp XP Earned</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Core Engineering Skills (FR-34) -->
+    <section class="dx-skills-section" aria-labelledby="core-skills-heading">
+        <div class="dx-ov-head">
+            <div class="dx-ov-head-left">
+                <h2 class="dx-h2" id="core-skills-heading">Core Engineering Skills</h2>
+                <span class="dx-mono dx-dash-pill-count">@skills.OverallProficiency</span>
+            </div>
+            @if (skills.HasData)
+            {
+                <span class="dx-mono dx-skills-overall-score">Overall @skills.OverallScore / 100</span>
+            }
+        </div>
+
+        <div class="dx-skills-grid">
+            @foreach (var metric in skills.CoreSkills)
+            {
+                var toneClass = metric.DataPoints == 0
+                    ? "neutral"
+                    : metric.Score >= 85 ? "pass" : metric.Score >= 60 ? "info" : "warn";
+                <article class="dx-skill-card dx-skill-card--@toneClass">
+                    <div class="dx-skill-card-head">
+                        <h3 class="dx-skill-name">@metric.Label</h3>
+                        <span class="dx-skill-tier dx-skill-tier--@toneClass">@metric.Proficiency</span>
+                    </div>
+                    <div class="dx-skill-score-row">
+                        <span class="dx-mono dx-skill-score">@(metric.DataPoints > 0 ? $"{metric.Score}" : "-")</span>
+                        <span class="dx-skill-score-cap">/ 100</span>
+                    </div>
+                    <div class="dx-skill-bar" role="progressbar" aria-valuenow="@metric.Score" aria-valuemin="0" aria-valuemax="100" aria-label="@metric.Label score">
+                        <i style="width: @(metric.Score)%"></i>
+                    </div>
+                    <p class="dx-skill-summary">@metric.Summary</p>
+                </article>
+            }
+        </div>
+    </section>
+
+    <!-- Practiced Technical Topics -->
+    @if (skills.TopicSkills.Count > 0)
+    {
+        <section class="dx-skills-section" aria-labelledby="topic-skills-heading">
+            <div class="dx-ov-head">
+                <div class="dx-ov-head-left">
+                    <h2 class="dx-h2" id="topic-skills-heading">Technical Skills Practiced</h2>
+                    <span class="dx-mono dx-dash-pill-count">@skills.TopicSkills.Count</span>
+                </div>
+            </div>
+
+            <div class="dx-topic-grid">
+                @foreach (var topic in skills.TopicSkills)
+                {
+                    <div class="dx-topic-card">
+                        <div class="dx-topic-card-top">
+                            <strong class="dx-topic-card-name">@topic.SkillName</strong>
+                            <span class="dx-mono dx-topic-card-score">@(topic.AverageScore > 0 ? $"{topic.AverageScore}%" : "In progress")</span>
+                        </div>
+                        <div class="dx-skill-bar" aria-hidden="true">
+                            <i style="width: @(topic.AverageScore)%"></i>
+                        </div>
+                        <span class="dx-topic-card-meta">
+                            @topic.ScenariosPracticed @(topic.ScenariosPracticed == 1 ? "scenario" : "scenarios") practiced, @topic.ScenariosCompleted completed
+                        </span>
+                    </div>
+                }
+            </div>
+        </section>
+    }
+
+    <!-- Completion Summary Certificates (FR-35) -->
+    <section class="dx-skills-section" aria-labelledby="certificates-heading">
+        <div class="dx-ov-head">
+            <div class="dx-ov-head-left">
+                <h2 class="dx-h2" id="certificates-heading">Completion Certificates</h2>
+                <span class="dx-mono dx-dash-pill-count">@completed.Count</span>
+            </div>
+        </div>
+
+        @if (completed.Count == 0)
+        {
+            <div class="dx-panel dx-ov-inline-empty">
+                <div>
+                    <h3 class="dx-ov-empty-title">No completion certificates yet</h3>
+                    <p class="dx-muted">
+                        Finish a simulation's tasks, pass the unit tests, and merge your pull request to earn a printable completion summary certificate.
+                    </p>
+                </div>
+                <a class="dx-dash-btn-primary" href="/simulations">Browse Simulations</a>
+            </div>
+        }
+        else
+        {
+            <div class="dx-cert-list">
+                @foreach (var sim in completed)
+                {
+                    var certUrl = $"/dashboard/results/{Uri.EscapeDataString(sim.ScenarioCode)}/certificate";
+                    var resultUrl = $"/dashboard/results/{Uri.EscapeDataString(sim.ScenarioCode)}";
+                    var completedUtc = (sim.CompletedAt ?? sim.LastActivityAt).ToUniversalTime();
+                    var scoreVal = sim.BestScore ?? sim.LatestScore ?? 100;
+
+                    <article class="dx-cert-list-row">
+                        <div class="dx-cert-list-lead">
+                            <div class="dx-res-score dx-res-score--pass" aria-label="Score @scoreVal out of 100">
+                                <span class="dx-mono dx-res-score-num">@scoreVal</span>
+                                <span class="dx-res-score-cap">/ 100</span>
+                            </div>
+                            <div class="dx-cert-list-info">
+                                <div class="dx-res-eyebrow">
+                                    <span class="dx-mono dx-dash-ticket">@sim.TicketId</span>
+                                    <span class="dx-badge dx-badge--@sim.DifficultyLevel">@FormatDifficulty(sim.DifficultyLevel)</span>
+                                    <span class="dx-xp-pill">+@sim.XpReward XP</span>
+                                </div>
+                                <h3 class="dx-res-title">
+                                    <a href="@certUrl">@sim.ScenarioTitle</a>
+                                </h3>
+                                <p class="dx-res-sub">
+                                    @sim.CompanyName - Completed <time datetime="@completedUtc.ToString("O")" data-skill-date>@completedUtc.ToString("MMM d, yyyy")</time>
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="dx-res-actions">
+                            <a class="dx-dash-btn-sub" href="@resultUrl">View Results</a>
+                            <a class="dx-dash-btn-primary" href="@certUrl">View Certificate</a>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            document.querySelectorAll('[data-skill-date]').forEach(el => {
+                const iso = el.getAttribute('datetime');
+                if (!iso) return;
+                const d = new Date(iso);
+                if (!Number.isNaN(d.getTime())) {
+                    el.textContent = d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+                }
+            });
+        })();
+    </script>
+}

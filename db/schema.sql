@@ -328,3 +328,58 @@ CREATE TABLE IF NOT EXISTS public.pull_request_comments (
 
 CREATE INDEX IF NOT EXISTS idx_pull_request_comments_pr_created
   ON public.pull_request_comments (pull_request_id, created_at);
+
+CREATE TABLE IF NOT EXISTS public.simulation_tasks (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  enrollment_id UUID NOT NULL REFERENCES public.simulation_enrollments(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
+  scenario_id UUID NOT NULL REFERENCES public.scenarios(id) ON DELETE CASCADE,
+  requirement_id TEXT NOT NULL,
+  task_key TEXT NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT NOT NULL,
+  acceptance_criteria JSONB NOT NULL DEFAULT '[]'::jsonb,
+  status TEXT NOT NULL DEFAULT 'todo',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  due_at TIMESTAMPTZ NOT NULL,
+  assigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  status_changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  completed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT simulation_tasks_enrollment_requirement_key UNIQUE (enrollment_id, requirement_id),
+  CONSTRAINT simulation_tasks_status_check CHECK (
+    status IN ('todo', 'in_progress', 'in_review', 'done')
+  )
+);
+
+CREATE INDEX IF NOT EXISTS idx_simulation_tasks_user_scenario_sort
+  ON public.simulation_tasks (user_id, scenario_id, sort_order);
+
+CREATE INDEX IF NOT EXISTS idx_simulation_tasks_enrollment_status
+  ON public.simulation_tasks (enrollment_id, status);
+
+DROP TRIGGER IF EXISTS trg_simulation_tasks_updated_at ON public.simulation_tasks;
+CREATE TRIGGER trg_simulation_tasks_updated_at
+  BEFORE UPDATE ON public.simulation_tasks
+  FOR EACH ROW
+  EXECUTE FUNCTION public.set_updated_at();
+
+CREATE TABLE IF NOT EXISTS public.task_status_history (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  task_id UUID NOT NULL REFERENCES public.simulation_tasks(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
+  from_status TEXT,
+  to_status TEXT NOT NULL,
+  changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  note TEXT,
+  CONSTRAINT task_status_history_from_status_check CHECK (
+    from_status IS NULL OR from_status IN ('todo', 'in_progress', 'in_review', 'done')
+  ),
+  CONSTRAINT task_status_history_to_status_check CHECK (
+    to_status IN ('todo', 'in_progress', 'in_review', 'done')
+  )
+);
+
+CREATE INDEX IF NOT EXISTS idx_task_status_history_task_changed
+  ON public.task_status_history (task_id, changed_at);

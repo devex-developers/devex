@@ -13,11 +13,13 @@ public sealed class EnrollmentService : IEnrollmentService
 {
     private readonly AppDbContext _db;
     private readonly TeamFeedService _teamFeed;
+    private readonly SimulationTaskService _taskService;
 
-    public EnrollmentService(AppDbContext db, TeamFeedService teamFeed)
+    public EnrollmentService(AppDbContext db, TeamFeedService teamFeed, SimulationTaskService taskService)
     {
         _db = db;
         _teamFeed = teamFeed;
+        _taskService = taskService;
     }
 
     public static bool TryParseStatusFilter(string? value, out EnrollmentStatus? parsed)
@@ -152,6 +154,7 @@ public sealed class EnrollmentService : IEnrollmentService
                 await _db.SimulatedPullRequests
                     .Where(p => p.UserId == userId && p.ScenarioId == scenario.Id)
                     .ExecuteDeleteAsync(ct);
+                await _taskService.EnsureTasksAssignedAsync(userId, existing, scenario, resetExisting: true, ct);
                 await _teamFeed.TryTriggerEnrolledAsync(userId, existing, scenario, clearPriorRun: false, ct);
 
                 return new EnrollmentActionResult(
@@ -214,6 +217,7 @@ public sealed class EnrollmentService : IEnrollmentService
         }
 
         entity.Scenario = scenario;
+        await _taskService.EnsureTasksAssignedAsync(userId, entity, scenario, resetExisting: false, ct);
         await _teamFeed.TryTriggerEnrolledAsync(userId, entity, scenario, clearPriorRun: false, ct);
 
         return new EnrollmentActionResult(

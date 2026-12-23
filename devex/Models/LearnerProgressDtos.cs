@@ -53,10 +53,32 @@ public sealed record LearnerSimulationProgressItemDto(
     int ProgressPercent,
     string CurrentStageLabel);
 
+public sealed record SkillMetricDto(
+    string Key,
+    string Label,
+    int Score,
+    string Proficiency,
+    string Summary,
+    int DataPoints);
+
+public sealed record TopicSkillMetricDto(
+    string SkillName,
+    int AverageScore,
+    int ScenariosPracticed,
+    int ScenariosCompleted);
+
+public sealed record SkillPerformanceSummaryDto(
+    bool HasData,
+    int OverallScore,
+    string OverallProficiency,
+    IReadOnlyList<SkillMetricDto> CoreSkills,
+    IReadOnlyList<TopicSkillMetricDto> TopicSkills);
+
 public sealed record LearnerProgressDashboardDto(
     LearnerProgressOverviewDto Overview,
     IReadOnlyList<LearnerSimulationProgressItemDto> InProgressSimulations,
-    IReadOnlyList<LearnerSimulationProgressItemDto> CompletedSimulations);
+    IReadOnlyList<LearnerSimulationProgressItemDto> CompletedSimulations,
+    SkillPerformanceSummaryDto? Skills = null);
 
 public sealed record PullRequestResultSummaryDto(
     Guid Id,
@@ -108,4 +130,48 @@ public sealed record CompletedSimulationResultViewModel(
     string? ScenarioCode,
     string? ScenarioTitle,
     string PlayerName,
+    string PlayerInitials);
+
+public sealed record CompletionCertificateDto(
+    string CertificateId,
+    string LearnerName,
+    string ScenarioCode,
+    string ScenarioTitle,
+    string TicketId,
+    string RoleTrack,
+    string DifficultyLevel,
+    string CompanyName,
+    string CompanyIndustry,
+    string SquadName,
+    int XpReward,
+    DateTimeOffset CompletedAt,
+    int ElapsedSeconds,
+    int TotalAttempts,
+    int FinalScore,
+    int BestScore,
+    string BestRating,
+    int PassedTests,
+    int TotalTests,
+    IReadOnlyList<string> RequiredSkills,
+    IReadOnlyList<SkillMetricDto> SkillBreakdown,
+    IReadOnlyList<string> DeliveredRequirements);
+
+public sealed record CompletionCertificateLookup(
+    CompletedResultLookupStatus Status,
+    CompletionCertificateDto? Certificate = null,
+    string? ScenarioCode = null,
+    string? ScenarioTitle = null);
+
+public sealed record CompletionCertificateViewModel(
+    CompletedResultLookupStatus Status,
+    CompletionCertificateDto? Certificate,
+    string? ScenarioCode,
+    string? ScenarioTitle,
+    string PlayerName,
+    string PlayerInitials);
+
+public sealed record SkillsPageViewModel(
+    LearnerProgressDashboardDto Progress,
+    string PlayerName,
+    string PlayerRole,
     string PlayerInitials);
