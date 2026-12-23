@@ -768,6 +768,7 @@
     if (briefReward) briefReward.textContent = '';
     if (briefStateBanner) briefStateBanner.hidden = true;
     if (briefDropBtn) briefDropBtn.hidden = true;
+    if (briefBoardBtn) briefBoardBtn.hidden = true;
     if (briefWorkspaceBtn) briefWorkspaceBtn.hidden = true;
     if (briefPrimaryBtn) {
       briefPrimaryBtn.disabled = true;

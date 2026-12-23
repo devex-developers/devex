@@ -447,7 +447,9 @@
     .dx-cert-topbar,
     .dx-cert-summary-grid,
     .dx-tour-fab,
-    .dx-tips-fab {
+    .dx-tips-fab,
+    .gd-tour,
+    .gd-tips {
         display: none !important;
     }
 

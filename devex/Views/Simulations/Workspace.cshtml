@@ -15,6 +15,7 @@
     {
         scenarioCode = Model.Scenario.Code,
         userId = Model.UserId,
+        playerName = Model.PlayerName,
         files = Model.Files,
         tests = Model.Tests,
         executionStatus = Model.ExecutionStatus,
@@ -22,7 +23,8 @@
         submissionCount = Model.SubmissionCount,
         pullRequestStatus = Model.PullRequestStatus,
         xpReward = Model.Scenario.XpReward,
-        isPreviewMode = Model.IsPreviewMode
+        isPreviewMode = Model.IsPreviewMode,
+        taskProgress = Model.TaskProgress
     }, jsonOptions);
 
     var prTopLabel = Model.PullRequestStatus switch
@@ -101,15 +103,15 @@
             {
                 @if (Model.TaskProgress is not null)
                 {
-                    <a class="dx-ws-squad-link" href="/simulations/@Model.Scenario.Code/board" title="Open Kanban Task Board">
+                    <button type="button" class="dx-ws-squad-link" id="ws-board-toggle" aria-expanded="false" aria-controls="ws-board-drawer" title="Open Kanban Task Board">
                         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                             <rect x="2" y="2.5" width="3.2" height="11" rx="0.8" stroke="currentColor" stroke-width="1.3" />
                             <rect x="6.4" y="2.5" width="3.2" height="7.5" rx="0.8" stroke="currentColor" stroke-width="1.3" />
                             <rect x="10.8" y="2.5" width="3.2" height="9.2" rx="0.8" stroke="currentColor" stroke-width="1.3" />
                         </svg>
                         <span>Board</span>
-                        <span class="dx-mono" style="font-size:11px;opacity:.8;">@Model.TaskProgress.DoneCount/@Model.TaskProgress.TotalTasks</span>
-                    </a>
+                        <span class="dx-mono dx-ws-board-count" id="ws-board-count">@Model.TaskProgress.DoneCount/@Model.TaskProgress.TotalTasks</span>
+                    </button>
                 }
 
                 <button type="button" class="dx-ws-squad-link" id="ws-team-toggle" aria-expanded="false" aria-controls="ws-team-drawer" title="Open Team Chat &amp; Status Reports">
@@ -625,6 +627,144 @@
                     </form>
                 </div>
                 <div id="ws-pr-diff-view" hidden></div>
+            </div>
+        </div>
+    </aside>
+
+    <div class="dx-ws-board-backdrop" id="ws-board-backdrop" hidden></div>
+    <aside class="dx-ws-board-drawer" id="ws-board-drawer" aria-label="Kanban Task Board" aria-hidden="true">
+        <header class="dx-ws-board-head">
+            <div class="dx-ws-board-head-info">
+                <div class="dx-ws-board-head-row">
+                    <h2 class="dx-ws-board-title">Task Board</h2>
+                    <span class="dx-mono dx-ws-board-ticket">@Model.Scenario.TeamContext.TicketId</span>
+                </div>
+                <span class="dx-ws-board-sub" id="ws-board-sub" role="status" aria-live="polite">
+                    @(Model.TaskProgress is not null
+                        ? $"{Model.TaskProgress.DoneCount} of {Model.TaskProgress.TotalTasks} tasks done · {Model.TaskProgress.CompletionPercent}%"
+                        : "Track assigned requirements")
+                </span>
+            </div>
+            <div class="dx-ws-board-head-actions">
+                <a class="dx-ws-board-action" href="/simulations/@Uri.EscapeDataString(Model.Scenario.Code)/board" title="Open full-page Kanban Task Board">Full Board ↗</a>
+                <button type="button" class="dx-ws-board-close" id="ws-board-close" aria-label="Close Task Board drawer">×</button>
+            </div>
+        </header>
+
+        <div class="dx-ws-board-progress" aria-hidden="true">
+            <div class="dx-ws-board-progress-fill" id="ws-board-progress-fill" style="width: @(Model.TaskProgress?.CompletionPercent ?? 0)%"></div>
+        </div>
+
+        <div class="dx-ws-board-body" id="ws-board-body">
+            <div class="dx-ws-board-error" id="ws-board-error" role="alert" hidden></div>
+
+            <div class="dx-ws-board-loading" id="ws-board-loading" hidden aria-live="polite">
+                <div class="dx-ws-board-skel dx-ws-board-skel--bar"></div>
+                <div class="dx-ws-board-skel-grid">
+                    <div class="dx-ws-board-skel dx-ws-board-skel--col"></div>
+                    <div class="dx-ws-board-skel dx-ws-board-skel--col"></div>
+                    <div class="dx-ws-board-skel dx-ws-board-skel--col"></div>
+                    <div class="dx-ws-board-skel dx-ws-board-skel--col"></div>
+                </div>
+            </div>
+
+            <div class="dx-ws-board-grid-view" id="ws-board-grid-view">
+                <div class="dx-ws-board-toolbar">
+                    <div class="dx-ws-board-search-wrap">
+                        <svg class="dx-ws-board-search-ico" width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                            <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.75" />
+                            <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+                        </svg>
+                        <input
+                            type="search"
+                            id="ws-board-search"
+                            class="dx-ws-board-search"
+                            placeholder="Filter tasks by key, title, or requirement..."
+                            aria-label="Filter tasks on board"
+                            autocomplete="off" />
+                    </div>
+                    <span class="dx-ws-board-hint">Drag cards or use status menu</span>
+                </div>
+
+                <div class="dx-ws-kanban" id="ws-board-kanban" aria-label="Kanban task columns">
+                    <div class="dx-ws-kanban-col dx-ws-kanban-col--todo" data-ws-col="todo">
+                        <header class="dx-ws-kanban-col-head">
+                            <span class="dx-ws-kanban-dot" aria-hidden="true"></span>
+                            <h3 class="dx-ws-kanban-col-title">To Do</h3>
+                            <span class="dx-mono dx-ws-kanban-col-count" data-ws-col-count="todo">0</span>
+                        </header>
+                        <div class="dx-ws-kanban-zone" data-ws-dropzone="todo" aria-label="To Do tasks"></div>
+                    </div>
+
+                    <div class="dx-ws-kanban-col dx-ws-kanban-col--in-progress" data-ws-col="in_progress">
+                        <header class="dx-ws-kanban-col-head">
+                            <span class="dx-ws-kanban-dot" aria-hidden="true"></span>
+                            <h3 class="dx-ws-kanban-col-title">In Progress</h3>
+                            <span class="dx-mono dx-ws-kanban-col-count" data-ws-col-count="in_progress">0</span>
+                        </header>
+                        <div class="dx-ws-kanban-zone" data-ws-dropzone="in_progress" aria-label="In Progress tasks"></div>
+                    </div>
+
+                    <div class="dx-ws-kanban-col dx-ws-kanban-col--in-review" data-ws-col="in_review">
+                        <header class="dx-ws-kanban-col-head">
+                            <span class="dx-ws-kanban-dot" aria-hidden="true"></span>
+                            <h3 class="dx-ws-kanban-col-title">In Review</h3>
+                            <span class="dx-mono dx-ws-kanban-col-count" data-ws-col-count="in_review">0</span>
+                        </header>
+                        <div class="dx-ws-kanban-zone" data-ws-dropzone="in_review" aria-label="In Review tasks"></div>
+                    </div>
+
+                    <div class="dx-ws-kanban-col dx-ws-kanban-col--done" data-ws-col="done">
+                        <header class="dx-ws-kanban-col-head">
+                            <span class="dx-ws-kanban-dot" aria-hidden="true"></span>
+                            <h3 class="dx-ws-kanban-col-title">Done</h3>
+                            <span class="dx-mono dx-ws-kanban-col-count" data-ws-col-count="done">0</span>
+                        </header>
+                        <div class="dx-ws-kanban-zone" data-ws-dropzone="done" aria-label="Done tasks"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dx-ws-board-detail-view" id="ws-board-detail-view" hidden>
+                <div class="dx-ws-board-detail-bar">
+                    <button type="button" class="dx-ws-board-back" id="ws-board-detail-back">
+                        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                            <path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                        <span>Back to Board</span>
+                    </button>
+                    <div class="dx-ws-board-detail-meta-right">
+                        <span class="dx-mono dx-ws-board-detail-key" id="ws-board-detail-key"></span>
+                        <label class="dx-sr-only" for="ws-board-detail-status">Task status</label>
+                        <select class="dx-ws-board-detail-select" id="ws-board-detail-status" data-status="todo">
+                            <option value="todo">To Do</option>
+                            <option value="in_progress">In Progress</option>
+                            <option value="in_review">In Review</option>
+                            <option value="done">Done</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="dx-ws-board-detail-content">
+                    <h3 class="dx-ws-board-detail-title" id="ws-board-detail-title"></h3>
+
+                    <div class="dx-ws-board-detail-pills" id="ws-board-detail-pills"></div>
+
+                    <section class="dx-ws-board-detail-sec">
+                        <h4 class="dx-ws-board-detail-label">Description</h4>
+                        <p class="dx-ws-board-detail-desc" id="ws-board-detail-desc"></p>
+                    </section>
+
+                    <section class="dx-ws-board-detail-sec">
+                        <h4 class="dx-ws-board-detail-label">Acceptance Criteria</h4>
+                        <ul class="dx-ws-board-detail-ac" id="ws-board-detail-criteria"></ul>
+                    </section>
+
+                    <section class="dx-ws-board-detail-sec">
+                        <h4 class="dx-ws-board-detail-label">Status History</h4>
+                        <ol class="dx-ws-board-history" id="ws-board-detail-history"></ol>
+                    </section>
+                </div>
             </div>
         </div>
     </aside>

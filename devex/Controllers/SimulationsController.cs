@@ -127,7 +127,7 @@ public sealed class SimulationsController : Controller
         var prStatus = !isPreviewMode && userId.HasValue
             ? await _pullRequestService.GetPullRequestStatusAsync(userId.Value, scenario.Id, ct)
             : null;
-        var taskProgress = userId.HasValue
+        var taskProgress = !isPreviewMode && userId.HasValue
             ? await _taskService.GetProgressSummaryAsync(userId.Value, scenario.Id, ct)
             : null;
 
@@ -148,6 +148,7 @@ public sealed class SimulationsController : Controller
     }
 
     [HttpGet("{code}/board")]
+    [RequirePageRole(UserRoles.Learner)]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public async Task<IActionResult> Board(string code, CancellationToken ct)
     {

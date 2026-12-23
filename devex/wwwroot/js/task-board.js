@@ -317,7 +317,10 @@
         if (errorEl) errorEl.textContent = msg;
         const select = card && card.querySelector(`[data-status-select="${taskId}"]`);
         if (select) select.value = previousStatus;
-        if (activeTaskId === taskId && modalStatus) modalStatus.value = previousStatus;
+        if (activeTaskId === taskId && modalStatus) {
+          modalStatus.value = previousStatus;
+          modalStatus.dataset.status = previousStatus;
+        }
         return;
       }
 
@@ -325,6 +328,9 @@
       upsertTaskInState(updatedTask);
       syncCardDom(updatedTask);
       updateProgressUi(res.data.progress);
+      if (searchInput && searchInput.value.trim()) {
+        applyBoardSearch();
+      }
 
       if (activeTaskId === taskId && dialog && dialog.open) {
         openTaskModal(taskId);
@@ -335,6 +341,10 @@
       if (errorEl) errorEl.textContent = 'Network error while updating task status.';
       const select = card && card.querySelector(`[data-status-select="${taskId}"]`);
       if (select) select.value = previousStatus;
+      if (activeTaskId === taskId && modalStatus) {
+        modalStatus.value = previousStatus;
+        modalStatus.dataset.status = previousStatus;
+      }
     } finally {
       if (card) card.classList.remove('is-saving');
     }

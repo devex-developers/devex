@@ -7,9 +7,9 @@ namespace devex.Controllers;
 
 [ApiController]
 [Route("api/simulations/{scenarioIdOrCode}/tasks")]
-[RequireAuth]
+[RequireAuth(UserRoles.Learner)]
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-public sealed class SimulationTasksApiController : ControllerBase
+public sealed class SimulationTasksApiController : DevExApiControllerBase
 {
     private readonly SimulationTaskService _taskService;
     private readonly ILogger<SimulationTasksApiController> _logger;
@@ -20,12 +20,6 @@ public sealed class SimulationTasksApiController : ControllerBase
     {
         _taskService = taskService;
         _logger = logger;
-    }
-
-    private static bool TryGetUserGuid(HttpContext httpContext, out Guid userId)
-    {
-        var raw = httpContext.GetDevExAuth()?.User.Id;
-        return Guid.TryParse(raw, out userId);
     }
 
     /// <summary>

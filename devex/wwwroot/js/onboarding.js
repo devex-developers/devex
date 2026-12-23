@@ -80,7 +80,7 @@
   function hasBlockingOverlay() {
     return Boolean(
       document.querySelector('dialog[open]') ||
-      document.querySelector('.dx-ws-team-drawer.is-open, .dx-ws-pr-drawer.is-open') ||
+      document.querySelector('.dx-ws-team-drawer.is-open, .dx-ws-pr-drawer.is-open, .dx-ws-board-drawer.is-open') ||
       document.querySelector('.gd-tips.is-open')
     );
   }

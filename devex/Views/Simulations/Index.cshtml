@@ -249,18 +249,18 @@
                             {
                                 <button type="button" class="dx-btn-outline dx-btn--sm dx-btn-state-pause" data-enrollment-action="pause" data-code="@s.Code">Pause</button>
                                 <button type="button" class="dx-btn-brief-ghost" data-view-brief="@s.Code">Brief</button>
-                                <a class="dx-btn-brief-ghost" href="/simulations/@s.Code/board">Board</a>
-                                <a class="dx-btn-workspace" href="/simulations/@s.Code/workspace">Continue Coding</a>
+                                <a class="dx-btn-brief-ghost" href="/simulations/@Uri.EscapeDataString(s.Code)/board">Board</a>
+                                <a class="dx-btn-workspace" href="/simulations/@Uri.EscapeDataString(s.Code)/workspace">Continue Coding</a>
                             }
                             else if (Model.CanEnroll && enrollmentStatus == "paused")
                             {
                                 <button type="button" class="dx-btn dx-btn--sm dx-btn-state-resume" data-enrollment-action="resume" data-code="@s.Code">Resume</button>
                                 <button type="button" class="dx-btn-brief-ghost" data-view-brief="@s.Code">Brief</button>
-                                <a class="dx-btn-brief-ghost" href="/simulations/@s.Code/board">Board</a>
+                                <a class="dx-btn-brief-ghost" href="/simulations/@Uri.EscapeDataString(s.Code)/board">Board</a>
                             }
                             else if (Model.CanEnroll && enrollmentStatus == "completed")
                             {
-                                <a class="dx-btn-brief-ghost" href="/simulations/@s.Code/board">Board</a>
+                                <a class="dx-btn-brief-ghost" href="/simulations/@Uri.EscapeDataString(s.Code)/board">Board</a>
                                 <button type="button" class="dx-btn dx-btn--sm dx-btn-mission" data-view-brief="@s.Code">
                                     Review
                                 </button>

@@ -3,6 +3,7 @@ using devex.Data;
 using devex.Data.Entities;
 using devex.Models;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace devex.Services;
 
@@ -82,11 +83,12 @@ public sealed class SimulationTaskService
 
         var isCompleted = enrollment.Status == EnrollmentStatus.Completed;
         var completedAt = enrollment.CompletedAt ?? now;
-        var addedAny = false;
+        var addedTasks = new List<SimulationTaskEntity>();
+        var addedHistory = new List<TaskStatusHistoryEntity>();
         for (var i = 0; i < totalCount; i++)
         {
             var req = requirements[i];
-            if (existingReqIds.Contains(req.Id))
+            if (!existingReqIds.Add(req.Id))
             {
                 continue;
             }
@@ -117,7 +119,9 @@ public sealed class SimulationTaskService
             };
 
             _db.SimulationTasks.Add(taskEntity);
-            _db.TaskStatusHistory.Add(new TaskStatusHistoryEntity
+            addedTasks.Add(taskEntity);
+
+            var initialHistory = new TaskStatusHistoryEntity
             {
                 Id = Guid.NewGuid(),
                 TaskId = taskId,
@@ -126,11 +130,13 @@ public sealed class SimulationTaskService
                 ToStatus = SimulationTaskStatus.Todo,
                 ChangedAt = baseStart,
                 Note = resetExisting ? "Re-assigned on scenario re-enrollment" : "Assigned on scenario enrollment"
-            });
+            };
+            _db.TaskStatusHistory.Add(initialHistory);
+            addedHistory.Add(initialHistory);
 
             if (isCompleted)
             {
-                _db.TaskStatusHistory.Add(new TaskStatusHistoryEntity
+                var completionHistory = new TaskStatusHistoryEntity
                 {
                     Id = Guid.NewGuid(),
                     TaskId = taskId,
@@ -139,15 +145,30 @@ public sealed class SimulationTaskService
                     ToStatus = SimulationTaskStatus.Done,
                     ChangedAt = completedAt,
                     Note = "Completed on pull request merge"
-                });
+                };
+                _db.TaskStatusHistory.Add(completionHistory);
+                addedHistory.Add(completionHistory);
             }
-
-            addedAny = true;
         }
 
-        if (addedAny)
+        if (addedTasks.Count > 0)
         {
-            await _db.SaveChangesAsync(ct);
+            try
+            {
+                await _db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                // A concurrent request backfilled tasks for the same enrollment; detach our duplicates and continue.
+                foreach (var h in addedHistory)
+                {
+                    _db.Entry(h).State = EntityState.Detached;
+                }
+                foreach (var t in addedTasks)
+                {
+                    _db.Entry(t).State = EntityState.Detached;
+                }
+            }
         }
     }
 
