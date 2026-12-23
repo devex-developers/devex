@@ -168,6 +168,35 @@ public sealed class ScenarioService
             earnedXp);
     }
 
+    public async Task<ScenarioDetailDto?> GetScenarioForPreviewAsync(
+        string idOrCode,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(idOrCode))
+        {
+            return null;
+        }
+
+        var trimmed = idOrCode.Trim();
+        ScenarioEntity? entity;
+
+        if (Guid.TryParse(trimmed, out var id))
+        {
+            entity = await _db.Scenarios
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s => s.Id == id, ct);
+        }
+        else
+        {
+            var normalizedCode = trimmed.ToUpperInvariant();
+            entity = await _db.Scenarios
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s => s.Code.ToUpper() == normalizedCode, ct);
+        }
+
+        return entity is null ? null : MapDetail(entity, enrollment: null);
+    }
+
     public async Task<ScenarioDetailDto?> GetPublishedScenarioAsync(
         string idOrCode,
         Guid? userId = null,

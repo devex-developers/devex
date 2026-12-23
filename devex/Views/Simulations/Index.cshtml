@@ -41,12 +41,15 @@
                 <button type="button" class="dx-hero-btn dx-hero-btn--primary" id="hero-random-quest">
                     🎲 Random Quest
                 </button>
-                <button type="button" class="dx-hero-btn dx-hero-btn--ghost" id="hero-active-toggle" data-status-toggle="active" aria-pressed="@(isActiveFilter ? "true" : "false")">
-                    Active (<span id="hero-active-num">@Model.Catalog.ActiveEnrollmentCount</span>)
-                </button>
-                <button type="button" class="dx-hero-btn dx-hero-btn--ghost dx-hero-btn--paused" id="hero-paused-toggle" data-status-toggle="paused" aria-pressed="@(isPausedFilter ? "true" : "false")">
-                    Paused (<span id="hero-paused-num">@Model.Catalog.PausedEnrollmentCount</span>)
-                </button>
+                @if (Model.CanEnroll)
+                {
+                    <button type="button" class="dx-hero-btn dx-hero-btn--ghost" id="hero-active-toggle" data-status-toggle="active" aria-pressed="@(isActiveFilter ? "true" : "false")">
+                        Active (<span id="hero-active-num">@Model.Catalog.ActiveEnrollmentCount</span>)
+                    </button>
+                    <button type="button" class="dx-hero-btn dx-hero-btn--ghost dx-hero-btn--paused" id="hero-paused-toggle" data-status-toggle="paused" aria-pressed="@(isPausedFilter ? "true" : "false")">
+                        Paused (<span id="hero-paused-num">@Model.Catalog.PausedEnrollmentCount</span>)
+                    </button>
+                }
             </div>
         </div>
 
@@ -76,6 +79,17 @@
         </div>
     </div>
 </header>
+
+@if (!Model.CanEnroll)
+{
+    <div class="dx-preview-banner" id="sim-preview-banner" role="status">
+        <span><strong>Preview Mode</strong> — Browsing as <strong>@Model.PlayerRole</strong>. Inspect briefs and test code in the sandbox without enrolling.</span>
+        <div class="dx-preview-banner-actions">
+            <a href="/content">Content Studio →</a>
+            <button type="button" class="dx-preview-banner-close" id="sim-preview-close" aria-label="Dismiss preview notice">×</button>
+        </div>
+    </div>
+}
 
 <section class="dx-catalog-toolbar" aria-label="Search and filter scenarios">
     <form id="catalog-filters" class="dx-toolbar-form" method="get" action="/simulations">
@@ -272,7 +286,7 @@
                             else
                             {
                                 <button type="button" class="dx-btn dx-btn--sm dx-btn-mission" data-view-brief="@s.Code">
-                                    @(enrollmentStatus == "completed" ? "Review " : "Accept quest ")<span class="dx-arrow" aria-hidden="true">→</span>
+                                    @(!Model.CanEnroll ? "Preview " : (enrollmentStatus == "completed" ? "Review " : "Accept quest "))<span class="dx-arrow" aria-hidden="true">→</span>
                                 </button>
                             }
                         </div>

@@ -18,7 +18,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220041702_AddSimulatedPullRequests";
+    public override string LastMigrationId => "20261221084656_AddCustomTeamPersonaRole";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -131,6 +131,14 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<string>("Email")
+                    .HasColumnType("text")
+                    .HasColumnName("email");
+
+                b.Property<string>("Name")
+                    .HasColumnType("text")
+                    .HasColumnName("name");
+
                 b.HasKey("Id");
 
                 b.ToTable("user", "neon_auth", t =>
@@ -227,7 +235,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("pull_request_comments", "public", t =>
                     {
-                        t.HasCheckConstraint("pull_request_comments_author_role_check", "author_role IN ('tech_lead', 'qa_tester', 'project_manager', 'learner')");
+                        t.HasCheckConstraint("pull_request_comments_author_role_check", "author_role IN ('tech_lead', 'qa_tester', 'project_manager', 'teammate', 'learner')");
 
                         t.HasCheckConstraint("pull_request_comments_kind_check", "comment_kind IN ('review_summary', 'inline', 'reply')");
 
@@ -781,7 +789,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("team_feed_messages_kind_check", "message_kind IN ('team_update', 'status_report')");
 
-                        t.HasCheckConstraint("team_feed_messages_persona_check", "persona_role IN ('project_manager', 'tech_lead', 'qa_tester', 'learner')");
+                        t.HasCheckConstraint("team_feed_messages_persona_check", "persona_role IN ('project_manager', 'tech_lead', 'qa_tester', 'teammate', 'learner')");
 
                         t.HasCheckConstraint("team_feed_messages_status_badge_check", "status_badge IS NULL OR status_badge IN ('on_track', 'blocked', 'ready_for_review')");
                     });

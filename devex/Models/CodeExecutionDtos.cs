@@ -94,4 +94,5 @@ public sealed record WorkspaceViewModel(
     string UserId,
     int UnreadTeamUpdatesCount = 0,
     int SubmissionCount = 0,
-    string? PullRequestStatus = null);
+    string? PullRequestStatus = null,
+    bool IsPreviewMode = false);

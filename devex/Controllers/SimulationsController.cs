@@ -9,6 +9,7 @@ namespace devex.Controllers;
 /// /simulations scenario catalog page. ProtectedRoutesMiddleware redirects signed-out visitors.
 /// </summary>
 [Route("simulations")]
+[RequirePageRole(UserRoles.Learner, UserRoles.Admin, UserRoles.ContentCreator)]
 public sealed class SimulationsController : Controller
 {
     private readonly ScenarioService _scenarioService;
@@ -99,23 +100,28 @@ public sealed class SimulationsController : Controller
             return Redirect($"/auth/sign-in?returnUrl={returnUrl}");
         }
 
+        var isLearner = string.Equals(auth.Profile.Role, UserRoles.Learner, StringComparison.Ordinal);
+        var isPreviewMode = !isLearner;
+
         Guid? userId = Guid.TryParse(auth.User.Id, out var parsedUserId) ? parsedUserId : null;
-        var scenario = await _scenarioService.GetPublishedScenarioAsync(code, userId, ct);
+        var scenario = isPreviewMode
+            ? await _scenarioService.GetScenarioForPreviewAsync(code, ct)
+            : await _scenarioService.GetPublishedScenarioAsync(code, userId, ct);
         if (scenario is null)
         {
             return NotFound();
         }
 
         var files = _testRunnerService.LoadStarterFiles(scenario);
-        var tests = _testRunnerService.GetScenarioTestMetadata(scenario.Code);
+        var tests = _testRunnerService.GetScenarioTestMetadata(scenario);
         var status = _executionService.GetStatus();
-        var unreadCount = userId.HasValue
+        var unreadCount = !isPreviewMode && userId.HasValue
             ? await _teamFeed.GetChannelUnreadCountAsync(userId.Value, scenario.Code, ct)
             : 0;
-        var submissionCount = userId.HasValue
+        var submissionCount = !isPreviewMode && userId.HasValue
             ? await _submissionService.GetSubmissionCountAsync(userId.Value, scenario.Id, ct)
             : 0;
-        var prStatus = userId.HasValue
+        var prStatus = !isPreviewMode && userId.HasValue
             ? await _pullRequestService.GetPullRequestStatusAsync(userId.Value, scenario.Id, ct)
             : null;
 
@@ -128,7 +134,8 @@ public sealed class SimulationsController : Controller
             auth.User.Id,
             unreadCount,
             submissionCount,
-            prStatus);
+            prStatus,
+            IsPreviewMode: isPreviewMode);
 
         return View(vm);
     }

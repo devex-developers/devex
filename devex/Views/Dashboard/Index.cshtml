@@ -514,6 +514,7 @@
                         <button type="button" class="dx-dash-filter" data-feed-filter="project_manager" aria-pressed="false">Project Manager</button>
                         <button type="button" class="dx-dash-filter" data-feed-filter="tech_lead" aria-pressed="false">Tech Lead</button>
                         <button type="button" class="dx-dash-filter" data-feed-filter="qa_tester" aria-pressed="false">QA Tester</button>
+                        <button type="button" class="dx-dash-filter" id="dash-filter-teammate" data-feed-filter="teammate" aria-pressed="false" @(selectedChannel.Roster.Any(p => p.Role == "teammate") ? "" : "hidden")>Teammates</button>
                         <button type="button" class="dx-dash-filter" data-feed-filter="learner" aria-pressed="false">My Reports</button>
                     </div>
 

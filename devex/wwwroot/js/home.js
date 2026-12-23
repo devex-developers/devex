@@ -3,8 +3,22 @@
   try {
     const res = await fetch('/api/auth/session', { credentials: 'same-origin' });
     if (!res.ok) return;
+    let role = 'learner';
+    try {
+      const data = await res.json();
+      if (data && data.profile && data.profile.role) role = data.profile.role;
+    } catch { /* ignore */ }
     document.querySelectorAll('[data-cta-guest]').forEach(e => { e.hidden = true; });
-    document.querySelectorAll('[data-cta-user]').forEach(e => { e.hidden = false; });
+    document.querySelectorAll('[data-cta-user]').forEach(e => {
+      e.hidden = false;
+      if (role === 'admin' || role === 'content_creator') {
+        const primary = e.querySelector('a[href="/simulations"]');
+        if (primary) {
+          primary.href = role === 'admin' ? '/admin' : '/content';
+          primary.textContent = role === 'admin' ? 'Open Admin Console' : 'Open Content Studio';
+        }
+      }
+    });
   } catch { /* stay on the guest view */ }
 })();
 

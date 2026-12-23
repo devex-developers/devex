@@ -11,7 +11,7 @@ namespace devex.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/dashboard")]
-[RequireAuth]
+[RequireAuth(UserRoles.Learner)]
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
 public sealed class LearnerProgressApiController : ControllerBase
 {

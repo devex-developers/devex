@@ -11,15 +11,18 @@ namespace devex.Controllers;
 public sealed class ProfileApiController : ControllerBase
 {
     private readonly DeveloperProfileService _profileService;
+    private readonly AdminUserService _adminUserService;
     private readonly NeonAuthService _neonAuth;
     private readonly ILogger<ProfileApiController> _logger;
 
     public ProfileApiController(
         DeveloperProfileService profileService,
+        AdminUserService adminUserService,
         NeonAuthService neonAuth,
         ILogger<ProfileApiController> logger)
     {
         _profileService = profileService;
+        _adminUserService = adminUserService;
         _neonAuth = neonAuth;
         _logger = logger;
     }
@@ -169,6 +172,14 @@ public sealed class ProfileApiController : ControllerBase
         if (string.IsNullOrWhiteSpace(password))
         {
             return JsonError("Current password is required to delete your account.", StatusCodes.Status400BadRequest);
+        }
+
+        if (Guid.TryParse(auth.User.Id, out var userGuid)
+            && await _adminUserService.IsLastActiveAdminAsync(userGuid, ct))
+        {
+            return JsonError(
+                "You cannot delete the last active administrator account. Promote another administrator first.",
+                StatusCodes.Status400BadRequest);
         }
 
         try
