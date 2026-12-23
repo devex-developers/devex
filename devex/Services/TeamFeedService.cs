@@ -390,6 +390,22 @@ public sealed class TeamFeedService
                 ct);
             if (leadMsg is not null) inserted.Add(leadMsg);
 
+            for (var i = 0; i < profile.ExtraPersonas.Count; i++)
+            {
+                var cp = profile.ExtraPersonas[i];
+                if (string.IsNullOrWhiteSpace(cp.KickoffMessage)) continue;
+                var cpMsg = await TryInsertMessageAsync(
+                    userId, scenario.Id, enrollment.Id,
+                    cp.Persona,
+                    triggerType: "enrollment_kickoff",
+                    dedupeKey: $"kickoff:custom:{cp.Id}",
+                    body: TeamEventScriptCatalog.Interpolate(cp.KickoffMessage, scenario, team, company),
+                    metadataJson: metaJson,
+                    createdAt: enrollment.StartedAt.AddSeconds(25 + (i * 5)),
+                    ct);
+                if (cpMsg is not null) inserted.Add(cpMsg);
+            }
+
             return BuildNotification(scenario.Code, inserted);
         }
         catch (Exception ex)
@@ -822,7 +838,6 @@ public sealed class TeamFeedService
         switch (report.StatusBadge)
         {
             case TeamFeedConstants.StatusBadges.Blocked:
-                responder = profile.TechLead;
                 var priorBlocked = await _db.TeamFeedMessages
                     .AsNoTracking()
                     .CountAsync(
@@ -832,7 +847,10 @@ public sealed class TeamFeedService
                              && m.StatusBadge == TeamFeedConstants.StatusBadges.Blocked,
                         ct);
 
-                replyBody = TeamEventScriptCatalog.MatchBlockedReply(profile, report.Body, report.Blockers, priorBlocked)
+                var (blockedResponder, matchedReply) = TeamEventScriptCatalog.MatchBlockedReplyWithSpeaker(
+                    profile, report.Body, report.Blockers, priorBlocked);
+                responder = blockedResponder;
+                replyBody = matchedReply
                             ?? "Let's look through the failing test assertions in the Workspace together—check the Spec acceptance criteria for any boundary cases.";
                 break;
 
@@ -966,6 +984,24 @@ public sealed class TeamFeedService
                     body: TeamEventScriptCatalog.Interpolate(profile.KickoffLead, enrollment.Scenario, team, company),
                     metadataJson: metaJson,
                     createdAt: enrollment.StartedAt.AddSeconds(15),
+                    ct);
+            }
+
+            for (var i = 0; i < profile.ExtraPersonas.Count; i++)
+            {
+                var cp = profile.ExtraPersonas[i];
+                if (string.IsNullOrWhiteSpace(cp.KickoffMessage)) continue;
+                var key = $"kickoff:custom:{cp.Id}";
+                if (keys.Contains(key)) continue;
+
+                await TryInsertMessageAsync(
+                    userId, enrollment.ScenarioId, enrollment.Id,
+                    cp.Persona,
+                    triggerType: "enrollment_kickoff",
+                    dedupeKey: key,
+                    body: TeamEventScriptCatalog.Interpolate(cp.KickoffMessage, enrollment.Scenario, team, company),
+                    metadataJson: metaJson,
+                    createdAt: enrollment.StartedAt.AddSeconds(25 + (i * 5)),
                     ct);
             }
 
@@ -1113,7 +1149,7 @@ public sealed class TeamFeedService
                 unreadCount,
                 channelMessages.Count,
                 lastActivity,
-                [profile.ProjectManager, profile.TechLead, profile.QaTester]));
+                [profile.ProjectManager, profile.TechLead, profile.QaTester, ..profile.ExtraPersonas.Select(c => c.Persona)]));
         }
 
         var orderedChannels = channels

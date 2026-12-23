@@ -38,6 +38,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.ToTable("user", "neon_auth", t => t.ExcludeFromMigrations());
             entity.HasKey(u => u.Id);
             entity.Property(u => u.Id).HasColumnName("id");
+            entity.Property(u => u.Email).HasColumnName("email");
+            entity.Property(u => u.Name).HasColumnName("name");
         });
 
         modelBuilder.Entity<DeveloperProfileEntity>(entity =>
@@ -395,7 +397,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                     "message_kind IN ('team_update', 'status_report')");
                 t.HasCheckConstraint(
                     "team_feed_messages_persona_check",
-                    "persona_role IN ('project_manager', 'tech_lead', 'qa_tester', 'learner')");
+                    "persona_role IN ('project_manager', 'tech_lead', 'qa_tester', 'teammate', 'learner')");
                 t.HasCheckConstraint(
                     "team_feed_messages_status_badge_check",
                     "status_badge IS NULL OR status_badge IN ('on_track', 'blocked', 'ready_for_review')");
@@ -730,7 +732,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                     "comment_kind IN ('review_summary', 'inline', 'reply')");
                 t.HasCheckConstraint(
                     "pull_request_comments_author_role_check",
-                    "author_role IN ('tech_lead', 'qa_tester', 'project_manager', 'learner')");
+                    "author_role IN ('tech_lead', 'qa_tester', 'project_manager', 'teammate', 'learner')");
                 t.HasCheckConstraint(
                     "pull_request_comments_verdict_check",
                     "verdict IS NULL OR verdict IN ('approved', 'changes_requested', 'commented')");

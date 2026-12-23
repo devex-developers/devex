@@ -1,8 +1,11 @@
 using System.Text.Json;
+using System.Threading.RateLimiting;
 using devex.Data;
+using devex.Filters;
 using devex.Middleware;
 using devex.Services;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -65,6 +68,26 @@ builder.Services.AddScoped<TeamFeedService>();
 builder.Services.AddScoped<LearnerProgressService>();
 builder.Services.AddScoped<TaskSubmissionService>();
 builder.Services.AddScoped<PullRequestService>();
+builder.Services.AddScoped<AdminUserService>();
+builder.Services.AddScoped<RunnerSpecValidator>();
+builder.Services.AddScoped<ContentManagementService>();
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("admin-api", httpContext =>
+    {
+        var key = httpContext.GetDevExAuth()?.User.Id
+                  ?? httpContext.Connection.RemoteIpAddress?.ToString()
+                  ?? "anonymous";
+        return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 120,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        });
+    });
+});
 
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
@@ -94,6 +117,7 @@ app.UseRouting();
 // Protects /dashboard, /simulations, /profile, /admin, /content (ported from Next.js proxy.ts).
 app.UseMiddleware<ProtectedRoutesMiddleware>();
 
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapStaticAssets();

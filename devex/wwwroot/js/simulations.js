@@ -5,6 +5,22 @@
   const heroEl = document.querySelector('.dx-quest-hero');
   const canEnroll = heroEl ? heroEl.dataset.canEnroll === 'true' : true;
 
+  const previewBanner = document.getElementById('sim-preview-banner');
+  const previewCloseBtn = document.getElementById('sim-preview-close');
+  if (previewBanner) {
+    try {
+      if (sessionStorage.getItem('devex:previewBannerDismissed') === '1') {
+        previewBanner.hidden = true;
+      }
+    } catch { /* ignore */ }
+    if (previewCloseBtn) {
+      previewCloseBtn.addEventListener('click', () => {
+        previewBanner.hidden = true;
+        try { sessionStorage.setItem('devex:previewBannerDismissed', '1'); } catch { /* ignore */ }
+      });
+    }
+  }
+
   const searchInput = document.getElementById('catalog-search');
   const difficultyInput = document.getElementById('catalog-difficulty');
   const statusInput = document.getElementById('catalog-status');
@@ -359,7 +375,7 @@
       viewBtn.dataset.viewBrief = s.code;
       actions.appendChild(viewBtn);
     } else {
-      const viewBtn = el('button', 'dx-btn dx-btn--sm dx-btn-mission', 'Start Simulation');
+      const viewBtn = el('button', 'dx-btn dx-btn--sm dx-btn-mission', !canEnroll ? 'Preview' : 'Start Simulation');
       viewBtn.type = 'button';
       viewBtn.dataset.viewBrief = s.code;
       actions.appendChild(viewBtn);

@@ -95,4 +95,5 @@ public sealed record WorkspaceViewModel(
     int UnreadTeamUpdatesCount = 0,
     int SubmissionCount = 0,
     string? PullRequestStatus = null,
+    bool IsPreviewMode = false,
     TaskBoardProgressDto? TaskProgress = null);

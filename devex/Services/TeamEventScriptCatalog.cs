@@ -10,7 +10,15 @@ namespace devex.Services;
 /// </summary>
 public static class TeamEventScriptCatalog
 {
-    public sealed record BlockedHintRule(IReadOnlyList<string> Keywords, string Reply);
+    public sealed record CustomPersonaScript(
+        string Id,
+        TeamPersonaDto Persona,
+        string? KickoffMessage);
+
+    public sealed record BlockedHintRule(
+        IReadOnlyList<string> Keywords,
+        string Reply,
+        string? SpeakerId = null);
 
     public sealed record ScenarioScriptProfile(
         TeamPersonaDto ProjectManager,
@@ -30,14 +38,142 @@ public static class TeamEventScriptCatalog
         string ReplyReadyPassed,
         string ReplyReadyIncomplete,
         IReadOnlyList<BlockedHintRule> BlockedHints,
-        IReadOnlyList<string> BlockedFallbackHints);
+        IReadOnlyList<string> BlockedFallbackHints,
+        IReadOnlyList<CustomPersonaScript>? CustomPersonas = null)
+    {
+        public IReadOnlyList<CustomPersonaScript> ExtraPersonas => CustomPersonas ?? [];
+    }
 
     public static ScenarioScriptProfile ResolveProfile(
         ScenarioEntity scenario,
         ScenarioTeamContextDto teamContext,
         ScenarioCompanyContextDto companyContext)
     {
-        return BuildBuiltInProfile(scenario.Code, teamContext, companyContext);
+        var baseProfile = BuildBuiltInProfile(scenario.Code, teamContext, companyContext);
+        return ApplyTeamScriptOverrides(baseProfile, scenario.TeamContext, teamContext);
+    }
+
+    private static ScenarioScriptProfile ApplyTeamScriptOverrides(
+        ScenarioScriptProfile baseProfile,
+        string? rawTeamContextJson,
+        ScenarioTeamContextDto teamContext)
+    {
+        if (string.IsNullOrWhiteSpace(rawTeamContextJson))
+        {
+            return baseProfile;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(rawTeamContextJson);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object
+                || !doc.RootElement.TryGetProperty("teamScripts", out var scripts)
+                || scripts.ValueKind != JsonValueKind.Object)
+            {
+                return baseProfile;
+            }
+
+            static string? ReadOpt(JsonElement obj, string prop)
+            {
+                if (obj.TryGetProperty(prop, out var el) && el.ValueKind == JsonValueKind.String)
+                {
+                    var val = el.GetString()?.Trim();
+                    return string.IsNullOrEmpty(val) ? null : val;
+                }
+                return null;
+            }
+
+            var pmName = ReadOpt(scripts, "pmName") ?? baseProfile.ProjectManager.Name;
+            var pmTitle = ReadOpt(scripts, "pmTitle") ?? baseProfile.ProjectManager.Title;
+            var leadName = ReadOpt(scripts, "leadName") ?? baseProfile.TechLead.Name;
+            var leadTitle = ReadOpt(scripts, "leadTitle")
+                ?? (string.IsNullOrWhiteSpace(teamContext.LeadRole) ? baseProfile.TechLead.Title : teamContext.LeadRole);
+            var qaName = ReadOpt(scripts, "qaName") ?? baseProfile.QaTester.Name;
+            var qaTitle = ReadOpt(scripts, "qaTitle") ?? baseProfile.QaTester.Title;
+
+            var pm = new TeamPersonaDto(TeamFeedConstants.PersonaRoles.ProjectManager, pmName, pmTitle, ComputeInitials(pmName));
+            var lead = new TeamPersonaDto(TeamFeedConstants.PersonaRoles.TechLead, leadName, leadTitle, ComputeInitials(leadName));
+            var qa = new TeamPersonaDto(TeamFeedConstants.PersonaRoles.QaTester, qaName, qaTitle, ComputeInitials(qaName));
+
+            var customPersonas = new List<CustomPersonaScript>();
+            if (scripts.TryGetProperty("customPersonas", out var cpEl) && cpEl.ValueKind == JsonValueKind.Array)
+            {
+                var seenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var idx = 0;
+                foreach (var item in cpEl.EnumerateArray())
+                {
+                    if (item.ValueKind != JsonValueKind.Object) continue;
+                    var cpName = ReadOpt(item, "name");
+                    if (string.IsNullOrEmpty(cpName)) continue;
+
+                    idx++;
+                    var rawId = ReadOpt(item, "id");
+                    var cpId = string.IsNullOrWhiteSpace(rawId) ? $"custom-{idx}" : rawId;
+                    if (!seenIds.Add(cpId)) cpId = $"custom-{idx}";
+
+                    var cpTitle = ReadOpt(item, "title") ?? "Teammate";
+                    var cpKickoff = ReadOpt(item, "kickoffMessage");
+                    var cpDto = new TeamPersonaDto(
+                        TeamFeedConstants.PersonaRoles.Teammate,
+                        cpName,
+                        cpTitle,
+                        ComputeInitials(cpName));
+
+                    customPersonas.Add(new CustomPersonaScript(cpId, cpDto, cpKickoff));
+                    if (customPersonas.Count >= 6) break;
+                }
+            }
+
+            IReadOnlyList<BlockedHintRule> blockedHints = baseProfile.BlockedHints;
+            if (scripts.TryGetProperty("blockedHints", out var hintsEl) && hintsEl.ValueKind == JsonValueKind.Array)
+            {
+                var parsedHints = new List<BlockedHintRule>();
+                foreach (var item in hintsEl.EnumerateArray())
+                {
+                    if (item.ValueKind != JsonValueKind.Object) continue;
+                    var reply = ReadOpt(item, "reply");
+                    if (string.IsNullOrEmpty(reply)) continue;
+
+                    var keywords = new List<string>();
+                    if (item.TryGetProperty("keywords", out var kwEl) && kwEl.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var kw in kwEl.EnumerateArray())
+                        {
+                            if (kw.ValueKind == JsonValueKind.String)
+                            {
+                                var k = kw.GetString()?.Trim();
+                                if (!string.IsNullOrEmpty(k)) keywords.Add(k);
+                            }
+                        }
+                    }
+
+                    if (keywords.Count > 0)
+                    {
+                        var speakerId = ReadOpt(item, "speakerId");
+                        parsedHints.Add(new BlockedHintRule(keywords, reply, speakerId));
+                    }
+                }
+
+                blockedHints = parsedHints;
+            }
+
+            return baseProfile with
+            {
+                ProjectManager = pm,
+                TechLead = lead,
+                QaTester = qa,
+                KickoffPm = ReadOpt(scripts, "kickoffPm") ?? baseProfile.KickoffPm,
+                KickoffLead = ReadOpt(scripts, "kickoffLead") ?? baseProfile.KickoffLead,
+                FirstDraftSaved = ReadOpt(scripts, "firstDraftSaved") ?? baseProfile.FirstDraftSaved,
+                AllTestsPassedLead = ReadOpt(scripts, "allTestsPassedLead") ?? baseProfile.AllTestsPassedLead,
+                BlockedHints = blockedHints,
+                CustomPersonas = customPersonas
+            };
+        }
+        catch (JsonException)
+        {
+            return baseProfile;
+        }
     }
 
     public static string Interpolate(
@@ -62,7 +198,27 @@ public static class TeamEventScriptCatalog
             .Replace("{FirstDiagnostic}", firstDiagnostic ?? "a compiler error", StringComparison.Ordinal);
     }
 
-    public static string? MatchBlockedReply(
+    public static TeamPersonaDto ResolveSpeaker(ScenarioScriptProfile profile, string? speakerId)
+    {
+        if (string.IsNullOrWhiteSpace(speakerId))
+        {
+            return profile.TechLead;
+        }
+
+        var key = speakerId.Trim();
+        if (string.Equals(key, TeamFeedConstants.PersonaRoles.ProjectManager, StringComparison.OrdinalIgnoreCase))
+            return profile.ProjectManager;
+        if (string.Equals(key, TeamFeedConstants.PersonaRoles.TechLead, StringComparison.OrdinalIgnoreCase))
+            return profile.TechLead;
+        if (string.Equals(key, TeamFeedConstants.PersonaRoles.QaTester, StringComparison.OrdinalIgnoreCase))
+            return profile.QaTester;
+
+        var custom = profile.ExtraPersonas.FirstOrDefault(
+            c => string.Equals(c.Id, key, StringComparison.OrdinalIgnoreCase));
+        return custom?.Persona ?? profile.TechLead;
+    }
+
+    public static (TeamPersonaDto Responder, string? Reply) MatchBlockedReplyWithSpeaker(
         ScenarioScriptProfile profile,
         string? summary,
         string? blockers,
@@ -75,19 +231,26 @@ public static class TeamEventScriptCatalog
             {
                 if (rule.Keywords.Any(k => combined.Contains(k, StringComparison.OrdinalIgnoreCase)))
                 {
-                    return rule.Reply;
+                    return (ResolveSpeaker(profile, rule.SpeakerId), rule.Reply);
                 }
             }
         }
 
         if (profile.BlockedFallbackHints.Count == 0)
         {
-            return null;
+            return (profile.TechLead, null);
         }
 
         var index = Math.Abs(priorBlockedCount) % profile.BlockedFallbackHints.Count;
-        return profile.BlockedFallbackHints[index];
+        return (profile.TechLead, profile.BlockedFallbackHints[index]);
     }
+
+    public static string? MatchBlockedReply(
+        ScenarioScriptProfile profile,
+        string? summary,
+        string? blockers,
+        int priorBlockedCount) =>
+        MatchBlockedReplyWithSpeaker(profile, summary, blockers, priorBlockedCount).Reply;
 
     public static string ComputeInitials(string name)
     {

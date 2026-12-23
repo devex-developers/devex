@@ -35,6 +35,7 @@ public static class PullRequestConstants
         public const string TechLead = "tech_lead";
         public const string QaTester = "qa_tester";
         public const string ProjectManager = "project_manager";
+        public const string Teammate = "teammate";
         public const string Learner = "learner";
     }
 }

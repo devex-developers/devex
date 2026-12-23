@@ -49,13 +49,30 @@
     });
   }
 
+  function postLoginUrl(role) {
+    const explicit = new URLSearchParams(location.search).get('returnUrl');
+    if (explicit && explicit.startsWith('/') && !explicit.startsWith('//')) return explicit;
+    if (role === 'admin') return '/admin';
+    if (role === 'content_creator') return '/content';
+    return '/dashboard';
+  }
+
+  if (new URLSearchParams(location.search).get('deactivated') === '1') {
+    const loginErr = document.querySelector('#login-form [data-form-error]');
+    if (loginErr) loginErr.textContent = 'This account has been deactivated by an administrator.';
+  }
+
   onSubmit('login-form', async (form, btn) => {
     setBusy(btn, true, 'Logging in…');
     const f = new FormData(form);
     const res = await api('POST', '/api/auth/login', {
       email: f.get('email'), password: f.get('password'), rememberMe: form.rememberMe.checked
     });
-    if (res.ok) { location.assign(safeReturnUrl()); return; }
+    if (res.ok) {
+      const role = res.data && res.data.profile ? res.data.profile.role : 'learner';
+      location.assign(postLoginUrl(role));
+      return;
+    }
     setBusy(btn, false);
     showErrors(form, res);
   });

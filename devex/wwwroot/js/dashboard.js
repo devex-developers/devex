@@ -40,6 +40,7 @@
   const activeCompanyEl = document.getElementById('dash-active-company');
   const markReadBtn = document.getElementById('dash-mark-read-btn');
   const filterUnreadNumEl = document.getElementById('dash-filter-unread-num');
+  const filterTeammateBtn = document.getElementById('dash-filter-teammate');
   const filterBtns = Array.from(document.querySelectorAll('[data-feed-filter]'));
 
   const streamEl = document.getElementById('dash-feed-stream');
@@ -516,6 +517,19 @@
     if (filterUnreadNumEl) {
       filterUnreadNumEl.textContent = String(unread);
       filterUnreadNumEl.hidden = unread <= 0;
+    }
+
+    if (filterTeammateBtn) {
+      const hasTeammates = Array.isArray(ch.roster) && ch.roster.some(p => p.role === 'teammate');
+      filterTeammateBtn.hidden = !hasTeammates;
+      if (!hasTeammates && activeFilter === 'teammate') {
+        activeFilter = 'all';
+        filterBtns.forEach(b => {
+          const on = b.dataset.feedFilter === 'all';
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-pressed', String(on));
+        });
+      }
     }
 
     const canCompose = Boolean(state.canPostReports) && ch.enrollmentStatus !== 'completed';
