@@ -33,8 +33,8 @@ public sealed partial class TaskSubmissionService
     };
 
     private readonly AppDbContext _db;
-    private readonly ScenarioService _scenarioService;
-    private readonly TestRunnerService _testRunnerService;
+    private readonly IScenarioService _scenarioService;
+    private readonly ITestRunnerService _testRunnerService;
     private readonly WorkspaceDraftService _draftService;
     private readonly TeamFeedService _teamFeed;
     private readonly CodeExecutionOptions _options;
@@ -42,8 +42,8 @@ public sealed partial class TaskSubmissionService
 
     public TaskSubmissionService(
         AppDbContext db,
-        ScenarioService scenarioService,
-        TestRunnerService testRunnerService,
+        IScenarioService scenarioService,
+        ITestRunnerService testRunnerService,
         WorkspaceDraftService draftService,
         TeamFeedService teamFeed,
         IOptions<CodeExecutionOptions> options,

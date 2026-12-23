@@ -7,10 +7,11 @@ using Microsoft.AspNetCore.Mvc;
 namespace devex.Controllers;
 
 [Route("api/auth")]
-public sealed class AuthApiController : ControllerBase
+[AutoValidateAntiforgeryToken]
+public sealed class AuthApiController : DevExApiControllerBase
 {
     private readonly NeonAuthService _neonAuth;
-    private readonly DeveloperProfileService _profileService;
+    private readonly IDeveloperProfileService _profileService;
     private readonly ILogger<AuthApiController> _logger;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -20,21 +21,12 @@ public sealed class AuthApiController : ControllerBase
 
     public AuthApiController(
         NeonAuthService neonAuth,
-        DeveloperProfileService profileService,
+        IDeveloperProfileService profileService,
         ILogger<AuthApiController> logger)
     {
         _neonAuth = neonAuth;
         _profileService = profileService;
         _logger = logger;
-    }
-
-    private static IActionResult JsonError(string message, int statusCode, object? details = null)
-    {
-        object payload = details is not null
-            ? new { error = message, details }
-            : new { error = message };
-
-        return new JsonResult(payload) { StatusCode = statusCode };
     }
 
     /// <summary>

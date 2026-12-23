@@ -12,17 +12,18 @@ namespace devex.Controllers;
 [ApiController]
 [Route("api/workspace")]
 [RequireAuth]
+[AutoValidateAntiforgeryToken]
 public sealed class CodeExecutionApiController : ControllerBase
 {
-    private readonly ScenarioService _scenarioService;
-    private readonly TestRunnerService _testRunnerService;
-    private readonly CodeExecutionService _executionService;
+    private readonly IScenarioService _scenarioService;
+    private readonly ITestRunnerService _testRunnerService;
+    private readonly ICodeExecutionService _executionService;
     private readonly TeamFeedService _teamFeed;
 
     public CodeExecutionApiController(
-        ScenarioService scenarioService,
-        TestRunnerService testRunnerService,
-        CodeExecutionService executionService,
+        IScenarioService scenarioService,
+        ITestRunnerService testRunnerService,
+        ICodeExecutionService executionService,
         TeamFeedService teamFeed)
     {
         _scenarioService = scenarioService;

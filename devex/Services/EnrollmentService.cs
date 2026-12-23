@@ -9,7 +9,7 @@ namespace devex.Services;
 /// <summary>
 /// Manages learner simulation enrollment lifecycle states: active, paused, and resumed (FR-07).
 /// </summary>
-public sealed class EnrollmentService
+public sealed class EnrollmentService : IEnrollmentService
 {
     private readonly AppDbContext _db;
     private readonly TeamFeedService _teamFeed;

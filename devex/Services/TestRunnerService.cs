@@ -8,7 +8,7 @@ namespace devex.Services;
 /// Loads scenario starter packages and predefined unit test suites, then executes
 /// learner C# code against them via <see cref="CodeExecutionService"/> (Spec: FR-13, FR-14, FR-15).
 /// </summary>
-public sealed partial class TestRunnerService
+public sealed partial class TestRunnerService : ITestRunnerService
 {
     private const string TestResultsPrefix = "DEVEX_TEST_RESULTS_JSON:";
 
@@ -155,12 +155,12 @@ public sealed partial class TestRunnerService
         }
         """;
 
-    private readonly CodeExecutionService _executionService;
+    private readonly ICodeExecutionService _executionService;
     private readonly string _repoRoot;
     private readonly ILogger<TestRunnerService> _logger;
 
     public TestRunnerService(
-        CodeExecutionService executionService,
+        ICodeExecutionService executionService,
         IWebHostEnvironment env,
         ILogger<TestRunnerService> logger)
     {

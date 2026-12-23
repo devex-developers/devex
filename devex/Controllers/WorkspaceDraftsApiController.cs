@@ -12,7 +12,7 @@ namespace devex.Controllers;
 [Route("api/workspace/{idOrCode}/draft")]
 [RequireAuth(UserRoles.Learner)]
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-public sealed class WorkspaceDraftsApiController : ControllerBase
+public sealed class WorkspaceDraftsApiController : DevExApiControllerBase
 {
     private readonly WorkspaceDraftService _draftService;
     private readonly ILogger<WorkspaceDraftsApiController> _logger;
@@ -23,12 +23,6 @@ public sealed class WorkspaceDraftsApiController : ControllerBase
     {
         _draftService = draftService;
         _logger = logger;
-    }
-
-    private static bool TryGetUserGuid(HttpContext httpContext, out Guid userId)
-    {
-        var raw = httpContext.GetDevExAuth()?.User.Id;
-        return Guid.TryParse(raw, out userId);
     }
 
     [HttpGet]
