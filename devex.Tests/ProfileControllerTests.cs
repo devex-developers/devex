@@ -214,10 +214,13 @@ public sealed class ProfileControllerTests
         // Assert
         var view = result as ViewResult;
         Assert.That(view, Is.Not.Null);
+        var model = view!.Model as ProfilePageViewModel;
         Assert.Multiple(() =>
         {
             Assert.That(_controller.ModelState.ContainsKey("Form.ExperienceLevel"), Is.True);
             Assert.That(_profileService.UpdateCalls, Is.EqualTo(0));
+            Assert.That(model, Is.Not.Null);
+            Assert.That(model!.Form.Skills, Is.EqualTo(new[] { "C#", ".NET" }));
         });
     }
 

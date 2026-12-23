@@ -45,6 +45,11 @@ public sealed class ProfileController : Controller
             return Redirect("/auth/sign-in?returnUrl=%2Fprofile");
         }
 
+        if (form.Skills.Count == 0 && auth.Profile.Skills.Count > 0)
+        {
+            form.Skills = [.. auth.Profile.Skills];
+        }
+
         if (!ExperienceLevels.IsValid(form.ExperienceLevel))
         {
             ModelState.AddModelError(
