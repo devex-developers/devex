@@ -147,6 +147,32 @@ public sealed class SimulationsController : Controller
         return View(vm);
     }
 
+    [HttpGet("board")]
+    [RequirePageRole(UserRoles.Learner)]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public async Task<IActionResult> BoardIndex(CancellationToken ct)
+    {
+        var auth = HttpContext.GetDevExAuth();
+        if (auth is null)
+        {
+            return Redirect("/auth/sign-in?returnUrl=%2Fsimulations%2Fboard");
+        }
+
+        if (!Guid.TryParse(auth.User.Id, out var userId))
+        {
+            return Redirect("/simulations");
+        }
+
+        var enrolledBoards = await _taskService.ListEnrolledBoardOptionsAsync(userId, ct);
+        if (enrolledBoards.Count > 0)
+        {
+            return Redirect($"/simulations/{Uri.EscapeDataString(enrolledBoards[0].ScenarioCode)}/board");
+        }
+
+        var vm = new TaskBoardViewModel(null, auth.Profile.DisplayName, "Learner", enrolledBoards);
+        return View("Board", vm);
+    }
+
     [HttpGet("{code}/board")]
     [RequirePageRole(UserRoles.Learner)]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
@@ -167,8 +193,10 @@ public sealed class SimulationsController : Controller
         var board = await _taskService.GetBoardAsync(userId, code, ct);
         if (board is null)
         {
-            return Redirect("/simulations");
+            return Redirect("/simulations/board");
         }
+
+        var enrolledBoards = await _taskService.ListEnrolledBoardOptionsAsync(userId, ct);
 
         var roleLabel = auth.Profile.Role switch
         {
@@ -177,7 +205,7 @@ public sealed class SimulationsController : Controller
             _ => "Learner"
         };
 
-        var vm = new TaskBoardViewModel(board, auth.Profile.DisplayName, roleLabel);
+        var vm = new TaskBoardViewModel(board, auth.Profile.DisplayName, roleLabel, enrolledBoards);
         return View(vm);
     }
 }

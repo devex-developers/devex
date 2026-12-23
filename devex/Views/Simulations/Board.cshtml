@@ -1,14 +1,56 @@
 @using System.Text.Json
 @model devex.Models.TaskBoardViewModel
 @{
-    var scenario = Model.Board.Scenario;
+    ViewData["Nav"] = "board";
+    Layout = "_AppLayout";
+
+    var enrolledBoards = Model.EnrolledBoards ?? [];
+    var hasBoard = Model.Board is not null;
+
+    ViewData["Title"] = hasBoard
+        ? $"{Model.Board!.Scenario.Title} - Task Board"
+        : "Task Board";
+}
+
+<link rel="stylesheet" href="~/css/task-board.css" asp-append-version="true" />
+
+@if (!hasBoard)
+{
+    <div class="dx-board-page">
+        <header class="dx-quest-hero dx-board-hero">
+            <div class="dx-pixel-strip" aria-hidden="true"></div>
+            <div class="dx-quest-hero-inner dx-board-hero-inner">
+                <div class="dx-board-hero-main">
+                    <span class="dx-quest-eyebrow dx-board-eyebrow">Kanban Task Board</span>
+                    <h1 class="dx-h1 dx-board-title">Your Sprint Board</h1>
+                    <p class="dx-quest-sub dx-board-sub">
+                        Start a simulation to automatically receive assigned project requirements and track them across To Do, In Progress, In Review, and Done.
+                    </p>
+                    <div class="dx-hero-actions">
+                        <a class="dx-hero-btn dx-hero-btn--primary" href="/simulations">
+                            Browse Simulations
+                        </a>
+                        <a class="dx-hero-btn dx-hero-btn--ghost" href="/dashboard">
+                            Back to Dashboard
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <section class="dx-panel dx-catalog-empty" aria-label="No active task boards">
+            <h2 class="dx-h2">No active task boards yet</h2>
+            <p class="dx-muted">Enroll in any scenario from the Simulations catalog to populate your Kanban board.</p>
+            <a class="dx-btn dx-btn--inline" href="/simulations">Explore Simulations</a>
+        </section>
+    </div>
+}
+else
+{
+    var scenario = Model.Board!.Scenario;
     var progress = Model.Board.Progress;
     var enrollment = Model.Board.Enrollment;
     var tasks = Model.Board.Tasks;
-
-    ViewData["Title"] = $"{scenario.Title} - Task Board";
-    ViewData["Nav"] = "simulations";
-    Layout = "_AppLayout";
 
     var diffLabel = scenario.DifficultyLevel switch
     {
@@ -41,9 +83,6 @@
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
     var bootstrapJson = JsonSerializer.Serialize(Model.Board, jsonOptions);
-}
-
-<link rel="stylesheet" href="~/css/task-board.css" asp-append-version="true" />
 
 <div class="dx-board-page" id="task-board-root" data-scenario-code="@scenario.Code">
     <header class="dx-quest-hero dx-board-hero">
@@ -66,9 +105,31 @@
                 </p>
 
                 <div class="dx-hero-actions">
-                    <a class="dx-hero-btn dx-hero-btn--primary" href="/simulations/@Uri.EscapeDataString(scenario.Code)/workspace">
+                    <a class="dx-hero-btn dx-hero-btn--primary" id="board-open-workspace" href="/simulations/@Uri.EscapeDataString(scenario.Code)/workspace">
                         Open Workspace
                     </a>
+                    @if (enrolledBoards.Count > 1)
+                    {
+                        <button
+                            type="button"
+                            class="dx-hero-btn dx-hero-btn--ghost dx-board-switch-trigger"
+                            id="board-switcher-btn"
+                            aria-haspopup="menu"
+                            aria-expanded="false"
+                            aria-controls="board-switcher-menu"
+                            title="Switch between your enrolled simulation boards">
+                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <rect x="2" y="2.5" width="3.2" height="11" rx="0.8" stroke="currentColor" stroke-width="1.35" />
+                                <rect x="6.4" y="2.5" width="3.2" height="7.5" rx="0.8" stroke="currentColor" stroke-width="1.35" />
+                                <rect x="10.8" y="2.5" width="3.2" height="9.2" rx="0.8" stroke="currentColor" stroke-width="1.35" />
+                            </svg>
+                            <span>Switch Board</span>
+                            <span class="dx-mono dx-board-switch-count">@enrolledBoards.Count</span>
+                            <svg class="dx-board-switch-caret" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                        </button>
+                    }
                     <a class="dx-hero-btn dx-hero-btn--ghost" href="/simulations">
                         Back to Simulations
                     </a>
@@ -202,6 +263,48 @@
     </section>
 </div>
 
+@if (enrolledBoards.Count > 1)
+{
+    <div class="dx-board-switch-menu" id="board-switcher-menu" role="menu" aria-label="Switch simulation board" hidden>
+        <div class="dx-board-switch-menu-head">
+            <span>Simulation Boards</span>
+            <span class="dx-mono dx-board-switch-menu-count">@enrolledBoards.Count</span>
+        </div>
+        <div class="dx-board-switch-menu-list">
+            @foreach (var item in enrolledBoards)
+            {
+                var isSelected = string.Equals(item.ScenarioCode, scenario.Code, StringComparison.OrdinalIgnoreCase);
+                var statusText = item.EnrollmentStatus switch
+                {
+                    "paused" => "Paused",
+                    "completed" => "Completed",
+                    _ => "Active"
+                };
+                <a
+                    class="dx-board-switch-opt @(isSelected ? "is-active" : "")"
+                    href="/simulations/@Uri.EscapeDataString(item.ScenarioCode)/board"
+                    role="menuitem"
+                    aria-current="@(isSelected ? "page" : null)">
+                    <span class="dx-board-switch-dot dx-board-switch-dot--@item.EnrollmentStatus" aria-hidden="true"></span>
+                    <span class="dx-board-switch-opt-body">
+                        <span class="dx-board-switch-opt-top">
+                            <span class="dx-mono dx-board-switch-opt-ticket">@item.TicketId</span>
+                            <span class="dx-board-switch-opt-status dx-board-switch-opt-status--@item.EnrollmentStatus">@statusText</span>
+                        </span>
+                        <span class="dx-board-switch-opt-title">@item.ScenarioTitle</span>
+                    </span>
+                    @if (isSelected)
+                    {
+                        <svg class="dx-board-switch-check" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                            <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    }
+                </a>
+            }
+        </div>
+    </div>
+}
+
 <dialog id="task-detail-dialog" class="dx-dialog dx-jira-dialog" aria-labelledby="task-modal-title">
     <header class="dx-jira-modal-head">
         <div class="dx-jira-modal-crumb">
@@ -306,6 +409,7 @@
 </div>
 
 <script id="task-board-bootstrap" type="application/json">@Html.Raw(bootstrapJson)</script>
+}
 
 @section Scripts {
     <script src="~/js/task-board.js" asp-append-version="true"></script>

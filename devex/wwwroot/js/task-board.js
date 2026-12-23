@@ -460,5 +460,67 @@
     searchInput.addEventListener('input', applyBoardSearch);
   }
 
+  // In-Hero Board Switcher Popover
+  const switcherBtn = document.getElementById('board-switcher-btn');
+  const switcherMenu = document.getElementById('board-switcher-menu');
+
+  function closeSwitcherMenu(restoreFocus) {
+    if (!switcherMenu || !switcherBtn || switcherMenu.hidden) return;
+    switcherMenu.hidden = true;
+    switcherBtn.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) switcherBtn.focus({ preventScroll: true });
+  }
+
+  function openSwitcherMenu() {
+    if (!switcherMenu || !switcherBtn) return;
+    switcherMenu.hidden = false;
+    switcherBtn.setAttribute('aria-expanded', 'true');
+
+    const rect = switcherBtn.getBoundingClientRect();
+    const menuW = switcherMenu.offsetWidth || 320;
+    const left = Math.min(window.innerWidth - menuW - 12, Math.max(12, rect.left));
+    const top = rect.bottom + 8;
+    switcherMenu.style.left = `${left}px`;
+    switcherMenu.style.top = `${top}px`;
+  }
+
+  if (switcherBtn && switcherMenu) {
+    switcherBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      if (switcherMenu.hidden) {
+        openSwitcherMenu();
+      } else {
+        closeSwitcherMenu(false);
+      }
+    });
+
+    document.addEventListener('click', e => {
+      if (!switcherMenu.hidden && !switcherMenu.contains(e.target) && !switcherBtn.contains(e.target)) {
+        closeSwitcherMenu(false);
+      }
+    });
+
+    document.addEventListener('keydown', e => {
+      if (switcherMenu.hidden) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeSwitcherMenu(true);
+      } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const items = Array.from(switcherMenu.querySelectorAll('[role="menuitem"]'));
+        if (!items.length) return;
+        e.preventDefault();
+        const idx = items.indexOf(document.activeElement);
+        const nextIdx = e.key === 'ArrowDown'
+          ? (idx + 1) % items.length
+          : (idx <= 0 ? items.length - 1 : idx - 1);
+        items[nextIdx].focus();
+      }
+    });
+
+    window.addEventListener('scroll', () => closeSwitcherMenu(false), true);
+    window.addEventListener('resize', () => closeSwitcherMenu(false));
+    document.addEventListener('dx:close-drawers', () => closeSwitcherMenu(false));
+  }
+
   localizeRenderedDates();
 })();

@@ -92,7 +92,14 @@ public sealed record TaskStatusUpdateResponse(
     TaskBoardProgressDto Progress,
     string Message);
 
+public sealed record TaskBoardSwitcherItemDto(
+    string ScenarioCode,
+    string TicketId,
+    string ScenarioTitle,
+    string EnrollmentStatus);
+
 public sealed record TaskBoardViewModel(
-    TaskBoardResponse Board,
+    TaskBoardResponse? Board,
     string PlayerName,
-    string PlayerRole);
+    string PlayerRole,
+    IReadOnlyList<TaskBoardSwitcherItemDto>? EnrolledBoards = null);

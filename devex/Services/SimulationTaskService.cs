@@ -454,6 +454,36 @@ public sealed class SimulationTaskService
         return ComputeProgressFromStatuses(statuses);
     }
 
+    public async Task<IReadOnlyList<TaskBoardSwitcherItemDto>> ListEnrolledBoardOptionsAsync(
+        Guid userId,
+        CancellationToken ct = default)
+    {
+        var enrollments = await _db.SimulationEnrollments
+            .AsNoTracking()
+            .Include(e => e.Scenario)
+            .Where(e => e.UserId == userId
+                        && e.Status != EnrollmentStatus.Dropped
+                        && e.Scenario != null
+                        && e.Scenario.IsPublished)
+            .OrderByDescending(e => e.UpdatedAt)
+            .ToListAsync(ct);
+
+        return enrollments
+            .OrderBy(e => e.Status switch
+            {
+                EnrollmentStatus.Active => 0,
+                EnrollmentStatus.Paused => 1,
+                _ => 2
+            })
+            .ThenByDescending(e => e.UpdatedAt)
+            .Select(e => new TaskBoardSwitcherItemDto(
+                e.Scenario!.Code,
+                ExtractTicketId(e.Scenario.TeamContext, e.Scenario.Code),
+                e.Scenario.Title,
+                e.Status.ToDbString()))
+            .ToList();
+    }
+
     private static TaskBoardProgressDto ComputeProgress(IReadOnlyList<SimulationTaskEntity> tasks) =>
         ComputeProgressFromStatuses(tasks.Select(t => t.Status).ToList());
 
