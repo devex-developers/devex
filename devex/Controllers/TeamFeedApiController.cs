@@ -13,7 +13,7 @@ namespace devex.Controllers;
 [Route("api/team-feed")]
 [RequireAuth]
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-public sealed class TeamFeedApiController : ControllerBase
+public sealed class TeamFeedApiController : DevExApiControllerBase
 {
     private readonly TeamFeedService _teamFeed;
     private readonly ILogger<TeamFeedApiController> _logger;
@@ -22,12 +22,6 @@ public sealed class TeamFeedApiController : ControllerBase
     {
         _teamFeed = teamFeed;
         _logger = logger;
-    }
-
-    private static bool TryGetUserGuid(HttpContext httpContext, out Guid userId)
-    {
-        var raw = httpContext.GetDevExAuth()?.User.Id;
-        return Guid.TryParse(raw, out userId);
     }
 
     [HttpGet("unread-count")]

@@ -8,7 +8,7 @@ namespace devex.Controllers;
 
 [Route("api/profile")]
 [RequireAuth]
-public sealed class ProfileApiController : ControllerBase
+public sealed class ProfileApiController : DevExApiControllerBase
 {
     private readonly IDeveloperProfileService _profileService;
     private readonly AdminUserService _adminUserService;
@@ -25,15 +25,6 @@ public sealed class ProfileApiController : ControllerBase
         _adminUserService = adminUserService;
         _neonAuth = neonAuth;
         _logger = logger;
-    }
-
-    private static IActionResult JsonError(string message, int statusCode, object? details = null)
-    {
-        object payload = details is not null
-            ? new { error = message, details }
-            : new { error = message };
-
-        return new JsonResult(payload) { StatusCode = statusCode };
     }
 
     /// <summary>

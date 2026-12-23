@@ -13,7 +13,7 @@ namespace devex.Controllers;
 [Route("api/dashboard")]
 [RequireAuth(UserRoles.Learner)]
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-public sealed class LearnerProgressApiController : ControllerBase
+public sealed class LearnerProgressApiController : DevExApiControllerBase
 {
     private readonly LearnerProgressService _progressService;
     private readonly ILogger<LearnerProgressApiController> _logger;
@@ -24,12 +24,6 @@ public sealed class LearnerProgressApiController : ControllerBase
     {
         _progressService = progressService;
         _logger = logger;
-    }
-
-    private static bool TryGetUserGuid(HttpContext httpContext, out Guid userId)
-    {
-        var raw = httpContext.GetDevExAuth()?.User.Id;
-        return Guid.TryParse(raw, out userId);
     }
 
     /// <summary>
