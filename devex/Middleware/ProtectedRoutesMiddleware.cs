@@ -26,7 +26,7 @@ public sealed class ProtectedRoutesMiddleware
         _next = next;
     }
 
-    public async Task InvokeAsync(HttpContext context, AuthSessionService sessionService)
+    public async Task InvokeAsync(HttpContext context, IAuthSessionService sessionService)
     {
         var path = context.Request.Path;
         var isProtected = ProtectedPrefixes.Any(prefix => path.StartsWithSegments(prefix, StringComparison.OrdinalIgnoreCase));

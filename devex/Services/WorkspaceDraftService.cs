@@ -19,15 +19,15 @@ public sealed class WorkspaceDraftService
     private const int DefaultMaxTotalCodeBytes = 131_072; // 128 KB
 
     private readonly AppDbContext _db;
-    private readonly ScenarioService _scenarioService;
-    private readonly TestRunnerService _testRunnerService;
+    private readonly IScenarioService _scenarioService;
+    private readonly ITestRunnerService _testRunnerService;
     private readonly CodeExecutionOptions _options;
     private readonly TeamFeedService _teamFeed;
 
     public WorkspaceDraftService(
         AppDbContext db,
-        ScenarioService scenarioService,
-        TestRunnerService testRunnerService,
+        IScenarioService scenarioService,
+        ITestRunnerService testRunnerService,
         IOptions<CodeExecutionOptions> options,
         TeamFeedService teamFeed)
     {

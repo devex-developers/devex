@@ -10,7 +10,7 @@ namespace devex.Services;
 /// (Spec: FR-14, FR-16, FR-18, R-01). Ensures authored scenarios, starter code, and test suites
 /// conform to the sandbox contract before publishing.
 /// </summary>
-public sealed partial class RunnerSpecValidator
+public sealed partial class RunnerSpecValidator : IRunnerSpecValidator
 {
     public const string SupportedTargetFramework = "net11.0";
     public const string SupportedLanguage = "C# (.NET 11)";
@@ -19,11 +19,11 @@ public sealed partial class RunnerSpecValidator
     public const int HardMaxMemoryLimitMb = 256;
 
     private readonly CodeExecutionOptions _options;
-    private readonly CodeExecutionService _executionService;
+    private readonly ICodeExecutionService _executionService;
 
     public RunnerSpecValidator(
         IOptions<CodeExecutionOptions> options,
-        CodeExecutionService executionService)
+        ICodeExecutionService executionService)
     {
         _options = options.Value;
         _executionService = executionService;

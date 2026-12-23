@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace devex.Services;
 
-public sealed class DeveloperProfileService
+public sealed class DeveloperProfileService : IDeveloperProfileService
 {
     private readonly AppDbContext _db;
 

@@ -8,11 +8,11 @@ namespace devex.Controllers;
 [RequireAuth]
 public sealed class ScenariosApiController : ControllerBase
 {
-    private readonly ScenarioService _scenarioService;
+    private readonly IScenarioService _scenarioService;
     private readonly ILogger<ScenariosApiController> _logger;
 
     public ScenariosApiController(
-        ScenarioService scenarioService,
+        IScenarioService scenarioService,
         ILogger<ScenariosApiController> logger)
     {
         _scenarioService = scenarioService;

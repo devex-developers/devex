@@ -9,11 +9,11 @@ namespace devex.Controllers;
 [Route("api/enrollments")]
 public sealed class EnrollmentsApiController : ControllerBase
 {
-    private readonly EnrollmentService _enrollmentService;
+    private readonly IEnrollmentService _enrollmentService;
     private readonly ILogger<EnrollmentsApiController> _logger;
 
     public EnrollmentsApiController(
-        EnrollmentService enrollmentService,
+        IEnrollmentService enrollmentService,
         ILogger<EnrollmentsApiController> logger)
     {
         _enrollmentService = enrollmentService;

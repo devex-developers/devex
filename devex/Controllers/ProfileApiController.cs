@@ -10,13 +10,13 @@ namespace devex.Controllers;
 [RequireAuth]
 public sealed class ProfileApiController : ControllerBase
 {
-    private readonly DeveloperProfileService _profileService;
+    private readonly IDeveloperProfileService _profileService;
     private readonly AdminUserService _adminUserService;
     private readonly NeonAuthService _neonAuth;
     private readonly ILogger<ProfileApiController> _logger;
 
     public ProfileApiController(
-        DeveloperProfileService profileService,
+        IDeveloperProfileService profileService,
         AdminUserService adminUserService,
         NeonAuthService neonAuth,
         ILogger<ProfileApiController> logger)

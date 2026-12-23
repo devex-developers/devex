@@ -30,14 +30,14 @@ public sealed partial class ContentManagementService
     };
 
     private readonly AppDbContext _db;
-    private readonly TestRunnerService _testRunner;
-    private readonly RunnerSpecValidator _runnerValidator;
+    private readonly ITestRunnerService _testRunner;
+    private readonly IRunnerSpecValidator _runnerValidator;
     private readonly ILogger<ContentManagementService> _logger;
 
     public ContentManagementService(
         AppDbContext db,
-        TestRunnerService testRunner,
-        RunnerSpecValidator runnerValidator,
+        ITestRunnerService testRunner,
+        IRunnerSpecValidator runnerValidator,
         ILogger<ContentManagementService> logger)
     {
         _db = db;

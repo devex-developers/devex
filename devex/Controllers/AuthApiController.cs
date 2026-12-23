@@ -10,7 +10,7 @@ namespace devex.Controllers;
 public sealed class AuthApiController : ControllerBase
 {
     private readonly NeonAuthService _neonAuth;
-    private readonly DeveloperProfileService _profileService;
+    private readonly IDeveloperProfileService _profileService;
     private readonly ILogger<AuthApiController> _logger;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -20,7 +20,7 @@ public sealed class AuthApiController : ControllerBase
 
     public AuthApiController(
         NeonAuthService neonAuth,
-        DeveloperProfileService profileService,
+        IDeveloperProfileService profileService,
         ILogger<AuthApiController> logger)
     {
         _neonAuth = neonAuth;

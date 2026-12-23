@@ -9,7 +9,7 @@ namespace devex.Services;
 /// <summary>
 /// Provides read/search/filter operations over published simulation scenarios.
 /// </summary>
-public sealed class ScenarioService
+public sealed class ScenarioService : IScenarioService
 {
     private readonly AppDbContext _db;
 
