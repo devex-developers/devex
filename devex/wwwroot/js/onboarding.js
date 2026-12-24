@@ -273,7 +273,6 @@
     let btn;
     if (name === 'workspace') {
       const host = document.querySelector('.dx-ws-top-right'); if (!host) return;
-      ensureWsHelpSeparator(host);
       btn = h('button', 'dx-ws-icon-btn');
       btn.innerHTML = HELP_ICON;
       btn.setAttribute('aria-label', 'Guided tour'); btn.title = 'Guided tour';

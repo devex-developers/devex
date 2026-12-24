@@ -3,7 +3,7 @@
 .gd-tour[hidden]{display:none}
 .gd-shield{position:fixed;inset:0}
 .gd-tour.is-no-spot .gd-shield{background:rgba(11,18,32,.5)}
-.gd-spot{position:fixed;border-radius:10px;box-shadow:0 0 0 100vmax rgba(11,18,32,.5);outline:2px solid rgba(255,255,255,.85);pointer-events:none}
+.gd-spot{position:fixed;border-radius:10px;box-shadow:0 0 0 200vmax rgba(11,18,32,.5);outline:2px solid rgba(255,255,255,.85);pointer-events:none}
 .gd-pop{position:fixed;width:min(320px,calc(100vw - 24px));padding:16px 18px;border:1px solid #E1E6F0;border-radius:16px;background:#fff;color:#0B1220;box-shadow:0 24px 60px rgba(11,18,32,.28)}
 .gd-pop .gd-meta{margin:0 0 6px;font-size:11.5px;color:#5E6A82}
 .gd-pop .gd-title{margin:0 0 6px;font-size:14px;font-weight:700;color:#0B1220}

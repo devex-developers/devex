@@ -563,7 +563,7 @@
   }
 
   function renderDialogEnrollmentState(scenario) {
-    if (!briefPrimaryBtn || !briefStateBanner) return;
+    if (!briefPrimaryBtn) return;
     stopActiveTimer();
 
     const enrollment = scenario ? scenario.enrollment : null;
@@ -572,68 +572,34 @@
     const existingHeaderBadge = briefBadges ? briefBadges.querySelector('[data-dialog-enrollment-badge]') : null;
     if (existingHeaderBadge) existingHeaderBadge.remove();
 
-    const badgeMeta = getEnrollmentBadgeMeta(enrollment);
-    if (badgeMeta && briefBadges) {
-      const badge = el('span', badgeMeta.className, badgeMeta.label);
-      badge.dataset.dialogEnrollmentBadge = 'true';
-      briefBadges.appendChild(badge);
-    }
+    if (briefBadges && enrollment && status) {
+      const pill = el('span', `dx-num dx-spec-status-pill dx-spec-status-pill--${status}`);
+      pill.dataset.dialogEnrollmentBadge = 'true';
+      pill.appendChild(el('span', `dx-enr-dot dx-enr-dot--${status}`));
 
-    briefStateBanner.innerHTML = '';
-    briefStateBanner.className = 'dx-enrollment-banner';
-
-    if (enrollment && status) {
-      briefStateBanner.hidden = false;
-      briefStateBanner.classList.add(`dx-enrollment-banner--${status}`);
-
+      const labelEl = el('span');
       const stateTitle = status === 'active'
-        ? (enrollment.resumedAt ? 'Active · Resumed' : 'Active')
+        ? 'Active'
         : status === 'paused'
           ? 'Paused'
           : 'Completed';
 
-      const statusGroup = el('span', 'dx-enr-status');
-      statusGroup.appendChild(el('span', `dx-enr-dot dx-enr-dot--${status}`));
-      statusGroup.appendChild(el('strong', null, stateTitle));
-      briefStateBanner.appendChild(statusGroup);
-
-      const metaSpan = el('span', 'dx-num dx-enrollment-banner-meta');
-      const staticPrefix = [];
-      if (status === 'active') {
-        if (enrollment.resumedAt) {
-          staticPrefix.push(`Resumed ${formatTimestamp(enrollment.resumedAt)}`);
-        } else if (enrollment.startedAt) {
-          staticPrefix.push(`Started ${formatTimestamp(enrollment.startedAt)}`);
+      const updatePillText = () => {
+        const parts = [stateTitle];
+        if (status === 'completed' && enrollment.completedAt) {
+          parts.push(formatTimestamp(enrollment.completedAt));
+        } else {
+          const elapsed = getLiveElapsedSeconds(enrollment);
+          if (status === 'active' || elapsed > 0) {
+            parts.push(formatDuration(elapsed));
+          }
         }
-      } else if (status === 'paused') {
-        if (enrollment.pausedAt) {
-          staticPrefix.push(`Paused ${formatTimestamp(enrollment.pausedAt)}`);
-        }
-      } else if (status === 'completed') {
-        if (enrollment.completedAt) {
-          staticPrefix.push(`Completed ${formatTimestamp(enrollment.completedAt)}`);
-        }
-      }
-
-      const staticSuffix = [];
-      if (enrollment.pauseCount > 0) {
-        staticSuffix.push(enrollment.pauseCount === 1 ? 'Paused 1 time' : `Paused ${enrollment.pauseCount} times`);
-      }
-
-      const updateMetaText = () => {
-        const parts = [...staticPrefix];
-        const elapsed = getLiveElapsedSeconds(enrollment);
-        if (status === 'active' || elapsed > 0) {
-          parts.push(`Active time: ${formatDuration(elapsed)}`);
-        }
-        parts.push(...staticSuffix);
-        metaSpan.textContent = parts.join(' · ');
+        labelEl.textContent = parts.join(' · ');
       };
 
-      updateMetaText();
-      if (metaSpan.textContent) {
-        briefStateBanner.appendChild(metaSpan);
-      }
+      updatePillText();
+      pill.appendChild(labelEl);
+      briefBadges.appendChild(pill);
 
       if (status === 'active' && dialog && dialog.open) {
         activeTimerInterval = setInterval(() => {
@@ -641,19 +607,15 @@
             stopActiveTimer();
             return;
           }
-          updateMetaText();
+          updatePillText();
         }, 1000);
       }
-    } else if (!canEnroll) {
-      briefStateBanner.hidden = false;
-      briefStateBanner.classList.add('dx-enrollment-banner--info');
-      const statusGroup = el('span', 'dx-enr-status');
-      statusGroup.appendChild(el('span', 'dx-enr-dot dx-enr-dot--info'));
-      statusGroup.appendChild(el('strong', null, 'Learner-only enrollment'));
-      briefStateBanner.appendChild(statusGroup);
-      briefStateBanner.appendChild(el('span', 'dx-enrollment-banner-meta', 'Administrators and content creators can preview scenarios but do not enroll in learner simulations.'));
-    } else {
-      briefStateBanner.hidden = true;
+    } else if (briefBadges && !canEnroll) {
+      const pill = el('span', 'dx-spec-status-pill dx-spec-status-pill--info');
+      pill.dataset.dialogEnrollmentBadge = 'true';
+      pill.appendChild(el('span', 'dx-enr-dot dx-enr-dot--info'));
+      pill.appendChild(el('span', null, 'Preview Only'));
+      briefBadges.appendChild(pill);
     }
 
     briefPrimaryBtn.classList.remove('is-enrolled-active', 'is-enrolled-paused');

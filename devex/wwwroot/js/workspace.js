@@ -102,6 +102,10 @@
   const runBtn = document.getElementById('ws-run-btn');
   const testBtn = document.getElementById('ws-test-btn');
   const resetBtn = document.getElementById('ws-reset-btn');
+  const editorOptsWrap = document.getElementById('ws-editor-opts-wrap');
+  const editorOptsBtn = document.getElementById('ws-editor-opts-btn');
+  const editorOptsMenu = document.getElementById('ws-editor-opts-menu');
+  const fontSizeValEl = document.getElementById('ws-font-size-val');
   const fontDecBtn = document.getElementById('ws-font-dec');
   const fontIncBtn = document.getElementById('ws-font-inc');
   const wrapToggleBtn = document.getElementById('ws-wrap-toggle');
@@ -251,13 +255,17 @@
   let toastTimer = null;
   let executionInFlight = false;
 
+  const THEME_SUN_SVG = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="3.2" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.58 3.58l1.06 1.06M11.36 11.36l1.06 1.06M12.42 3.58l-1.06 1.06M4.64 11.36l-1.06 1.06" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+  const THEME_MOON_SVG = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.2 9.8A5.4 5.4 0 0 1 6.2 2.8a5.4 5.4 0 1 0 7 7Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+
   function applyEditorTheme() {
     if (workspaceRootEl) {
       workspaceRootEl.classList.toggle('is-editor-light', !darkTheme);
     }
     if (themeToggleBtn) {
-      themeToggleBtn.textContent = darkTheme ? '☀' : '☾';
+      themeToggleBtn.innerHTML = darkTheme ? THEME_SUN_SVG : THEME_MOON_SVG;
       themeToggleBtn.title = darkTheme ? 'Switch to light editor theme' : 'Switch to dark editor theme';
+      themeToggleBtn.setAttribute('aria-label', themeToggleBtn.title);
     }
     if (monacoApi) {
       monacoApi.editor.setTheme(darkTheme ? 'vs-dark' : 'vs');
@@ -481,9 +489,13 @@
       workbenchEl.style.setProperty('--console-height', p.consoleHeight);
     }
     if (typeof p.fontSize === 'number') fontSize = Math.min(20, Math.max(11, p.fontSize));
+    if (fontSizeValEl) fontSizeValEl.textContent = `${fontSize}px`;
     if (typeof p.wordWrap === 'boolean') {
       wordWrap = p.wordWrap;
-      if (wrapToggleBtn) wrapToggleBtn.setAttribute('aria-pressed', String(wordWrap));
+      if (wrapToggleBtn) {
+        wrapToggleBtn.setAttribute('aria-pressed', String(wordWrap));
+        wrapToggleBtn.setAttribute('aria-checked', String(wordWrap));
+      }
     }
     if (typeof p.darkTheme === 'boolean') {
       darkTheme = p.darkTheme;
@@ -1165,7 +1177,7 @@
         const head = document.createElement('div');
         head.className = 'dx-ws-test-head';
         const idEl = document.createElement('span');
-        idEl.className = 'dx-mono dx-ws-test-id';
+        idEl.className = 'dx-id dx-ws-test-id';
         idEl.textContent = `${t.id} · ${t.durationMs}ms`;
         const catEl = document.createElement('span');
         catEl.className = 'dx-ws-test-cat';
@@ -1522,8 +1534,33 @@
     }, RETRY_BASE_MS);
   }
 
+  function setEditorOptsOpen(open) {
+    if (!editorOptsMenu || !editorOptsBtn) return;
+    editorOptsMenu.hidden = !open;
+    editorOptsBtn.setAttribute('aria-expanded', String(open));
+  }
+
+  if (editorOptsBtn && editorOptsMenu) {
+    editorOptsBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      setEditorOptsOpen(editorOptsMenu.hidden);
+    });
+    document.addEventListener('click', e => {
+      if (editorOptsWrap && !editorOptsWrap.contains(e.target)) {
+        setEditorOptsOpen(false);
+      }
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !editorOptsMenu.hidden) {
+        setEditorOptsOpen(false);
+        editorOptsBtn.focus();
+      }
+    });
+  }
+
   if (resetBtn) {
     resetBtn.addEventListener('click', () => {
+      setEditorOptsOpen(false);
       if (resetDialog && typeof resetDialog.showModal === 'function') {
         resetDialog.showModal();
       } else if (window.confirm('Reset all editable files back to the original starter code?')) {
@@ -1557,6 +1594,7 @@
     fontDecBtn.addEventListener('click', () => {
       fontSize = Math.max(11, fontSize - 1);
       savePrefs({ fontSize });
+      if (fontSizeValEl) fontSizeValEl.textContent = `${fontSize}px`;
       if (editor) editor.updateOptions({ fontSize });
       if (fallbackEditorEl) fallbackEditorEl.style.fontSize = `${fontSize}px`;
     });
@@ -1566,6 +1604,7 @@
     fontIncBtn.addEventListener('click', () => {
       fontSize = Math.min(20, fontSize + 1);
       savePrefs({ fontSize });
+      if (fontSizeValEl) fontSizeValEl.textContent = `${fontSize}px`;
       if (editor) editor.updateOptions({ fontSize });
       if (fallbackEditorEl) fallbackEditorEl.style.fontSize = `${fontSize}px`;
     });
@@ -1576,6 +1615,7 @@
       wordWrap = !wordWrap;
       savePrefs({ wordWrap });
       wrapToggleBtn.setAttribute('aria-pressed', String(wordWrap));
+      wrapToggleBtn.setAttribute('aria-checked', String(wordWrap));
       if (editor) editor.updateOptions({ wordWrap: wordWrap ? 'on' : 'off' });
       if (fallbackEditorEl) fallbackEditorEl.style.whiteSpace = wordWrap ? 'pre-wrap' : 'pre';
     });
@@ -2069,7 +2109,7 @@
         const head = document.createElement('div');
         head.className = 'dx-ws-test-head';
         const idEl = document.createElement('span');
-        idEl.className = 'dx-mono dx-ws-test-id';
+        idEl.className = 'dx-id dx-ws-test-id';
         idEl.textContent = `${t.id} · ${t.durationMs}ms`;
         const catEl = document.createElement('span');
         catEl.className = 'dx-ws-test-cat';
@@ -2497,8 +2537,9 @@
     }
 
     messages.forEach(msg => {
+      const isReport = msg.messageKind === 'status_report';
       const card = document.createElement('article');
-      card.className = `dx-ws-team-msg${!msg.isRead ? ' is-unread' : ''}`;
+      card.className = `dx-ws-team-msg${isReport ? ' is-report' : ''}${!msg.isRead ? ' is-unread' : ''}`;
 
       const avatar = document.createElement('span');
       avatar.className = `dx-ws-team-avatar dx-ws-team-avatar--${msg.personaRole || 'project_manager'}`;
@@ -2509,43 +2550,47 @@
 
       const top = document.createElement('div');
       top.className = 'dx-ws-team-msg-top';
+      const authorMeta = document.createElement('div');
+      authorMeta.className = 'dx-ws-team-author-meta';
+
       const author = document.createElement('span');
       author.className = 'dx-ws-team-author';
       author.textContent = msg.authorName || 'Teammate';
-      const time = document.createElement('span');
-      time.className = 'dx-ws-team-time';
-      time.textContent = formatRelativeTime(msg.createdAt);
-      time.title = formatFullTime(msg.createdAt);
-      top.appendChild(author);
-      top.appendChild(time);
+      authorMeta.appendChild(author);
 
-      const pills = document.createElement('div');
-      pills.className = 'dx-ws-team-pills';
-      const rolePill = document.createElement('span');
-      rolePill.className = 'dx-ws-team-role-pill';
-      rolePill.textContent = msg.authorTitle || 'Squad';
-      pills.appendChild(rolePill);
+      if (msg.authorTitle) {
+        const roleText = document.createElement('span');
+        roleText.className = 'dx-ws-team-role-text';
+        roleText.textContent = msg.authorTitle;
+        authorMeta.appendChild(roleText);
+      }
 
-      if (msg.messageKind === 'status_report' && msg.statusBadge) {
+      if (isReport && msg.statusBadge) {
         const st = document.createElement('span');
         st.className = `dx-ws-team-badge-pill dx-ws-team-badge-pill--${msg.statusBadge}`;
         st.textContent = formatStatusBadgeLabel(msg.statusBadge);
-        pills.appendChild(st);
+        authorMeta.appendChild(st);
       }
 
       if (!msg.isRead) {
         const newPill = document.createElement('span');
         newPill.className = 'dx-ws-team-new-pill';
-        newPill.textContent = 'NEW';
-        pills.appendChild(newPill);
+        newPill.textContent = 'Unread';
+        authorMeta.appendChild(newPill);
       }
+
+      const time = document.createElement('span');
+      time.className = 'dx-ws-team-time';
+      time.textContent = formatRelativeTime(msg.createdAt);
+      time.title = formatFullTime(msg.createdAt);
+      top.appendChild(authorMeta);
+      top.appendChild(time);
 
       const text = document.createElement('p');
       text.className = 'dx-ws-team-text';
       text.textContent = msg.body || '';
 
       body.appendChild(top);
-      body.appendChild(pills);
       body.appendChild(text);
 
       if (msg.blockers) {

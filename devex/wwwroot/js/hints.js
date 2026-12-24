@@ -175,7 +175,6 @@
     const ws = document.querySelector('.dx-ws-top-right');
     const hero = document.querySelector('.dx-hero-actions');
     if (ws) {
-      ensureWsHelpSeparator(ws);
       btn = h('button', 'dx-ws-icon-btn');
       btn.innerHTML = BULB; btn.title = 'Tips';
       ws.appendChild(btn);

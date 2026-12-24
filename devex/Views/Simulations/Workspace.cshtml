@@ -52,8 +52,10 @@
     <!-- Compact 48px Command Topbar (3-Zone IDE Layout) -->
     <header class="dx-ws-topbar">
         <div class="dx-ws-top-left">
-            <a class="dx-ws-brand" href="/simulations" title="Back to Simulations">
-                <span class="dx-mark dx-ws-brand-mark">{}</span>
+            <a class="dx-ws-icon-btn dx-ws-back-btn" href="/simulations" title="Back to Simulations" aria-label="Back to Simulations">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M12.5 8H3.75M7.5 4.25L3.75 8L7.5 11.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
             </a>
 
             <h1 class="dx-ws-title" title="@Model.Scenario.Title">@Model.Scenario.Title</h1>
@@ -110,7 +112,7 @@
                             <rect x="10.8" y="2.5" width="3.2" height="9.2" rx="0.8" stroke="currentColor" stroke-width="1.3" />
                         </svg>
                         <span>Board</span>
-                        <span class="dx-mono dx-ws-board-count" id="ws-board-count">@Model.TaskProgress.DoneCount/@Model.TaskProgress.TotalTasks</span>
+                        <span class="dx-num dx-ws-board-count" id="ws-board-count">@Model.TaskProgress.DoneCount/@Model.TaskProgress.TotalTasks</span>
                     </button>
                 }
 
@@ -121,15 +123,7 @@
                     <span>Team</span>
                     <span class="dx-ws-squad-badge" id="ws-squad-badge" @(Model.UnreadTeamUpdatesCount > 0 ? "" : "hidden")>@Model.UnreadTeamUpdatesCount</span>
                 </button>
-
-                <div class="dx-ws-divider" aria-hidden="true"></div>
             }
-
-            <button type="button" class="dx-ws-icon-btn" id="ws-reset-btn" title="Reset editable files to starter code" aria-label="Reset starter code">
-                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <path d="M3 8a5 5 0 1 0 1.4-3.5L3 6m0-3v3h3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-            </button>
 
             <button type="button" class="dx-ws-icon-btn" id="ws-zen-toggle" title="Toggle Focus Mode (hide Brief &amp; Console)" aria-label="Toggle Focus Mode" aria-pressed="false">
                 <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -183,7 +177,7 @@
                     </div>
                     @if (!string.IsNullOrWhiteSpace(spec.Overview))
                     {
-                        <p class="dx-ws-spec-overview">@spec.Overview</p>
+                        <p class="dx-ws-spec-overview">@devex.Models.SpecificationHelper.FormatRichText(spec.Overview)</p>
                     }
                     else
                     {
@@ -194,7 +188,7 @@
                 <section class="dx-ws-spec-section">
                     <div class="dx-ws-spec-head">
                         <h2 class="dx-ws-spec-label">Requirements</h2>
-                        <span class="dx-mono dx-ws-spec-count">@spec.Requirements.Count</span>
+                        <span class="dx-num dx-ws-spec-count">@spec.Requirements.Count</span>
                     </div>
                     @if (spec.Requirements.Count > 0)
                     {
@@ -203,7 +197,7 @@
                             {
                                 <article class="dx-ws-req-card dx-ws-req-row">
                                     <div class="dx-ws-req-head">
-                                        <span class="dx-mono dx-ws-req-id">@req.Id</span>
+                                        <span class="dx-id dx-ws-req-id">@req.Id</span>
                                         <h3 class="dx-ws-req-title">@req.Title</h3>
                                     </div>
                                     @if (!string.IsNullOrWhiteSpace(req.Description))
@@ -232,7 +226,7 @@
                 <section class="dx-ws-spec-section">
                     <div class="dx-ws-spec-head">
                         <h2 class="dx-ws-spec-label">Constraints</h2>
-                        <span class="dx-mono dx-ws-spec-count">@spec.Constraints.Count</span>
+                        <span class="dx-num dx-ws-spec-count">@spec.Constraints.Count</span>
                     </div>
                     @if (spec.Constraints.Count > 0)
                     {
@@ -243,9 +237,9 @@
                                     <div class="dx-ws-constraint-badges">
                                         @if (c.Severity == "hard")
                                         {
-                                            <span class="dx-mono dx-ws-c-badge dx-ws-c-badge--hard">HARD</span>
+                                            <span class="dx-id dx-ws-c-badge dx-ws-c-badge--hard">HARD</span>
                                         }
-                                        <span class="dx-mono dx-ws-c-badge dx-ws-c-badge--cat">@c.Category</span>
+                                        <span class="dx-id dx-ws-c-badge dx-ws-c-badge--cat">@c.Category</span>
                                     </div>
                                     <span class="dx-ws-constraint-rule">@devex.Models.SpecificationHelper.FormatRichText(c.Rule)</span>
                                 </li>
@@ -278,7 +272,7 @@
                             <span class="dx-ws-test-icon" aria-hidden="true">○</span>
                             <div class="dx-ws-test-info">
                                 <div class="dx-ws-test-head">
-                                    <span class="dx-mono dx-ws-test-id">@test.Id</span>
+                                    <span class="dx-id dx-ws-test-id">@test.Id</span>
                                     <span class="dx-ws-test-cat">@test.Category</span>
                                 </div>
                                 <div class="dx-ws-test-name">@test.Name</div>
@@ -300,11 +294,11 @@
                         <div class="dx-ws-history-metrics">
                             <div class="dx-ws-history-metric">
                                 <span class="dx-ws-history-metric-label">Best Score</span>
-                                <span class="dx-mono dx-ws-history-metric-val" id="ws-hist-best-score">—</span>
+                                <span class="dx-num dx-ws-history-metric-val" id="ws-hist-best-score">—</span>
                             </div>
                             <div class="dx-ws-history-metric">
                                 <span class="dx-ws-history-metric-label">Attempts</span>
-                                <span class="dx-mono dx-ws-history-metric-val" id="ws-hist-total-attempts">0</span>
+                                <span class="dx-num dx-ws-history-metric-val" id="ws-hist-total-attempts">0</span>
                             </div>
                             <div class="dx-ws-history-metric">
                                 <span class="dx-ws-history-metric-label">Status</span>
@@ -367,14 +361,42 @@
                         <div class="dx-ws-file-tabs" id="ws-file-tabs" role="tablist" aria-label="Scenario files"></div>
                     </div>
                     <div class="dx-ws-editor-tools">
-                        <span class="dx-ws-save-indicator" id="ws-header-save-state" data-state="idle" role="status" aria-live="polite" title="Code persistence status">
-                            <span class="dx-ws-save-dot" aria-hidden="true"></span>
-                            <span class="dx-ws-save-text" id="ws-header-save-text">Loading...</span>
-                        </span>
-                        <button type="button" class="dx-ws-tool-btn" id="ws-font-dec" title="Decrease font size">A-</button>
-                        <button type="button" class="dx-ws-tool-btn" id="ws-font-inc" title="Increase font size">A+</button>
-                        <button type="button" class="dx-ws-tool-btn" id="ws-wrap-toggle" title="Toggle word wrap" aria-pressed="false">Wrap</button>
-                        <button type="button" class="dx-ws-tool-btn" id="ws-theme-toggle" title="Toggle editor light/dark theme">☀</button>
+                        <button type="button" class="dx-ws-tool-btn dx-ws-tool-btn--icon" id="ws-theme-toggle" title="Toggle editor light/dark theme" aria-label="Toggle editor light/dark theme">
+                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <circle cx="8" cy="8" r="3.2" stroke="currentColor" stroke-width="1.4" />
+                                <path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.58 3.58l1.06 1.06M11.36 11.36l1.06 1.06M12.42 3.58l-1.06 1.06M4.64 11.36l-1.06 1.06" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+                            </svg>
+                        </button>
+                        <div class="dx-ws-opts-wrap" id="ws-editor-opts-wrap">
+                            <button type="button" class="dx-ws-tool-btn dx-ws-tool-btn--icon" id="ws-editor-opts-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="ws-editor-opts-menu" title="Editor settings &amp; reset" aria-label="Editor settings">
+                                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                    <path d="M2.25 4.75h4.25M9.5 4.75h4.25M2.25 11.25h7.25M12.5 11.25h1.25" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" />
+                                    <circle cx="8" cy="4.75" r="1.55" stroke="currentColor" stroke-width="1.4" />
+                                    <circle cx="11" cy="11.25" r="1.55" stroke="currentColor" stroke-width="1.4" />
+                                </svg>
+                            </button>
+                            <div class="dx-ws-opts-menu" id="ws-editor-opts-menu" role="menu" aria-label="Editor settings" hidden>
+                                <div class="dx-ws-opts-row">
+                                    <span class="dx-ws-opts-lbl">Font size</span>
+                                    <div class="dx-ws-opts-stepper">
+                                        <button type="button" class="dx-ws-opts-step" id="ws-font-dec" aria-label="Decrease font size">−</button>
+                                        <span class="dx-num dx-ws-opts-val" id="ws-font-size-val">14px</span>
+                                        <button type="button" class="dx-ws-opts-step" id="ws-font-inc" aria-label="Increase font size">+</button>
+                                    </div>
+                                </div>
+                                <button type="button" class="dx-ws-opts-item" id="ws-wrap-toggle" role="menuitemcheckbox" aria-checked="false" aria-pressed="false">
+                                    <span>Word wrap</span>
+                                    <span class="dx-ws-opts-switch" aria-hidden="true"><i></i></span>
+                                </button>
+                                <div class="dx-ws-opts-sep" role="separator"></div>
+                                <button type="button" class="dx-ws-opts-item dx-ws-opts-item--danger" id="ws-reset-btn" role="menuitem">
+                                    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                        <path d="M3 8a5 5 0 1 0 1.4-3.5L3 6m0-3v3h3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                                    </svg>
+                                    <span>Reset starter code</span>
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -418,7 +440,11 @@
                                 <path d="M3 4.5H13M6 4.5V3A1 1 0 0 1 7 2H9A1 1 0 0 1 10 3V4.5M5 4.5L5.6 13A1.2 1.2 0 0 0 6.8 14H9.2A1.2 1.2 0 0 0 10.4 13L11 4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
                             </svg>
                         </button>
-                        <button type="button" class="dx-ws-console-toggle" id="ws-console-toggle" title="Collapse/Expand console (Ctrl/Cmd + J)" aria-label="Toggle console">▾</button>
+                        <button type="button" class="dx-ws-console-toggle" id="ws-console-toggle" title="Collapse/Expand console (Ctrl/Cmd + J)" aria-label="Toggle console">
+                            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <path d="M4 6.2L8 10.2L12 6.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                        </button>
                     </div>
                 </div>
 
@@ -442,7 +468,10 @@
                     <span class="dx-ws-status-sep">·</span>
                     <span>C# (.NET 11)</span>
                     <span class="dx-ws-status-sep">·</span>
-                    <span id="ws-save-state">Starter loaded</span>
+                    <span class="dx-ws-save-indicator dx-ws-save-indicator--status" id="ws-header-save-state" data-state="idle" role="status" aria-live="polite" title="Code persistence status">
+                        <span class="dx-ws-save-dot" aria-hidden="true"></span>
+                        <span class="dx-ws-save-text" id="ws-header-save-text">Loading...</span>
+                    </span>
                 </div>
                 <div class="dx-ws-status-right">
                     <span>⌘S Save</span>
@@ -469,7 +498,7 @@
     <dialog class="dx-ws-modal dx-ws-modal--wide" id="ws-submit-dialog" aria-labelledby="ws-submit-title">
         <div class="dx-ws-modal-head">
             <h2 id="ws-submit-title">Submit solution</h2>
-            <span class="dx-mono dx-ws-modal-attempt-pill" id="ws-submit-attempt-pill">Attempt #1</span>
+            <span class="dx-num dx-ws-modal-attempt-pill" id="ws-submit-attempt-pill">Attempt #1</span>
         </div>
         <p class="dx-ws-modal-body" id="ws-submit-desc">
             Your C# solution will be compiled, evaluated against all predefined unit tests and code quality checks, and saved to your submission history.
@@ -478,7 +507,7 @@
         <div class="dx-ws-modal-field">
             <div class="dx-ws-modal-field-head">
                 <label class="dx-ws-modal-label" for="ws-revision-note-input">Revision note <span class="dx-ws-modal-opt">(optional)</span></label>
-                <span class="dx-mono dx-ws-modal-charcount" id="ws-revision-note-count">0/280</span>
+                <span class="dx-num dx-ws-modal-charcount" id="ws-revision-note-count">0/280</span>
             </div>
             <textarea
                 id="ws-revision-note-input"
@@ -525,27 +554,13 @@
         </div>
 
         <div class="dx-ws-team-composer" id="ws-team-composer" hidden>
-            <form id="ws-team-form" novalidate>
-                <div class="dx-ws-team-status-row" role="radiogroup" aria-label="Sprint status">
-                    <label class="dx-ws-team-status-opt">
-                        <input type="radio" name="wsTeamStatus" value="on_track" checked />
-                        <span>On Track</span>
-                    </label>
-                    <label class="dx-ws-team-status-opt">
-                        <input type="radio" name="wsTeamStatus" value="blocked" />
-                        <span>Blocked</span>
-                    </label>
-                    <label class="dx-ws-team-status-opt">
-                        <input type="radio" name="wsTeamStatus" value="ready_for_review" />
-                        <span>Ready</span>
-                    </label>
-                </div>
+            <form id="ws-team-form" class="dx-ws-team-composer-box" novalidate>
                 <textarea
                     id="ws-team-summary"
                     class="dx-ws-team-input"
                     rows="2"
                     maxlength="1000"
-                    placeholder="Post a quick standup update to your squad..."></textarea>
+                    placeholder="Share a quick standup update with your squad..."></textarea>
                 <input
                     type="text"
                     id="ws-team-blockers"
@@ -555,10 +570,26 @@
                     hidden />
                 <div class="dx-ws-team-error" id="ws-team-error" role="alert" hidden></div>
                 <div class="dx-ws-team-foot">
-                    <span class="dx-mono dx-ws-team-count" id="ws-team-char-count">0/1000</span>
-                    <button type="submit" class="dx-ws-btn dx-ws-btn--primary dx-ws-team-send" id="ws-team-send">
-                        Post Update
-                    </button>
+                    <div class="dx-ws-team-status-row" role="radiogroup" aria-label="Sprint status">
+                        <label class="dx-ws-team-status-opt">
+                            <input type="radio" name="wsTeamStatus" value="on_track" checked />
+                            <span>On Track</span>
+                        </label>
+                        <label class="dx-ws-team-status-opt">
+                            <input type="radio" name="wsTeamStatus" value="blocked" />
+                            <span>Blocked</span>
+                        </label>
+                        <label class="dx-ws-team-status-opt">
+                            <input type="radio" name="wsTeamStatus" value="ready_for_review" />
+                            <span>Ready</span>
+                        </label>
+                    </div>
+                    <div class="dx-ws-team-foot-right">
+                        <span class="dx-num dx-ws-team-count" id="ws-team-char-count">0/1000</span>
+                        <button type="submit" class="dx-ws-btn dx-ws-btn--primary dx-ws-team-send" id="ws-team-send">
+                            Post
+                        </button>
+                    </div>
                 </div>
             </form>
         </div>
@@ -698,7 +729,7 @@
                         </svg>
                         <span>All Tasks</span>
                     </button>
-                    <span class="dx-mono dx-ws-board-detail-key" id="ws-board-detail-key"></span>
+                    <span class="dx-id dx-ws-board-detail-key" id="ws-board-detail-key"></span>
                 </div>
 
                 <div class="dx-ws-board-detail-content">
