@@ -132,6 +132,7 @@ public sealed class AuthApiController : DevExApiControllerBase
                     StatusCodes.Status500InternalServerError);
             }
 
+            _sessionCache.InvalidateRequest(HttpContext);
             return new JsonResult(new
             {
                 message = "Account registered successfully.",
@@ -429,6 +430,11 @@ public sealed class AuthApiController : DevExApiControllerBase
     [Route("{**path}")]
     public async Task Proxy(string path, CancellationToken ct)
     {
+        if (!HttpMethods.IsGet(Request.Method))
+        {
+            _sessionCache.InvalidateRequest(HttpContext);
+        }
+
         await _neonAuth.ProxyAsync(HttpContext, path, ct);
     }
 }

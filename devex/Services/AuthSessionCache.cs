@@ -17,6 +17,7 @@ public sealed class AuthSessionCache
     private static readonly TimeSpan DefaultTtl = TimeSpan.FromSeconds(25);
     private readonly IMemoryCache _cache;
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _userTokens = new(StringComparer.Ordinal);
+    private readonly Lock _tokenLock = new();
 
     public AuthSessionCache(IMemoryCache cache)
     {
@@ -81,19 +82,23 @@ public sealed class AuthSessionCache
             return;
         }
 
-        var userToken = _userTokens.GetOrAdd(auth.User.Id, _ => new CancellationTokenSource());
-        if (userToken.IsCancellationRequested)
+        CancellationToken userToken;
+        lock (_tokenLock)
         {
-            var fresh = new CancellationTokenSource();
-            _userTokens[auth.User.Id] = fresh;
-            userToken = fresh;
+            if (!_userTokens.TryGetValue(auth.User.Id, out var cts) || cts.IsCancellationRequested)
+            {
+                cts = new CancellationTokenSource();
+                _userTokens[auth.User.Id] = cts;
+            }
+
+            userToken = cts.Token;
         }
 
         var options = new MemoryCacheEntryOptions
         {
             AbsoluteExpirationRelativeToNow = ttl
         };
-        options.AddExpirationToken(new CancellationChangeToken(userToken.Token));
+        options.AddExpirationToken(new CancellationChangeToken(userToken));
 
         _cache.Set(cacheKey, auth, options);
     }
@@ -114,17 +119,13 @@ public sealed class AuthSessionCache
             return;
         }
 
-        if (_userTokens.TryRemove(userId, out var cts))
+        CancellationTokenSource? toCancel;
+        lock (_tokenLock)
         {
-            try
-            {
-                cts.Cancel();
-            }
-            finally
-            {
-                cts.Dispose();
-            }
+            _userTokens.TryRemove(userId, out toCancel);
         }
+
+        toCancel?.Cancel();
     }
 
     private static string? BuildCacheKey(HttpRequest request)

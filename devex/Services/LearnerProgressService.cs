@@ -120,6 +120,7 @@ public sealed class LearnerProgressService
                     DifficultyLevel = e.Scenario.DifficultyLevel,
                     XpReward = e.Scenario.XpReward,
                     EstimatedMinutes = e.Scenario.EstimatedMinutes,
+                    RequiredSkills = e.Scenario.RequiredSkills,
                     CompanyContext = e.Scenario.CompanyContext,
                     TeamContext = e.Scenario.TeamContext,
                     ProjectBrief = "{}",
