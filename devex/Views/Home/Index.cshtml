@@ -1,6 +1,16 @@
-﻿@{
+﻿@using devex.Filters
+@{
     ViewData["Title"] = "Practice the job before you have the job";
     Layout = "_PublicLayout";
+
+    var devexAuth = Context.GetDevExAuth();
+    var isSignedIn = devexAuth is not null;
+    var (primaryHref, primaryLabel) = devexAuth?.Profile.Role switch
+    {
+        UserRoles.Admin => ("/admin", "Open Admin Console"),
+        UserRoles.ContentCreator => ("/content", "Open Content Studio"),
+        _ => ("/simulations", "Browse simulations")
+    };
 
     var pillars = new (string N, string T, string D, string Tone)[]
     {
@@ -31,14 +41,20 @@
         <h1>Practice the job before you have the job.</h1>
         <p>Join a simulated dev squad, work real tickets in your browser, and get feedback from automated tests and team personas.</p>
         <div class="hm-cta">
-            <span data-cta-guest>
-                <a class="hm-btn" href="/auth/sign-up">Create your account</a>
-                <a class="hm-btn hm-btn--ghost" href="#how">See how it works</a>
-            </span>
-            <span data-cta-user hidden>
-                <a class="hm-btn" href="/simulations">Browse simulations</a>
-                <a class="hm-btn hm-btn--ghost" href="/profile">Your profile</a>
-            </span>
+            @if (isSignedIn)
+            {
+                <span>
+                    <a class="hm-btn" href="@primaryHref">@primaryLabel</a>
+                    <a class="hm-btn hm-btn--ghost" href="/profile">Your profile</a>
+                </span>
+            }
+            else
+            {
+                <span>
+                    <a class="hm-btn" href="/auth/sign-up">Create your account</a>
+                    <a class="hm-btn hm-btn--ghost" href="#how">See how it works</a>
+                </span>
+            }
         </div>
         <p class="hm-fine">Free to start. Not a job placement or internship.</p>
     </div>
@@ -97,6 +113,12 @@
 <section class="hm-banner">
     <h2>Ready for your first sprint?</h2>
     <p>Create a free account and start your first simulated project.</p>
-    <span data-cta-guest><a class="hm-btn hm-btn--light" href="/auth/sign-up">Create your account</a></span>
-    <span data-cta-user hidden><a class="hm-btn hm-btn--light" href="/simulations">Browse simulations</a></span>
+    @if (isSignedIn)
+    {
+        <span><a class="hm-btn hm-btn--light" href="@primaryHref">@primaryLabel</a></span>
+    }
+    else
+    {
+        <span><a class="hm-btn hm-btn--light" href="/auth/sign-up">Create your account</a></span>
+    }
 </section>

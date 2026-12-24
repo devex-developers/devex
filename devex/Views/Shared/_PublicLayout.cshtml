@@ -1,3 +1,14 @@
+@using devex.Filters
+@{
+    var devexAuth = Context.GetDevExAuth();
+    var isSignedIn = devexAuth is not null;
+    var (primaryHref, primaryLabel) = devexAuth?.Profile.Role switch
+    {
+        UserRoles.Admin => ("/admin", "Open Admin Console"),
+        UserRoles.ContentCreator => ("/content", "Open Content Studio"),
+        _ => ("/simulations", "Go to simulations")
+    };
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -20,14 +31,20 @@
             <a href="/#why">Why DevEx</a>
         </nav>
         <div class="hm-actions">
-            <span data-cta-guest>
-                <a class="hm-login" asp-controller="Auth" asp-action="SignIn">Log in</a>
-                <a class="hm-btn hm-btn--sm" asp-controller="Auth" asp-action="SignUp">Get started</a>
-            </span>
-            <span data-cta-user hidden>
-                <a class="hm-login" asp-controller="Profile" asp-action="Index">Profile</a>
-                <a class="hm-btn hm-btn--sm" asp-controller="Simulations" asp-action="Index">Go to simulations</a>
-            </span>
+            @if (isSignedIn)
+            {
+                <span>
+                    <a class="hm-login" asp-controller="Profile" asp-action="Index">Profile</a>
+                    <a class="hm-btn hm-btn--sm" href="@primaryHref">@primaryLabel</a>
+                </span>
+            }
+            else
+            {
+                <span>
+                    <a class="hm-login" asp-controller="Auth" asp-action="SignIn">Log in</a>
+                    <a class="hm-btn hm-btn--sm" asp-controller="Auth" asp-action="SignUp">Get started</a>
+                </span>
+            }
         </div>
     </header>
     <main>

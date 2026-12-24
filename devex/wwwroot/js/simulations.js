@@ -333,22 +333,18 @@
 
     if (canEnroll && status === 'active') {
       const sec = el('div', 'dx-card-actions-sec');
-      const briefBtn = el('button', 'dx-btn-brief-ghost', 'Brief');
-      briefBtn.type = 'button';
-      briefBtn.dataset.viewBrief = s.code;
-      sec.appendChild(briefBtn);
-
-      const boardLink = el('a', 'dx-btn-brief-ghost', 'Board');
-      boardLink.href = `/simulations/${encodeURIComponent(s.code)}/board`;
-      sec.appendChild(boardLink);
-
-      const pri = el('div', 'dx-card-actions-pri');
-      const pauseBtn = el('button', 'dx-btn-outline dx-btn--sm dx-btn-state-pause');
+      const pauseBtn = el('button', 'dx-btn-state-pause');
       pauseBtn.type = 'button';
       pauseBtn.dataset.enrollmentAction = 'pause';
       pauseBtn.dataset.code = s.code;
       pauseBtn.innerHTML = '<svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>Pause';
-      pri.appendChild(pauseBtn);
+      sec.appendChild(pauseBtn);
+
+      const pri = el('div', 'dx-card-actions-pri');
+      const briefBtn = el('button', 'dx-btn-brief-ghost', 'Brief');
+      briefBtn.type = 'button';
+      briefBtn.dataset.viewBrief = s.code;
+      pri.appendChild(briefBtn);
 
       const ideLink = el('a', 'dx-btn-workspace', 'Continue Coding');
       ideLink.href = `/simulations/${encodeURIComponent(s.code)}/workspace`;
@@ -357,17 +353,12 @@
       foot.appendChild(sec);
       foot.appendChild(pri);
     } else if (canEnroll && status === 'paused') {
-      const sec = el('div', 'dx-card-actions-sec');
+      const pri = el('div', 'dx-card-actions-pri dx-card-actions-pri--solo');
       const briefBtn = el('button', 'dx-btn-brief-ghost', 'Brief');
       briefBtn.type = 'button';
       briefBtn.dataset.viewBrief = s.code;
-      sec.appendChild(briefBtn);
+      pri.appendChild(briefBtn);
 
-      const boardLink = el('a', 'dx-btn-brief-ghost', 'Board');
-      boardLink.href = `/simulations/${encodeURIComponent(s.code)}/board`;
-      sec.appendChild(boardLink);
-
-      const pri = el('div', 'dx-card-actions-pri');
       const resumeBtn = el('button', 'dx-btn dx-btn--sm dx-btn-state-resume');
       resumeBtn.type = 'button';
       resumeBtn.dataset.enrollmentAction = 'resume';
@@ -375,21 +366,18 @@
       resumeBtn.innerHTML = '<svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2.5 1.7a.75.75 0 0 1 1.13-.65l6.8 4.3a.75.75 0 0 1 0 1.3l-6.8 4.3A.75.75 0 0 1 2.5 10.3V1.7z"/></svg>Resume';
       pri.appendChild(resumeBtn);
 
-      foot.appendChild(sec);
       foot.appendChild(pri);
     } else if (canEnroll && status === 'completed') {
-      const sec = el('div', 'dx-card-actions-sec');
-      const boardLink = el('a', 'dx-btn-brief-ghost', 'Board');
-      boardLink.href = `/simulations/${encodeURIComponent(s.code)}/board`;
-      sec.appendChild(boardLink);
+      const pri = el('div', 'dx-card-actions-pri dx-card-actions-pri--solo');
+      const briefBtn = el('button', 'dx-btn-brief-ghost', 'Brief');
+      briefBtn.type = 'button';
+      briefBtn.dataset.viewBrief = s.code;
+      pri.appendChild(briefBtn);
 
-      const pri = el('div', 'dx-card-actions-pri');
-      const viewBtn = el('button', 'dx-btn dx-btn--sm dx-btn-mission', 'Review');
-      viewBtn.type = 'button';
-      viewBtn.dataset.viewBrief = s.code;
-      pri.appendChild(viewBtn);
+      const resultsLink = el('a', 'dx-btn-workspace', 'View Results');
+      resultsLink.href = `/dashboard/results/${encodeURIComponent(s.code)}`;
+      pri.appendChild(resultsLink);
 
-      foot.appendChild(sec);
       foot.appendChild(pri);
     } else {
       const pri = el('div', 'dx-card-actions-pri dx-card-actions-pri--solo');
