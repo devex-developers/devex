@@ -5,12 +5,16 @@
 
     var devexAuth = Context.GetDevExAuth();
     var isSignedIn = devexAuth is not null;
+    var isStaff = devexAuth?.Profile.Role is UserRoles.Admin or UserRoles.ContentCreator;
     var (primaryHref, primaryLabel) = devexAuth?.Profile.Role switch
     {
         UserRoles.Admin => ("/admin", "Open Admin Console"),
         UserRoles.ContentCreator => ("/content", "Open Content Studio"),
-        _ => ("/simulations", "Browse simulations")
+        _ => ("/dashboard", "Go to Dashboard")
     };
+    var (secondaryHref, secondaryLabel) = isStaff
+        ? ("/profile", "Your profile")
+        : ("/simulations", "Browse simulations");
 
     var pillars = new (string N, string T, string D, string Tone)[]
     {
@@ -45,7 +49,7 @@
             {
                 <span>
                     <a class="hm-btn" href="@primaryHref">@primaryLabel</a>
-                    <a class="hm-btn hm-btn--ghost" href="/profile">Your profile</a>
+                    <a class="hm-btn hm-btn--ghost" href="@secondaryHref">@secondaryLabel</a>
                 </span>
             }
             else
