@@ -16,26 +16,23 @@ public sealed class SimulationsController : Controller
     private readonly ITestRunnerService _testRunnerService;
     private readonly ICodeExecutionService _executionService;
     private readonly TeamFeedService _teamFeed;
-    private readonly TaskSubmissionService _submissionService;
-    private readonly PullRequestService _pullRequestService;
     private readonly SimulationTaskService _taskService;
+    private readonly IServiceScopeFactory _scopeFactory;
 
     public SimulationsController(
         IScenarioService scenarioService,
         ITestRunnerService testRunnerService,
         ICodeExecutionService executionService,
         TeamFeedService teamFeed,
-        TaskSubmissionService submissionService,
-        PullRequestService pullRequestService,
-        SimulationTaskService taskService)
+        SimulationTaskService taskService,
+        IServiceScopeFactory scopeFactory)
     {
         _scenarioService = scenarioService;
         _testRunnerService = testRunnerService;
         _executionService = executionService;
         _teamFeed = teamFeed;
-        _submissionService = submissionService;
-        _pullRequestService = pullRequestService;
         _taskService = taskService;
+        _scopeFactory = scopeFactory;
     }
 
     [HttpGet("")]
@@ -118,18 +115,42 @@ public sealed class SimulationsController : Controller
         var files = _testRunnerService.LoadStarterFiles(scenario);
         var tests = _testRunnerService.GetScenarioTestMetadata(scenario);
         var status = _executionService.GetStatus();
-        var unreadCount = !isPreviewMode && userId.HasValue
-            ? await _teamFeed.GetChannelUnreadCountAsync(userId.Value, scenario.Code, ct)
-            : 0;
-        var submissionCount = !isPreviewMode && userId.HasValue
-            ? await _submissionService.GetSubmissionCountAsync(userId.Value, scenario.Id, ct)
-            : 0;
-        var prStatus = !isPreviewMode && userId.HasValue
-            ? await _pullRequestService.GetPullRequestStatusAsync(userId.Value, scenario.Id, ct)
-            : null;
-        var taskProgress = !isPreviewMode && userId.HasValue
-            ? await _taskService.GetProgressSummaryAsync(userId.Value, scenario.Id, ct)
-            : null;
+
+        int unreadCount = 0;
+        int submissionCount = 0;
+        string? prStatus = null;
+        TaskBoardProgressDto? taskProgress = null;
+
+        if (!isPreviewMode && userId.HasValue)
+        {
+            var uid = userId.Value;
+            var unreadTask = _teamFeed.GetChannelUnreadCountAsync(uid, scenario.Code, ct);
+            var subCountTask = Task.Run(async () =>
+            {
+                await using var scope = _scopeFactory.CreateAsyncScope();
+                return await scope.ServiceProvider.GetRequiredService<TaskSubmissionService>()
+                    .GetSubmissionCountAsync(uid, scenario.Id, ct);
+            }, ct);
+            var prTask = Task.Run(async () =>
+            {
+                await using var scope = _scopeFactory.CreateAsyncScope();
+                return await scope.ServiceProvider.GetRequiredService<PullRequestService>()
+                    .GetPullRequestStatusAsync(uid, scenario.Id, ct);
+            }, ct);
+            var taskProgTask = Task.Run(async () =>
+            {
+                await using var scope = _scopeFactory.CreateAsyncScope();
+                return await scope.ServiceProvider.GetRequiredService<SimulationTaskService>()
+                    .GetProgressSummaryAsync(uid, scenario.Id, ct);
+            }, ct);
+
+            await Task.WhenAll(unreadTask, subCountTask, prTask, taskProgTask);
+
+            unreadCount = unreadTask.Result;
+            submissionCount = subCountTask.Result;
+            prStatus = prTask.Result;
+            taskProgress = taskProgTask.Result;
+        }
 
         var vm = new WorkspaceViewModel(
             scenario,
@@ -164,12 +185,20 @@ public sealed class SimulationsController : Controller
         }
 
         var enrolledBoards = await _taskService.ListEnrolledBoardOptionsAsync(userId, ct);
+        TaskBoardResponse? board = null;
         if (enrolledBoards.Count > 0)
         {
-            return Redirect($"/simulations/{Uri.EscapeDataString(enrolledBoards[0].ScenarioCode)}/board");
+            board = await _taskService.GetBoardAsync(userId, enrolledBoards[0].ScenarioCode, ct);
         }
 
-        var vm = new TaskBoardViewModel(null, auth.Profile.DisplayName, "Learner", enrolledBoards);
+        var roleLabel = auth.Profile.Role switch
+        {
+            "content_creator" => "Content Creator",
+            "admin" => "Admin",
+            _ => "Learner"
+        };
+
+        var vm = new TaskBoardViewModel(board, auth.Profile.DisplayName, roleLabel, enrolledBoards);
         return View("Board", vm);
     }
 
@@ -190,13 +219,23 @@ public sealed class SimulationsController : Controller
             return Redirect("/simulations");
         }
 
-        var board = await _taskService.GetBoardAsync(userId, code, ct);
+        var boardTask = _taskService.GetBoardAsync(userId, code, ct);
+        var enrolledBoardsTask = Task.Run(async () =>
+        {
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            return await scope.ServiceProvider.GetRequiredService<SimulationTaskService>()
+                .ListEnrolledBoardOptionsAsync(userId, ct);
+        }, ct);
+
+        await Task.WhenAll(boardTask, enrolledBoardsTask);
+
+        var board = boardTask.Result;
         if (board is null)
         {
             return Redirect("/simulations/board");
         }
 
-        var enrolledBoards = await _taskService.ListEnrolledBoardOptionsAsync(userId, ct);
+        var enrolledBoards = enrolledBoardsTask.Result;
 
         var roleLabel = auth.Profile.Role switch
         {

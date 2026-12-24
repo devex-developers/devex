@@ -37,7 +37,7 @@ public class HomeController : Controller
 
     private async Task TryResolveAuthAsync(CancellationToken ct)
     {
-        if (!HasPotentialAuthCookie(HttpContext.Request))
+        if (!AuthSessionCache.HasAuthCookie(HttpContext.Request))
             return;
 
         try
@@ -56,22 +56,5 @@ public class HomeController : Controller
         {
             _logger.LogWarning(ex, "Unable to resolve optional session on homepage; rendering guest view.");
         }
-    }
-
-    private static bool HasPotentialAuthCookie(HttpRequest request)
-    {
-        if (request.Cookies.Count == 0)
-            return false;
-
-        foreach (var cookieName in request.Cookies.Keys)
-        {
-            if (cookieName.Contains("auth", StringComparison.OrdinalIgnoreCase) ||
-                cookieName.Contains("session", StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

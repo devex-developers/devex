@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text.Json;
 using System.Threading.RateLimiting;
 using devex.Data;
@@ -8,6 +9,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
@@ -61,6 +63,16 @@ builder.Services.AddAntiforgery(options =>
     options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
 });
 
+builder.Services.AddMemoryCache();
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.Providers.Add<BrotliCompressionProvider>();
+    options.Providers.Add<GzipCompressionProvider>();
+});
+builder.Services.Configure<BrotliCompressionProviderOptions>(options => options.Level = CompressionLevel.Fastest);
+builder.Services.Configure<GzipCompressionProviderOptions>(options => options.Level = CompressionLevel.Fastest);
+
 // Dedicated HttpClient for Neon Auth with automatic cookie container disabled
 // so cookies are explicitly forwarded per-request without cross-user leakage.
 builder.Services.AddHttpClient("NeonAuth")
@@ -70,14 +82,18 @@ builder.Services.AddHttpClient("NeonAuth")
         AllowAutoRedirect = false
     });
 
-builder.Services.AddDbContext<AppDbContext>((sp, options) =>
+builder.Services.AddPooledDbContextFactory<AppDbContext>((sp, options) =>
 {
     var config = sp.GetRequiredService<IConfiguration>();
     var connectionString = NeonDatabase.ResolveRuntimeConnectionString(config);
     options.UseNpgsql(connectionString, AppDbContext.ConfigureNpgsql);
 });
+builder.Services.AddScoped(sp =>
+    sp.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContext());
 builder.Services.Configure<CodeExecutionOptions>(
     builder.Configuration.GetSection(CodeExecutionOptions.SectionName));
+builder.Services.AddSingleton<AuthSessionCache>();
+builder.Services.AddSingleton<ScenarioCatalogCache>();
 builder.Services.AddSingleton<ICodeExecutionService, CodeExecutionService>();
 builder.Services.AddSingleton<ITestRunnerService, TestRunnerService>();
 
@@ -124,6 +140,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 var app = builder.Build();
 
 app.UseForwardedHeaders();
+app.UseResponseCompression();
 
 if (!app.Environment.IsDevelopment())
 {

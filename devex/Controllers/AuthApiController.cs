@@ -12,6 +12,7 @@ public sealed class AuthApiController : DevExApiControllerBase
 {
     private readonly NeonAuthService _neonAuth;
     private readonly IDeveloperProfileService _profileService;
+    private readonly AuthSessionCache _sessionCache;
     private readonly ILogger<AuthApiController> _logger;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -22,10 +23,12 @@ public sealed class AuthApiController : DevExApiControllerBase
     public AuthApiController(
         NeonAuthService neonAuth,
         IDeveloperProfileService profileService,
+        AuthSessionCache sessionCache,
         ILogger<AuthApiController> logger)
     {
         _neonAuth = neonAuth;
         _profileService = profileService;
+        _sessionCache = sessionCache;
         _logger = logger;
     }
 
@@ -222,12 +225,15 @@ public sealed class AuthApiController : DevExApiControllerBase
 
             if (!profile.IsActive)
             {
+                _sessionCache.InvalidateRequest(HttpContext);
+                _sessionCache.InvalidateUser(user.Id);
                 try { await _neonAuth.SignOutAsync(HttpContext, ct); } catch { /* ignore */ }
                 return JsonError(
                     "This account has been deactivated by an administrator.",
                     StatusCodes.Status403Forbidden);
             }
 
+            _sessionCache.InvalidateRequest(HttpContext);
             return new JsonResult(new
             {
                 message = "Signed in successfully.",
@@ -260,6 +266,7 @@ public sealed class AuthApiController : DevExApiControllerBase
     {
         try
         {
+            _sessionCache.InvalidateRequest(HttpContext);
             var result = await _neonAuth.SignOutAsync(HttpContext, ct);
             if (!result.IsSuccess)
             {

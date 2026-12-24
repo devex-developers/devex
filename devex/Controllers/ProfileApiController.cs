@@ -14,17 +14,20 @@ public sealed class ProfileApiController : DevExApiControllerBase
     private readonly IDeveloperProfileService _profileService;
     private readonly AdminUserService _adminUserService;
     private readonly NeonAuthService _neonAuth;
+    private readonly AuthSessionCache _sessionCache;
     private readonly ILogger<ProfileApiController> _logger;
 
     public ProfileApiController(
         IDeveloperProfileService profileService,
         AdminUserService adminUserService,
         NeonAuthService neonAuth,
+        AuthSessionCache sessionCache,
         ILogger<ProfileApiController> logger)
     {
         _profileService = profileService;
         _adminUserService = adminUserService;
         _neonAuth = neonAuth;
+        _sessionCache = sessionCache;
         _logger = logger;
     }
 
@@ -189,6 +192,9 @@ public sealed class ProfileApiController : DevExApiControllerBase
             {
                 return JsonError("Incorrect password. Account deletion cancelled.", StatusCodes.Status401Unauthorized);
             }
+
+            _sessionCache.InvalidateRequest(HttpContext);
+            _sessionCache.InvalidateUser(auth.User.Id);
 
             try
             {

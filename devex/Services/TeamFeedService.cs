@@ -86,9 +86,12 @@ public sealed class TeamFeedService
         CancellationToken ct = default)
     {
         var enrollments = await LoadUserEnrollmentsAsync(userId, ct);
-        await EnsureBackfilledForEnrollmentsAsync(userId, enrollments, ct);
-
         var messages = await LoadMessagesForEnrollmentsAsync(userId, enrollments, ct);
+        if (await EnsureBackfilledFromLoadedMessagesAsync(userId, enrollments, messages, ct))
+        {
+            messages = await LoadMessagesForEnrollmentsAsync(userId, enrollments, ct);
+        }
+
         var (overview, channels) = BuildOverviewAndChannels(enrollments, messages);
 
         string? resolvedCode = null;
@@ -131,7 +134,6 @@ public sealed class TeamFeedService
         }
 
         var enrollments = await LoadUserEnrollmentsAsync(userId, ct);
-        await EnsureBackfilledForEnrollmentsAsync(userId, enrollments, ct);
 
         var normalized = scenarioCode.Trim().ToUpperInvariant();
         var target = enrollments.FirstOrDefault(e =>
@@ -143,6 +145,11 @@ public sealed class TeamFeedService
         }
 
         var messages = await LoadMessagesForEnrollmentsAsync(userId, enrollments, ct);
+        if (await EnsureBackfilledFromLoadedMessagesAsync(userId, enrollments, messages, ct))
+        {
+            messages = await LoadMessagesForEnrollmentsAsync(userId, enrollments, ct);
+        }
+
         var (overview, channels) = BuildOverviewAndChannels(enrollments, messages);
         var channel = channels.First(c => c.EnrollmentId == target.Id);
         var filteredMessages = FilterAndMapMessages(
@@ -918,6 +925,151 @@ public sealed class TeamFeedService
             ct);
     }
 
+    private async Task<bool> EnsureBackfilledFromLoadedMessagesAsync(
+        Guid userId,
+        IReadOnlyList<SimulationEnrollmentEntity> enrollments,
+        IReadOnlyList<TeamFeedMessageEntity> loadedMessages,
+        CancellationToken ct)
+    {
+        if (enrollments.Count == 0)
+        {
+            return false;
+        }
+
+        var keyLookup = loadedMessages
+            .Where(m => m.DedupeKey is not null)
+            .GroupBy(m => m.EnrollmentId)
+            .ToDictionary(g => g.Key, g => g.Select(m => m.DedupeKey!).ToHashSet(StringComparer.Ordinal));
+
+        var missingKickoff = false;
+        var missingFirstDraftScenarioIds = new List<Guid>();
+
+        foreach (var enrollment in enrollments)
+        {
+            if (enrollment.Scenario is null) continue;
+            keyLookup.TryGetValue(enrollment.Id, out var keys);
+            if (keys is null || !keys.Contains("kickoff:pm") || !keys.Contains("kickoff:lead"))
+            {
+                missingKickoff = true;
+            }
+            if (keys is null || !keys.Contains("first_draft_saved"))
+            {
+                missingFirstDraftScenarioIds.Add(enrollment.ScenarioId);
+            }
+        }
+
+        Dictionary<Guid, DateTimeOffset> draftDatesByScenario = [];
+        if (missingFirstDraftScenarioIds.Count > 0)
+        {
+            draftDatesByScenario = await _db.WorkspaceCodeDrafts
+                .AsNoTracking()
+                .Where(d => d.UserId == userId && missingFirstDraftScenarioIds.Contains(d.ScenarioId))
+                .GroupBy(d => d.ScenarioId)
+                .Select(g => new { ScenarioId = g.Key, EarliestAt = g.Min(d => d.CreatedAt) })
+                .ToDictionaryAsync(x => x.ScenarioId, x => x.EarliestAt, ct);
+        }
+
+        if (!missingKickoff && draftDatesByScenario.Count == 0)
+        {
+            // Fast path: check if any custom persona kickoff is missing (in-memory only).
+            var missingCustom = false;
+            foreach (var enrollment in enrollments)
+            {
+                if (enrollment.Scenario is null) continue;
+                var (company, team) = ParseContexts(enrollment.Scenario);
+                var profile = TeamEventScriptCatalog.ResolveProfile(enrollment.Scenario, team, company);
+                if (profile.ExtraPersonas.Count == 0) continue;
+                keyLookup.TryGetValue(enrollment.Id, out var keys);
+                if (profile.ExtraPersonas.Any(cp => !string.IsNullOrWhiteSpace(cp.KickoffMessage) && (keys is null || !keys.Contains($"kickoff:custom:{cp.Id}"))))
+                {
+                    missingCustom = true;
+                    break;
+                }
+            }
+
+            if (!missingCustom)
+            {
+                return false;
+            }
+        }
+
+        var insertedAny = false;
+        foreach (var enrollment in enrollments)
+        {
+            if (enrollment.Scenario is null) continue;
+
+            keyLookup.TryGetValue(enrollment.Id, out var keys);
+            keys ??= new HashSet<string>(StringComparer.Ordinal);
+
+            var (company, team) = ParseContexts(enrollment.Scenario);
+            var profile = TeamEventScriptCatalog.ResolveProfile(enrollment.Scenario, team, company);
+            var metaJson = JsonSerializer.Serialize(new { ticketId = team.TicketId });
+
+            if (!keys.Contains("kickoff:pm"))
+            {
+                var inserted = await TryInsertMessageAsync(
+                    userId, enrollment.ScenarioId, enrollment.Id,
+                    profile.ProjectManager,
+                    triggerType: "enrollment_kickoff",
+                    dedupeKey: "kickoff:pm",
+                    body: TeamEventScriptCatalog.Interpolate(profile.KickoffPm, enrollment.Scenario, team, company),
+                    metadataJson: metaJson,
+                    createdAt: enrollment.StartedAt,
+                    ct);
+                if (inserted is not null) insertedAny = true;
+            }
+
+            if (!keys.Contains("kickoff:lead"))
+            {
+                var inserted = await TryInsertMessageAsync(
+                    userId, enrollment.ScenarioId, enrollment.Id,
+                    profile.TechLead,
+                    triggerType: "enrollment_kickoff",
+                    dedupeKey: "kickoff:lead",
+                    body: TeamEventScriptCatalog.Interpolate(profile.KickoffLead, enrollment.Scenario, team, company),
+                    metadataJson: metaJson,
+                    createdAt: enrollment.StartedAt.AddSeconds(15),
+                    ct);
+                if (inserted is not null) insertedAny = true;
+            }
+
+            for (var i = 0; i < profile.ExtraPersonas.Count; i++)
+            {
+                var cp = profile.ExtraPersonas[i];
+                if (string.IsNullOrWhiteSpace(cp.KickoffMessage)) continue;
+                var key = $"kickoff:custom:{cp.Id}";
+                if (keys.Contains(key)) continue;
+
+                var inserted = await TryInsertMessageAsync(
+                    userId, enrollment.ScenarioId, enrollment.Id,
+                    cp.Persona,
+                    triggerType: "enrollment_kickoff",
+                    dedupeKey: key,
+                    body: TeamEventScriptCatalog.Interpolate(cp.KickoffMessage, enrollment.Scenario, team, company),
+                    metadataJson: metaJson,
+                    createdAt: enrollment.StartedAt.AddSeconds(25 + (i * 5)),
+                    ct);
+                if (inserted is not null) insertedAny = true;
+            }
+
+            if (!keys.Contains("first_draft_saved") && draftDatesByScenario.TryGetValue(enrollment.ScenarioId, out var draftAt))
+            {
+                var inserted = await TryInsertMessageAsync(
+                    userId, enrollment.ScenarioId, enrollment.Id,
+                    profile.TechLead,
+                    triggerType: "first_draft_saved",
+                    dedupeKey: "first_draft_saved",
+                    body: TeamEventScriptCatalog.Interpolate(profile.FirstDraftSaved, enrollment.Scenario, team, company),
+                    metadataJson: metaJson,
+                    createdAt: draftAt,
+                    ct);
+                if (inserted is not null) insertedAny = true;
+            }
+        }
+
+        return insertedAny;
+    }
+
     private async Task EnsureBackfilledForEnrollmentsAsync(
         Guid userId,
         IReadOnlyList<SimulationEnrollmentEntity> enrollments,
@@ -1078,11 +1230,41 @@ public sealed class TeamFeedService
 
     private async Task<List<SimulationEnrollmentEntity>> LoadUserEnrollmentsAsync(Guid userId, CancellationToken ct)
     {
+        // Slim projection: skips heavy StarterFiles and ProjectBrief JSONB columns not used by Team Feed.
         return await _db.SimulationEnrollments
             .AsNoTracking()
-            .Include(e => e.Scenario)
             .Where(e => e.UserId == userId && e.Status != EnrollmentStatus.Dropped && e.Scenario != null)
             .OrderByDescending(e => e.UpdatedAt)
+            .Select(e => new SimulationEnrollmentEntity
+            {
+                Id = e.Id,
+                UserId = e.UserId,
+                ScenarioId = e.ScenarioId,
+                Status = e.Status,
+                StartedAt = e.StartedAt,
+                PausedAt = e.PausedAt,
+                ResumedAt = e.ResumedAt,
+                CompletedAt = e.CompletedAt,
+                DroppedAt = e.DroppedAt,
+                ElapsedSeconds = e.ElapsedSeconds,
+                PauseCount = e.PauseCount,
+                CreatedAt = e.CreatedAt,
+                UpdatedAt = e.UpdatedAt,
+                Scenario = new ScenarioEntity
+                {
+                    Id = e.Scenario!.Id,
+                    Code = e.Scenario.Code,
+                    Title = e.Scenario.Title,
+                    RoleTrack = e.Scenario.RoleTrack,
+                    DifficultyLevel = e.Scenario.DifficultyLevel,
+                    XpReward = e.Scenario.XpReward,
+                    EstimatedMinutes = e.Scenario.EstimatedMinutes,
+                    CompanyContext = e.Scenario.CompanyContext,
+                    TeamContext = e.Scenario.TeamContext,
+                    ProjectBrief = "{}",
+                    StarterFiles = "[]"
+                }
+            })
             .ToListAsync(ct);
     }
 

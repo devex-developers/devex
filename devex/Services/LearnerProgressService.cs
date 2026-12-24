@@ -20,114 +20,154 @@ public sealed class LearnerProgressService
     };
 
     private readonly AppDbContext _db;
+    private readonly IDbContextFactory<AppDbContext>? _dbFactory;
+    private readonly ScenarioCatalogCache? _catalogCache;
 
-    public LearnerProgressService(AppDbContext db)
+    public LearnerProgressService(
+        AppDbContext db,
+        IDbContextFactory<AppDbContext>? dbFactory = null,
+        ScenarioCatalogCache? catalogCache = null)
     {
         _db = db;
+        _dbFactory = dbFactory;
+        _catalogCache = catalogCache;
+    }
+
+    public static LearnerProgressDashboardDto CreateEmptyDashboard(
+        int totalPublished = 0,
+        int totalPossibleXp = 0)
+    {
+        var emptyOverview = new LearnerProgressOverviewDto(
+            ActiveCount: 0,
+            PausedCount: 0,
+            InProgressCount: 0,
+            CompletedCount: 0,
+            TotalPublishedScenarios: totalPublished,
+            CompletionRatePercent: 0,
+            EarnedXp: 0,
+            TotalPossibleXp: totalPossibleXp,
+            TotalSubmissions: 0,
+            PassedSubmissions: 0,
+            CompletedAverageScore: null,
+            OverallAverageScore: null,
+            HighestScore: null,
+            TotalElapsedSeconds: 0);
+
+        return new LearnerProgressDashboardDto(
+            emptyOverview,
+            [],
+            [],
+            BuildEmptySkillSummary());
     }
 
     public async Task<LearnerProgressDashboardDto> GetDashboardProgressAsync(
         Guid userId,
         CancellationToken ct = default)
     {
-        var publishedStats = await _db.Scenarios
-            .AsNoTracking()
-            .Where(s => s.IsPublished)
-            .GroupBy(_ => 1)
-            .Select(g => new
-            {
-                Count = g.Count(),
-                TotalXp = g.Sum(s => s.XpReward)
-            })
-            .FirstOrDefaultAsync(ct);
+        int totalPublished;
+        int totalPossibleXp;
 
-        var totalPublished = publishedStats?.Count ?? 0;
-        var totalPossibleXp = publishedStats?.TotalXp ?? 0;
+        if (_catalogCache is not null &&
+            _catalogCache.TryGetPublished(out var cachedCatalog) &&
+            cachedCatalog is not null)
+        {
+            totalPublished = cachedCatalog.Count;
+            totalPossibleXp = cachedCatalog.Sum(s => s.XpReward);
+        }
+        else
+        {
+            var publishedStats = await _db.Scenarios
+                .AsNoTracking()
+                .Where(s => s.IsPublished)
+                .GroupBy(_ => 1)
+                .Select(g => new
+                {
+                    Count = g.Count(),
+                    TotalXp = g.Sum(s => s.XpReward)
+                })
+                .FirstOrDefaultAsync(ct);
 
+            totalPublished = publishedStats?.Count ?? 0;
+            totalPossibleXp = publishedStats?.TotalXp ?? 0;
+        }
+
+        // Slim projection: avoids loading heavy StarterFiles and ProjectBrief JSONB columns.
         var enrollments = await _db.SimulationEnrollments
             .AsNoTracking()
-            .Include(e => e.Scenario)
             .Where(e => e.UserId == userId && e.Status != EnrollmentStatus.Dropped && e.Scenario != null)
             .OrderByDescending(e => e.UpdatedAt)
+            .Select(e => new SimulationEnrollmentEntity
+            {
+                Id = e.Id,
+                UserId = e.UserId,
+                ScenarioId = e.ScenarioId,
+                Status = e.Status,
+                StartedAt = e.StartedAt,
+                PausedAt = e.PausedAt,
+                ResumedAt = e.ResumedAt,
+                CompletedAt = e.CompletedAt,
+                DroppedAt = e.DroppedAt,
+                ElapsedSeconds = e.ElapsedSeconds,
+                PauseCount = e.PauseCount,
+                CreatedAt = e.CreatedAt,
+                UpdatedAt = e.UpdatedAt,
+                Scenario = new ScenarioEntity
+                {
+                    Id = e.Scenario!.Id,
+                    Code = e.Scenario.Code,
+                    Title = e.Scenario.Title,
+                    RoleTrack = e.Scenario.RoleTrack,
+                    DifficultyLevel = e.Scenario.DifficultyLevel,
+                    XpReward = e.Scenario.XpReward,
+                    EstimatedMinutes = e.Scenario.EstimatedMinutes,
+                    CompanyContext = e.Scenario.CompanyContext,
+                    TeamContext = e.Scenario.TeamContext,
+                    ProjectBrief = "{}",
+                    StarterFiles = "[]"
+                }
+            })
             .ToListAsync(ct);
 
         if (enrollments.Count == 0)
         {
-            var emptyOverview = new LearnerProgressOverviewDto(
-                ActiveCount: 0,
-                PausedCount: 0,
-                InProgressCount: 0,
-                CompletedCount: 0,
-                TotalPublishedScenarios: totalPublished,
-                CompletionRatePercent: 0,
-                EarnedXp: 0,
-                TotalPossibleXp: totalPossibleXp,
-                TotalSubmissions: 0,
-                PassedSubmissions: 0,
-                CompletedAverageScore: null,
-                OverallAverageScore: null,
-                HighestScore: null,
-                TotalElapsedSeconds: 0);
-
-            return new LearnerProgressDashboardDto(
-                emptyOverview,
-                [],
-                [],
-                BuildEmptySkillSummary());
+            return CreateEmptyDashboard(totalPublished, totalPossibleXp);
         }
 
         var scenarioIds = enrollments.Select(e => e.ScenarioId).Distinct().ToList();
-
-        // Lightweight projection to avoid fetching CodeSnapshotJson / FeedbackJson for list view.
-        var submissionRows = await _db.TaskSubmissions
-            .AsNoTracking()
-            .Where(s => s.UserId == userId && scenarioIds.Contains(s.ScenarioId))
-            .OrderBy(s => s.AttemptNumber)
-            .Select(s => new SubmissionLightRow(
-                s.ScenarioId,
-                s.AttemptNumber,
-                s.Status,
-                s.Score,
-                s.Rating,
-                s.Compiled,
-                s.TimedOut,
-                s.MemoryExceeded,
-                s.PassedTests,
-                s.TotalTests,
-                s.CreatedAt))
-            .ToListAsync(ct);
-
         var enrollmentIds = enrollments.Select(e => e.Id).Distinct().ToList();
-        var taskStatusRows = await _db.SimulationTasks
-            .AsNoTracking()
-            .Where(t => t.UserId == userId && enrollmentIds.Contains(t.EnrollmentId))
-            .Select(t => new TaskStatusLightRow(t.ScenarioId, t.Status))
-            .ToListAsync(ct);
+
+        List<SubmissionLightRow> submissionRows;
+        List<TaskStatusLightRow> taskStatusRows;
+        List<PullRequestLightRow> prRows;
+        Dictionary<Guid, DateTimeOffset> draftDatesByScenario;
+
+        if (_dbFactory is not null)
+        {
+            var subsTask = LoadSubmissionsLightAsync(_dbFactory, userId, scenarioIds, ct);
+            var tasksTask = LoadTaskStatusesLightAsync(_dbFactory, userId, enrollmentIds, ct);
+            var prsTask = LoadPullRequestsLightAsync(_dbFactory, userId, scenarioIds, ct);
+            var draftsTask = LoadDraftDatesAsync(_dbFactory, userId, scenarioIds, ct);
+
+            await Task.WhenAll(subsTask, tasksTask, prsTask, draftsTask);
+
+            submissionRows = subsTask.Result;
+            taskStatusRows = tasksTask.Result;
+            prRows = prsTask.Result;
+            draftDatesByScenario = draftsTask.Result;
+        }
+        else
+        {
+            submissionRows = await QuerySubmissionsLightAsync(_db, userId, scenarioIds, ct);
+            taskStatusRows = await QueryTaskStatusesLightAsync(_db, userId, enrollmentIds, ct);
+            prRows = await QueryPullRequestsLightAsync(_db, userId, scenarioIds, ct);
+            draftDatesByScenario = await QueryDraftDatesAsync(_db, userId, scenarioIds, ct);
+        }
 
         var submissionsByScenario = submissionRows
             .GroupBy(s => s.ScenarioId)
             .ToDictionary(g => g.Key, g => g.ToList());
 
-        var prRows = await _db.SimulatedPullRequests
-            .AsNoTracking()
-            .Where(p => p.UserId == userId && scenarioIds.Contains(p.ScenarioId))
-            .Select(p => new PullRequestLightRow(
-                p.ScenarioId,
-                p.PrNumber,
-                p.Status,
-                p.PushCount,
-                p.MergedAt,
-                p.UpdatedAt))
-            .ToListAsync(ct);
-
         var prByScenario = prRows.ToDictionary(p => p.ScenarioId);
-
-        var draftDatesByScenario = await _db.WorkspaceCodeDrafts
-            .AsNoTracking()
-            .Where(d => d.UserId == userId && scenarioIds.Contains(d.ScenarioId))
-            .GroupBy(d => d.ScenarioId)
-            .Select(g => new { ScenarioId = g.Key, LastUpdatedAt = g.Max(d => d.UpdatedAt) })
-            .ToDictionaryAsync(x => x.ScenarioId, x => x.LastUpdatedAt, ct);
 
         var now = DateTimeOffset.UtcNow;
         var items = new List<LearnerSimulationProgressItemDto>(enrollments.Count);
@@ -220,6 +260,109 @@ public sealed class LearnerProgressService
 
         return new LearnerProgressDashboardDto(overview, inProgress, completed, skills);
     }
+
+    private static async Task<List<SubmissionLightRow>> LoadSubmissionsLightAsync(
+        IDbContextFactory<AppDbContext> dbFactory,
+        Guid userId,
+        List<Guid> scenarioIds,
+        CancellationToken ct)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await QuerySubmissionsLightAsync(db, userId, scenarioIds, ct);
+    }
+
+    private static Task<List<SubmissionLightRow>> QuerySubmissionsLightAsync(
+        AppDbContext db,
+        Guid userId,
+        List<Guid> scenarioIds,
+        CancellationToken ct) =>
+        db.TaskSubmissions
+            .AsNoTracking()
+            .Where(s => s.UserId == userId && scenarioIds.Contains(s.ScenarioId))
+            .OrderBy(s => s.AttemptNumber)
+            .Select(s => new SubmissionLightRow(
+                s.ScenarioId,
+                s.AttemptNumber,
+                s.Status,
+                s.Score,
+                s.Rating,
+                s.Compiled,
+                s.TimedOut,
+                s.MemoryExceeded,
+                s.PassedTests,
+                s.TotalTests,
+                s.CreatedAt))
+            .ToListAsync(ct);
+
+    private static async Task<List<TaskStatusLightRow>> LoadTaskStatusesLightAsync(
+        IDbContextFactory<AppDbContext> dbFactory,
+        Guid userId,
+        List<Guid> enrollmentIds,
+        CancellationToken ct)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await QueryTaskStatusesLightAsync(db, userId, enrollmentIds, ct);
+    }
+
+    private static Task<List<TaskStatusLightRow>> QueryTaskStatusesLightAsync(
+        AppDbContext db,
+        Guid userId,
+        List<Guid> enrollmentIds,
+        CancellationToken ct) =>
+        db.SimulationTasks
+            .AsNoTracking()
+            .Where(t => t.UserId == userId && enrollmentIds.Contains(t.EnrollmentId))
+            .Select(t => new TaskStatusLightRow(t.ScenarioId, t.Status))
+            .ToListAsync(ct);
+
+    private static async Task<List<PullRequestLightRow>> LoadPullRequestsLightAsync(
+        IDbContextFactory<AppDbContext> dbFactory,
+        Guid userId,
+        List<Guid> scenarioIds,
+        CancellationToken ct)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await QueryPullRequestsLightAsync(db, userId, scenarioIds, ct);
+    }
+
+    private static Task<List<PullRequestLightRow>> QueryPullRequestsLightAsync(
+        AppDbContext db,
+        Guid userId,
+        List<Guid> scenarioIds,
+        CancellationToken ct) =>
+        db.SimulatedPullRequests
+            .AsNoTracking()
+            .Where(p => p.UserId == userId && scenarioIds.Contains(p.ScenarioId))
+            .Select(p => new PullRequestLightRow(
+                p.ScenarioId,
+                p.PrNumber,
+                p.Status,
+                p.PushCount,
+                p.MergedAt,
+                p.UpdatedAt))
+            .ToListAsync(ct);
+
+    private static async Task<Dictionary<Guid, DateTimeOffset>> LoadDraftDatesAsync(
+        IDbContextFactory<AppDbContext> dbFactory,
+        Guid userId,
+        List<Guid> scenarioIds,
+        CancellationToken ct)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await QueryDraftDatesAsync(db, userId, scenarioIds, ct);
+    }
+
+    private static Task<Dictionary<Guid, DateTimeOffset>> QueryDraftDatesAsync(
+        AppDbContext db,
+        Guid userId,
+        List<Guid> scenarioIds,
+        CancellationToken ct) =>
+        db.WorkspaceCodeDrafts
+            .AsNoTracking()
+            .Where(d => d.UserId == userId && scenarioIds.Contains(d.ScenarioId))
+            .GroupBy(d => d.ScenarioId)
+            .Select(g => new { ScenarioId = g.Key, LastUpdatedAt = g.Max(d => d.UpdatedAt) })
+            .ToDictionaryAsync(x => x.ScenarioId, x => x.LastUpdatedAt, ct);
 
     /// <summary>
     /// FR-34: Returns skill-based performance summaries (debugging, coding, requirements analysis).

@@ -14,11 +14,16 @@ public sealed class DashboardController : Controller
 {
     private readonly LearnerProgressService _progressService;
     private readonly TeamFeedService _teamFeed;
+    private readonly IServiceScopeFactory _scopeFactory;
 
-    public DashboardController(LearnerProgressService progressService, TeamFeedService teamFeed)
+    public DashboardController(
+        LearnerProgressService progressService,
+        TeamFeedService teamFeed,
+        IServiceScopeFactory scopeFactory)
     {
         _progressService = progressService;
         _teamFeed = teamFeed;
+        _scopeFactory = scopeFactory;
     }
 
     [HttpGet("")]
@@ -54,14 +59,23 @@ public sealed class DashboardController : Controller
             return Redirect(teamUrl);
         }
 
-        // EF Core DbContext is not thread-safe for concurrent operations on the same scoped instance; run sequentially.
-        var progress = await _progressService.GetDashboardProgressAsync(userId, ct);
-        var hub = await _teamFeed.GetDashboardHubAsync(
-            userId,
-            null,
-            personaFilter: null,
-            unreadOnly: false,
-            ct);
+        // Run independent progress + team hub reads concurrently using isolated pooled DbContext scopes.
+        var progressTask = _progressService.GetDashboardProgressAsync(userId, ct);
+        var hubTask = Task.Run(async () =>
+        {
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var scopedTeamFeed = scope.ServiceProvider.GetRequiredService<TeamFeedService>();
+            return await scopedTeamFeed.GetDashboardHubAsync(
+                userId,
+                null,
+                personaFilter: null,
+                unreadOnly: false,
+                ct);
+        }, ct);
+
+        await Task.WhenAll(progressTask, hubTask);
+        var progress = progressTask.Result;
+        var hub = hubTask.Result;
 
         var roleLabel = auth.Profile.Role switch
         {
@@ -102,7 +116,6 @@ public sealed class DashboardController : Controller
             return Redirect($"/auth/sign-in?returnUrl={returnUrl}");
         }
 
-        var progress = await _progressService.GetDashboardProgressAsync(userId, ct);
         var hub = await _teamFeed.GetDashboardHubAsync(
             userId,
             scenario,
@@ -114,7 +127,7 @@ public sealed class DashboardController : Controller
         var isLearner = string.Equals(auth.Profile.Role, UserRoles.Learner, StringComparison.Ordinal);
 
         var vm = new DashboardViewModel(
-            progress,
+            LearnerProgressService.CreateEmptyDashboard(),
             hub,
             "feed",
             auth.Profile.DisplayName,

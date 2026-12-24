@@ -20,11 +20,16 @@ public sealed class AdminUserService
 {
     private readonly AppDbContext _db;
     private readonly ILogger<AdminUserService> _logger;
+    private readonly AuthSessionCache? _sessionCache;
 
-    public AdminUserService(AppDbContext db, ILogger<AdminUserService> logger)
+    public AdminUserService(
+        AppDbContext db,
+        ILogger<AdminUserService> logger,
+        AuthSessionCache? sessionCache = null)
     {
         _db = db;
         _logger = logger;
+        _sessionCache = sessionCache;
     }
 
     public async Task<AdminUsersListResponse> ListUsersAsync(
@@ -240,6 +245,7 @@ public sealed class AdminUserService
         profile.UpdatedAt = now;
 
         await _db.SaveChangesAsync(ct);
+        _sessionCache?.InvalidateUser(targetUserId.ToString());
 
         _logger.LogInformation(
             "ADMIN_AUDIT action={Action} actorUserId={ActorUserId} targetUserId={TargetUserId} previousActive={PreviousActive} nextActive={NextActive} reason={Reason} clientIp={ClientIp}",
@@ -299,6 +305,7 @@ public sealed class AdminUserService
         profile.UpdatedAt = DateTimeOffset.UtcNow;
 
         await _db.SaveChangesAsync(ct);
+        _sessionCache?.InvalidateUser(targetUserId.ToString());
 
         _logger.LogInformation(
             "ADMIN_AUDIT action=USER_ROLE_CHANGE actorUserId={ActorUserId} targetUserId={TargetUserId} previousRole={PreviousRole} nextRole={NextRole} clientIp={ClientIp}",
@@ -355,6 +362,7 @@ public sealed class AdminUserService
 
         profile.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);
+        _sessionCache?.InvalidateUser(targetUserId.ToString());
 
         _logger.LogInformation(
             "ADMIN_AUDIT action=USER_ACCOUNT_UPDATE actorUserId={ActorUserId} targetUserId={TargetUserId} clientIp={ClientIp}",

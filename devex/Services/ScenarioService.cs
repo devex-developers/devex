@@ -12,10 +12,12 @@ namespace devex.Services;
 public sealed class ScenarioService : IScenarioService
 {
     private readonly AppDbContext _db;
+    private readonly ScenarioCatalogCache? _catalogCache;
 
-    public ScenarioService(AppDbContext db)
+    public ScenarioService(AppDbContext db, ScenarioCatalogCache? catalogCache = null)
     {
         _db = db;
+        _catalogCache = catalogCache;
     }
 
     public static bool TryParseDifficultyFilter(string? value, out DifficultyLevel? parsed)
@@ -58,6 +60,58 @@ public sealed class ScenarioService : IScenarioService
             .ToList();
     }
 
+    public async Task<IReadOnlyList<PublishedScenarioCatalogEntry>> GetPublishedCatalogEntriesAsync(
+        CancellationToken ct = default)
+    {
+        if (_catalogCache is not null &&
+            _catalogCache.TryGetPublished(out var cached) &&
+            cached is not null)
+        {
+            return cached;
+        }
+
+        // Slim projection: intentionally excludes StarterFiles (large C# source JSON) from catalog queries.
+        var rows = await _db.Scenarios
+            .AsNoTracking()
+            .Where(s => s.IsPublished)
+            .OrderBy(s => s.Code)
+            .Select(s => new
+            {
+                s.Id,
+                s.Code,
+                s.Title,
+                s.RoleTrack,
+                s.DifficultyLevel,
+                s.SourceType,
+                s.XpReward,
+                s.EstimatedMinutes,
+                s.RequiredSkills,
+                s.CompanyContext,
+                s.TeamContext,
+                s.ProjectBrief
+            })
+            .ToListAsync(ct);
+
+        var entries = rows
+            .Select(s => new PublishedScenarioCatalogEntry(
+                s.Id,
+                s.Code,
+                s.Title,
+                s.RoleTrack,
+                s.DifficultyLevel.ToDbString(),
+                s.SourceType.ToDbString(),
+                s.XpReward,
+                s.EstimatedMinutes,
+                s.RequiredSkills,
+                ParseCompanyContext(s.CompanyContext),
+                ParseTeamContext(s.TeamContext),
+                ParseOverview(s.ProjectBrief)))
+            .ToList();
+
+        _catalogCache?.SetPublished(entries);
+        return entries;
+    }
+
     public async Task<ScenarioCatalogResponse> ListPublishedScenariosAsync(
         string? query,
         DifficultyLevel? difficulty,
@@ -67,11 +121,7 @@ public sealed class ScenarioService : IScenarioService
         EnrollmentStatus? enrollmentStatus = null,
         CancellationToken ct = default)
     {
-        var allPublished = await _db.Scenarios
-            .AsNoTracking()
-            .Where(s => s.IsPublished)
-            .OrderBy(s => s.Code)
-            .ToListAsync(ct);
+        var allPublished = await GetPublishedCatalogEntriesAsync(ct);
 
         var enrollmentsByScenario = new Dictionary<Guid, ScenarioEnrollmentSummaryDto>();
         if (userId.HasValue)
@@ -112,8 +162,20 @@ public sealed class ScenarioService : IScenarioService
             .OrderBy(r => r, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        IEnumerable<ScenarioSummaryDto> mapped = allPublished.Select(s =>
-            MapSummary(s, enrollmentsByScenario.GetValueOrDefault(s.Id)));
+        IEnumerable<ScenarioSummaryDto> mapped = allPublished.Select(s => new ScenarioSummaryDto(
+            s.Id,
+            s.Code,
+            s.Title,
+            s.RoleTrack,
+            s.DifficultyLevel,
+            s.SourceType,
+            s.XpReward,
+            s.EstimatedMinutes,
+            s.RequiredSkills,
+            s.CompanyContext,
+            s.TeamContext,
+            s.Overview,
+            enrollmentsByScenario.GetValueOrDefault(s.Id)));
 
         if (difficulty.HasValue)
         {
@@ -264,28 +326,6 @@ public sealed class ScenarioService : IScenarioService
 
     private static bool ContainsIgnoreCase(string? source, string term) =>
         !string.IsNullOrEmpty(source) && source.Contains(term, StringComparison.OrdinalIgnoreCase);
-
-    private static ScenarioSummaryDto MapSummary(ScenarioEntity entity, ScenarioEnrollmentSummaryDto? enrollment)
-    {
-        var company = ParseCompanyContext(entity.CompanyContext);
-        var team = ParseTeamContext(entity.TeamContext);
-        var overview = ParseOverview(entity.ProjectBrief);
-
-        return new ScenarioSummaryDto(
-            entity.Id,
-            entity.Code,
-            entity.Title,
-            entity.RoleTrack,
-            entity.DifficultyLevel.ToDbString(),
-            entity.SourceType.ToDbString(),
-            entity.XpReward,
-            entity.EstimatedMinutes,
-            entity.RequiredSkills,
-            company,
-            team,
-            overview,
-            enrollment);
-    }
 
     private static ScenarioDetailDto MapDetail(ScenarioEntity entity, ScenarioEnrollmentSummaryDto? enrollment)
     {

@@ -458,17 +458,24 @@ public sealed class SimulationTaskService
         Guid userId,
         CancellationToken ct = default)
     {
-        var enrollments = await _db.SimulationEnrollments
+        var rows = await _db.SimulationEnrollments
             .AsNoTracking()
-            .Include(e => e.Scenario)
             .Where(e => e.UserId == userId
                         && e.Status != EnrollmentStatus.Dropped
                         && e.Scenario != null
                         && e.Scenario.IsPublished)
             .OrderByDescending(e => e.UpdatedAt)
+            .Select(e => new
+            {
+                e.Status,
+                e.UpdatedAt,
+                Code = e.Scenario!.Code,
+                TeamContext = e.Scenario.TeamContext,
+                Title = e.Scenario.Title
+            })
             .ToListAsync(ct);
 
-        return enrollments
+        return rows
             .OrderBy(e => e.Status switch
             {
                 EnrollmentStatus.Active => 0,
@@ -477,9 +484,9 @@ public sealed class SimulationTaskService
             })
             .ThenByDescending(e => e.UpdatedAt)
             .Select(e => new TaskBoardSwitcherItemDto(
-                e.Scenario!.Code,
-                ExtractTicketId(e.Scenario.TeamContext, e.Scenario.Code),
-                e.Scenario.Title,
+                e.Code,
+                ExtractTicketId(e.TeamContext, e.Code),
+                e.Title,
                 e.Status.ToDbString()))
             .ToList();
     }

@@ -33,17 +33,20 @@ public sealed partial class ContentManagementService
     private readonly ITestRunnerService _testRunner;
     private readonly IRunnerSpecValidator _runnerValidator;
     private readonly ILogger<ContentManagementService> _logger;
+    private readonly ScenarioCatalogCache? _catalogCache;
 
     public ContentManagementService(
         AppDbContext db,
         ITestRunnerService testRunner,
         IRunnerSpecValidator runnerValidator,
-        ILogger<ContentManagementService> logger)
+        ILogger<ContentManagementService> logger,
+        ScenarioCatalogCache? catalogCache = null)
     {
         _db = db;
         _testRunner = testRunner;
         _runnerValidator = runnerValidator;
         _logger = logger;
+        _catalogCache = catalogCache;
     }
 
     public async Task<ContentScenariosListResponse> ListScenariosAsync(
@@ -167,6 +170,7 @@ public sealed partial class ContentManagementService
         try
         {
             await _db.SaveChangesAsync(ct);
+            _catalogCache?.Invalidate();
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
@@ -235,6 +239,7 @@ public sealed partial class ContentManagementService
         try
         {
             await _db.SaveChangesAsync(ct);
+            _catalogCache?.Invalidate();
         }
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
@@ -302,6 +307,7 @@ public sealed partial class ContentManagementService
         entity.UpdatedAt = now;
 
         await _db.SaveChangesAsync(ct);
+        _catalogCache?.Invalidate();
 
         var enrollments = await _db.SimulationEnrollments
             .AsNoTracking()
@@ -347,6 +353,7 @@ public sealed partial class ContentManagementService
         var code = entity.Code;
         _db.Scenarios.Remove(entity);
         await _db.SaveChangesAsync(ct);
+        _catalogCache?.Invalidate();
 
         _logger.LogInformation(
             "CONTENT_AUDIT action=SCENARIO_DELETE actorUserId={ActorUserId} scenarioId={ScenarioId} code={Code} clientIp={ClientIp}",
