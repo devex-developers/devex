@@ -1,3 +1,4 @@
+@using System.Globalization
 @using devex.Models
 @model devex.Models.SkillsPageViewModel
 @{
@@ -5,9 +6,12 @@
     ViewData["Nav"] = "skills";
     Layout = "_AppLayout";
 
-    var overview = Model.Progress.Overview;
     var skills = Model.Progress.Skills ?? new SkillPerformanceSummaryDto(false, 0, "Not Evaluated", [], []);
     var completed = Model.Progress.CompletedSimulations;
+
+    const double ringCircumference = 226.195;
+    var clampedScore = Math.Clamp(skills.OverallScore, 0, 100);
+    var ringOffset = (ringCircumference * (1.0 - (clampedScore / 100.0))).ToString("0.##", CultureInfo.InvariantCulture);
 
     static string FormatDifficulty(string diff) => diff switch
     {
@@ -24,38 +28,49 @@
     <header class="dx-quest-hero dx-skills-hero">
         <div class="dx-pixel-strip" aria-hidden="true"></div>
         <partial name="_HeroSparkles" />
-        <div class="dx-quest-hero-inner">
+        <div class="dx-quest-hero-inner dx-skills-hero-inner">
             <div class="dx-quest-hero-main">
-                <span class="dx-quest-eyebrow">Skill Analytics</span>
                 <h1 class="dx-h1">Skills &amp; Certificates</h1>
                 <p class="dx-quest-sub">
-                    Track your performance across debugging, coding, and requirements analysis, and access completion summary certificates for finished simulations.
+                    Track your proficiency across debugging, coding, and requirements analysis, and download verified completion certificates for finished simulations.
                 </p>
-                <div class="dx-hero-actions">
-                    <a class="dx-hero-btn dx-hero-btn--primary" href="/simulations">Explore Simulations</a>
-                    <a class="dx-hero-btn dx-hero-btn--ghost" href="/dashboard">Back to Dashboard</a>
-                </div>
             </div>
 
-            <div class="dx-player-card dx-skills-hud" aria-label="Overall skill proficiency">
-                <div class="dx-player-top">
-                    <div class="dx-player-avatar" aria-hidden="true">@Model.PlayerInitials</div>
-                    <div class="dx-player-meta">
-                        <div class="dx-player-name-row">
-                            <span class="dx-player-name">@Model.PlayerName</span>
-                            <span class="dx-player-lvl dx-num">@(skills.HasData ? $"{skills.OverallScore}/100" : "-")</span>
-                        </div>
-                        <span class="dx-player-role">@skills.OverallProficiency</span>
-                        <div class="dx-xp-bar-wrap" title="Overall skill score">
-                            <div class="dx-xp-bar" role="progressbar" aria-valuenow="@skills.OverallScore" aria-valuemin="0" aria-valuemax="100" aria-label="Overall skill score">
-                                <i style="width: @(skills.OverallScore)%"></i>
-                            </div>
-                        </div>
+            <div class="dx-skills-scorecard" aria-label="Overall skill proficiency">
+                <div class="dx-skills-ring-wrap" aria-hidden="true">
+                    <svg class="dx-skills-ring" viewBox="0 0 88 88" width="84" height="84">
+                        <defs>
+                            <linearGradient id="dx-skills-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stop-color="#60A5FA" />
+                                <stop offset="100%" stop-color="#34D399" />
+                            </linearGradient>
+                        </defs>
+                        <circle class="dx-skills-ring-track" cx="44" cy="44" r="36" />
+                        <circle
+                            class="dx-skills-ring-fill"
+                            cx="44"
+                            cy="44"
+                            r="36"
+                            stroke-dasharray="226.195"
+                            stroke-dashoffset="@(skills.HasData ? ringOffset : "226.195")" />
+                    </svg>
+                    <div class="dx-skills-ring-val dx-num">
+                        <b>@(skills.HasData ? skills.OverallScore.ToString() : "—")</b>
+                        @if (skills.HasData)
+                        {
+                            <span>/100</span>
+                        }
                     </div>
                 </div>
-                <div class="dx-player-bounty dx-skills-hud-foot">
-                    <span class="dx-skills-hud-chip">@completed.Count @(completed.Count == 1 ? "Certificate" : "Certificates")</span>
-                    <span class="dx-hud-xp">+@overview.EarnedXp XP Earned</span>
+
+                <div class="dx-skills-scorecard-meta">
+                    <span class="dx-skills-scorecard-lbl">Overall Proficiency</span>
+                    <strong class="dx-skills-scorecard-tier">@skills.OverallProficiency</strong>
+                    <div class="dx-skills-scorecard-stats dx-num">
+                        <span>@completed.Count @(completed.Count == 1 ? "Certificate" : "Certificates")</span>
+                        <span class="dx-skills-scorecard-dot" aria-hidden="true">·</span>
+                        <span>@skills.TopicSkills.Count @(skills.TopicSkills.Count == 1 ? "Topic" : "Topics")</span>
+                    </div>
                 </div>
             </div>
         </div>
@@ -66,12 +81,8 @@
         <div class="dx-ov-head">
             <div class="dx-ov-head-left">
                 <h2 class="dx-h2" id="core-skills-heading">Core Engineering Skills</h2>
-                <span class="dx-dash-pill-count">@skills.OverallProficiency</span>
+                <span class="dx-dash-pill-count">@skills.CoreSkills.Count</span>
             </div>
-            @if (skills.HasData)
-            {
-                <span class="dx-num dx-skills-overall-score">Overall @skills.OverallScore / 100</span>
-            }
         </div>
 
         <div class="dx-skills-grid">

@@ -33,6 +33,12 @@
   const completedListEl = document.getElementById('ov-completed-list');
 
   // Team Feed elements
+  const teamShellEl = document.getElementById('dash-team-shell');
+  const channelSearchEl = document.getElementById('dash-channel-search');
+  const infoToggleBtn = document.getElementById('dash-info-toggle');
+  const infoRailEl = document.getElementById('dash-team-info-rail');
+  const activeGoalBlockEl = document.getElementById('dash-active-goal-block');
+  const activeGoalEl = document.getElementById('dash-active-goal');
   const channelListEl = document.getElementById('dash-channel-list');
   const rosterListEl = document.getElementById('dash-roster-list');
   const feedWsLinkEl = document.getElementById('dash-feed-ws-link');
@@ -94,7 +100,10 @@
       window.dx.setNavUnreadCount(unread);
     }
     if (tabUnreadBadge) {
-      tabUnreadBadge.textContent = unread > 99 ? '99+' : String(unread);
+      const label = unread > 99 ? '99+' : String(unread);
+      tabUnreadBadge.textContent = tabUnreadBadge.classList.contains('dx-team-unread-summary')
+        ? `${label} unread`
+        : label;
       tabUnreadBadge.hidden = unread <= 0;
     }
     const recentUnreadPill = document.getElementById('ov-recent-unread-pill');
@@ -525,6 +534,11 @@
     if (activeTicketEl) activeTicketEl.textContent = ch.ticketId || '';
     if (activeSquadEl) activeSquadEl.textContent = ch.squadName || '';
     if (activeCompanyEl) activeCompanyEl.textContent = ch.companyName || '';
+    if (activeGoalEl && activeGoalBlockEl) {
+      const goal = (ch.sprintGoal || '').trim();
+      activeGoalEl.textContent = goal;
+      activeGoalBlockEl.hidden = !goal;
+    }
 
     const unread = ch.unreadCount || 0;
     if (markReadBtn) markReadBtn.hidden = unread <= 0;
@@ -629,7 +643,7 @@
       if (idx >= 0) state.channels[idx] = res.data.channel;
 
       const url = new URL(window.location.href);
-      url.searchParams.set('tab', 'feed');
+      url.searchParams.delete('tab');
       url.searchParams.set('scenario', state.selectedScenarioCode);
       window.history.replaceState({}, '', url.toString());
 
@@ -729,6 +743,24 @@
   }
 
   // Bind Team Feed events
+  if (channelSearchEl && channelListEl) {
+    channelSearchEl.addEventListener('input', () => {
+      const q = channelSearchEl.value.trim().toLowerCase();
+      Array.from(channelListEl.querySelectorAll('[data-channel-code]')).forEach(btn => {
+        const hay = (btn.dataset.channelSearch || btn.textContent || '').toLowerCase();
+        btn.hidden = Boolean(q) && !hay.includes(q);
+      });
+    });
+  }
+
+  if (infoToggleBtn && teamShellEl && infoRailEl) {
+    infoToggleBtn.addEventListener('click', () => {
+      const collapsed = teamShellEl.classList.toggle('is-info-collapsed');
+      infoToggleBtn.setAttribute('aria-expanded', String(!collapsed));
+      infoRailEl.hidden = collapsed;
+    });
+  }
+
   if (channelListEl) {
     channelListEl.addEventListener('click', e => {
       const btn = e.target.closest('[data-channel-code]');

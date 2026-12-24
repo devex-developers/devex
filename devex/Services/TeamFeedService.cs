@@ -1246,7 +1246,7 @@ public sealed class TeamFeedService
             latest.PersonaRole,
             preview,
             scenarioCode,
-            $"/dashboard?scenario={Uri.EscapeDataString(scenarioCode)}");
+            $"/dashboard/team?scenario={Uri.EscapeDataString(scenarioCode)}");
     }
 
     private static int ParseMaxPassedFromKeys(IEnumerable<string> keys)

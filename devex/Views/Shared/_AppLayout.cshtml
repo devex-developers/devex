@@ -70,7 +70,6 @@
                                 <rect x="11.3" y="11.3" width="6.2" height="6.2" rx="1.6" stroke="currentColor" stroke-width="1.6" />
                             </svg>
                             <span class="dx-nav-text">Dashboard</span>
-                            <span class="dx-nav-badge" id="dx-nav-unread-badge" hidden aria-label="Unread team updates">0</span>
                         </a>
                         <a class="dx-nav-link @(active == "simulations" ? "is-active" : "")" asp-controller="Simulations" asp-action="Index" data-tooltip="Simulations" aria-current="@(active == "simulations" ? "page" : null)">
                             <svg class="dx-nav-ico" width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -85,6 +84,13 @@
                                 <rect x="13.45" y="3.25" width="3.8" height="11.2" rx="1" stroke="currentColor" stroke-width="1.55" />
                             </svg>
                             <span class="dx-nav-text">Board</span>
+                        </a>
+                        <a class="dx-nav-link @(active == "team" ? "is-active" : "")" asp-controller="Dashboard" asp-action="Team" data-tooltip="Team" aria-current="@(active == "team" ? "page" : null)">
+                            <svg class="dx-nav-ico" width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                                <path d="M3.2 4.5h13.6a1.2 1.2 0 0 1 1.2 1.2v7.6a1.2 1.2 0 0 1-1.2 1.2H7.6L3.6 17.5v-3h-.4A1.2 1.2 0 0 1 2 13.3V5.7a1.2 1.2 0 0 1 1.2-1.2Z" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" />
+                            </svg>
+                            <span class="dx-nav-text">Team</span>
+                            <span class="dx-nav-badge" id="dx-nav-unread-badge" hidden aria-label="Unread team updates">0</span>
                         </a>
                         <a class="dx-nav-link @(active == "skills" ? "is-active" : "")" asp-controller="Dashboard" asp-action="Skills" data-tooltip="Skills" aria-current="@(active == "skills" ? "page" : null)">
                             <svg class="dx-nav-ico" width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true">

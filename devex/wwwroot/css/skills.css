@@ -11,44 +11,118 @@
     margin-bottom: 0;
 }
 
-.dx-skills-hero .dx-hero-btn {
-    text-decoration: none !important;
+.dx-skills-hero-inner {
+    align-items: flex-start;
+    padding: 20px 32px 26px;
 }
 
-.dx-skills-hero a.dx-hero-btn--primary {
-    color: var(--ink) !important;
-}
-
-.dx-skills-hero a.dx-hero-btn--ghost {
-    color: #FFFFFF !important;
-}
-
-.dx-skills-hud {
-    min-width: 310px;
+/* Purpose-built Proficiency Ring Scorecard */
+.dx-skills-scorecard {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 16px 22px;
+    border-radius: 18px;
     background: rgba(7, 16, 63, 0.44);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 10px 24px rgba(7, 16, 63, 0.24);
-    transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(10px);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 10px 26px rgba(7, 16, 63, 0.24);
+    transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+    flex-shrink: 0;
 }
 
-.dx-skills-hud:hover {
+.dx-skills-scorecard:hover {
     transform: translateY(-2px);
-    border-color: rgba(255, 255, 255, 0.3);
+    border-color: rgba(255, 255, 255, 0.28);
     background: rgba(7, 16, 63, 0.54);
 }
 
-.dx-skills-hud .dx-xp-bar i {
-    background: linear-gradient(90deg, #60A5FA, #34D399);
+.dx-skills-ring-wrap {
+    position: relative;
+    width: 84px;
+    height: 84px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
 }
 
-.dx-skills-hud-foot {
-    justify-content: space-between;
+.dx-skills-ring {
+    transform: rotate(-90deg);
 }
 
-.dx-skills-hud-chip {
-    font-size: 12px;
+.dx-skills-ring-track {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.14);
+    stroke-width: 7;
+}
+
+.dx-skills-ring-fill {
+    fill: none;
+    stroke: url(#dx-skills-ring-grad);
+    stroke-width: 7;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dx-skills-ring-val {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+}
+
+.dx-skills-ring-val b {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    color: #FFFFFF;
+}
+
+.dx-skills-ring-val span {
+    margin-top: 2px;
+    font-size: 10px;
     font-weight: 600;
-    color: #DCE8FF;
+    color: rgba(200, 220, 255, 0.68);
+}
+
+.dx-skills-scorecard-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 148px;
+}
+
+.dx-skills-scorecard-lbl {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: #FDE68A;
+}
+
+.dx-skills-scorecard-tier {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: #FFFFFF;
+    line-height: 1.15;
+}
+
+.dx-skills-scorecard-stats {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 2px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #C7DCFF;
+}
+
+.dx-skills-scorecard-dot {
+    opacity: 0.55;
 }
 
 .dx-skills-section {

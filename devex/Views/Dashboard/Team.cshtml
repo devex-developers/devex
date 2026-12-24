@@ -1,0 +1,334 @@
+@using System.Text.Json
+@model devex.Models.DashboardViewModel
+@{
+    ViewData["Title"] = "Team";
+    ViewData["Nav"] = "team";
+    Layout = "_AppLayout";
+
+    var jsonOptions = new JsonSerializerOptions
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
+    var bootstrapJson = JsonSerializer.Serialize(new
+    {
+        activeTab = "feed",
+        progress = Model.Progress,
+        overview = Model.Hub.Overview,
+        channels = Model.Hub.Channels,
+        selectedScenarioCode = Model.Hub.SelectedScenarioCode,
+        messages = Model.Hub.Messages,
+        playerName = Model.PlayerName,
+        playerRole = Model.PlayerRole,
+        playerInitials = Model.PlayerInitials,
+        canPostReports = Model.CanPostReports,
+        canManageEnrollments = Model.CanManageEnrollments
+    }, jsonOptions);
+
+    var hubOverview = Model.Hub.Overview;
+    var channels = Model.Hub.Channels;
+    var selectedChannel = channels.FirstOrDefault(c =>
+        string.Equals(c.ScenarioCode, Model.Hub.SelectedScenarioCode, StringComparison.OrdinalIgnoreCase))
+        ?? channels.FirstOrDefault();
+}
+
+<link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
+
+<section class="dx-team-page" id="dashboard-root">
+    @if (channels.Count == 0)
+    {
+        <header class="dx-team-header">
+            <div class="dx-team-header-main">
+                <div class="dx-team-header-meta">
+                    <span class="dx-id dx-dash-feed-ticket">TEAM HUB</span>
+                </div>
+                <h1 class="dx-team-header-title">Squad Channels</h1>
+            </div>
+        </header>
+
+        <section class="dx-panel dx-dash-empty" aria-label="No enrolled squads">
+            <div class="dx-dash-empty-badge dx-mono">{}</div>
+            <h2 class="dx-h2">Your team channels will appear here</h2>
+            <p class="dx-muted">
+                Accept a simulation quest to join a simulated engineering squad. You'll receive sprint kickoffs from your Project Manager, technical guidance from your Senior .NET Lead, automated QA feedback as you run tests, and a live feed to post standup status reports.
+            </p>
+            <a class="dx-btn dx-btn--inline" href="/simulations">
+                Browse Simulations →
+            </a>
+        </section>
+    }
+    else if (selectedChannel is not null)
+    {
+        <!-- Compact Light Tool Header Card (Matches Board's DevEx Card Language) -->
+        <header class="dx-team-header">
+            <div class="dx-team-header-main">
+                <div class="dx-team-header-meta">
+                    <span class="dx-id dx-dash-feed-ticket" id="dash-active-ticket">@selectedChannel.TicketId</span>
+                    <span class="dx-team-header-squad" id="dash-active-squad">@selectedChannel.SquadName</span>
+                    <span class="dx-num dx-team-unread-summary" id="dash-tab-unread" @(hubOverview.TotalUnreadCount > 0 ? "" : "hidden")>@hubOverview.TotalUnreadCount unread</span>
+                </div>
+                <h1 class="dx-team-header-title" id="dash-active-company">@selectedChannel.CompanyName</h1>
+            </div>
+
+            <div class="dx-team-header-actions">
+                <button
+                    type="button"
+                    class="dx-dash-btn-sub dx-dash-mark-read"
+                    id="dash-mark-read-btn"
+                    @(selectedChannel.UnreadCount > 0 ? "" : "hidden")>
+                    Mark all read
+                </button>
+                <button
+                    type="button"
+                    class="dx-dash-btn-sub dx-team-info-toggle"
+                    id="dash-info-toggle"
+                    aria-expanded="true"
+                    aria-controls="dash-team-info-rail"
+                    title="Toggle squad details">
+                    <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                        <circle cx="8" cy="6.5" r="2.6" stroke="currentColor" stroke-width="1.6" />
+                        <path d="M3 15.8c.5-2.3 2.3-3.8 5-3.8s4.5 1.5 5 3.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                        <circle cx="14.5" cy="7.5" r="1.9" stroke="currentColor" stroke-width="1.5" />
+                        <path d="M14.5 11.8c1.6 0 2.9.9 3.4 2.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+                    </svg>
+                    <span>Squad</span>
+                </button>
+                <a class="dx-dash-btn-primary" id="dash-feed-ws-link" href="/simulations/@Uri.EscapeDataString(selectedChannel.ScenarioCode)/workspace">
+                    Open Workspace →
+                </a>
+            </div>
+        </header>
+
+        <!-- 3-Card DevEx Workspace Grid (Viewport-Locked, Independently Scrollable) -->
+        <div class="dx-team-grid" id="dash-team-shell">
+            <!-- Card 1: Channels -->
+            <aside class="dx-team-card dx-team-channels-card" aria-label="Team channels">
+                <div class="dx-team-card-head">
+                    <div class="dx-dash-rail-head" style="padding:0">
+                        <h2 class="dx-dash-rail-lbl">Channels</h2>
+                        <span class="dx-num dx-dash-pill-count">@channels.Count</span>
+                    </div>
+                    <div class="dx-team-search-wrap">
+                        <svg width="13" height="13" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                            <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.8" />
+                            <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+                        </svg>
+                        <input
+                            type="search"
+                            id="dash-channel-search"
+                            class="dx-team-search-in"
+                            placeholder="Filter channels..."
+                            aria-label="Filter team channels"
+                            autocomplete="off" />
+                    </div>
+                </div>
+
+                <div class="dx-dash-channels dx-team-channels-scroll" id="dash-channel-list" role="tablist" aria-label="Enrolled scenario channels">
+                    @foreach (var ch in channels)
+                    {
+                        var isSelected = string.Equals(ch.ScenarioCode, selectedChannel.ScenarioCode, StringComparison.OrdinalIgnoreCase);
+                        var statusTitle = ch.EnrollmentStatus switch
+                        {
+                            "paused" => "Paused",
+                            "completed" => "Completed",
+                            _ => "Active"
+                        };
+                        <button
+                            type="button"
+                            class="dx-dash-channel @(isSelected ? "is-active" : "")"
+                            role="tab"
+                            aria-selected="@(isSelected ? "true" : "false")"
+                            data-channel-code="@ch.ScenarioCode"
+                            data-channel-search="@($"{ch.TicketId} {ch.ScenarioTitle} {ch.SquadName} {ch.CompanyName}".ToLowerInvariant())">
+                            <div class="dx-dash-channel-top">
+                                <span class="dx-dash-ch-id-group">
+                                    <span class="dx-dash-ch-dot dx-dash-ch-dot--@ch.EnrollmentStatus" title="@statusTitle" aria-hidden="true"></span>
+                                    <span class="dx-id dx-dash-ch-ticket">@ch.TicketId</span>
+                                </span>
+                                <span class="dx-dash-ch-unread" data-channel-unread="@ch.ScenarioCode" @(ch.UnreadCount > 0 ? "" : "hidden")>@ch.UnreadCount</span>
+                            </div>
+                            <div class="dx-dash-channel-title">@ch.ScenarioTitle</div>
+                            <div class="dx-dash-channel-meta">@ch.SquadName</div>
+                        </button>
+                    }
+                </div>
+            </aside>
+
+            <!-- Card 2: Conversation Stream & Composer -->
+            <section class="dx-team-card dx-team-feed-card" aria-label="Team communication feed">
+                <div class="dx-dash-filters dx-team-filters" role="group" aria-label="Filter team feed messages">
+                    <button type="button" class="dx-dash-filter is-active" data-feed-filter="all" aria-pressed="true">All</button>
+                    <button type="button" class="dx-dash-filter" data-feed-filter="unread" aria-pressed="false">
+                        Unread <span class="dx-dash-filter-num" id="dash-filter-unread-num" @(selectedChannel.UnreadCount > 0 ? "" : "hidden")>@selectedChannel.UnreadCount</span>
+                    </button>
+                    <button type="button" class="dx-dash-filter" data-feed-filter="project_manager" aria-pressed="false">Project Manager</button>
+                    <button type="button" class="dx-dash-filter" data-feed-filter="tech_lead" aria-pressed="false">Tech Lead</button>
+                    <button type="button" class="dx-dash-filter" data-feed-filter="qa_tester" aria-pressed="false">QA Tester</button>
+                    <button type="button" class="dx-dash-filter" id="dash-filter-teammate" data-feed-filter="teammate" aria-pressed="false" @(selectedChannel.Roster.Any(p => p.Role == "teammate") ? "" : "hidden")>Teammates</button>
+                    <button type="button" class="dx-dash-filter" data-feed-filter="learner" aria-pressed="false">My Reports</button>
+                </div>
+
+                <div class="dx-dash-stream dx-team-stream" id="dash-feed-stream" role="log" aria-live="polite" aria-label="Team messages">
+                    @foreach (var msg in Model.Hub.Messages)
+                    {
+                        var isReport = msg.MessageKind == "status_report";
+                        var initials = string.Concat(msg.AuthorName.Replace("Dr.", "", StringComparison.OrdinalIgnoreCase)
+                            .Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
+                        if (string.IsNullOrEmpty(initials)) initials = "TM";
+
+                        <article class="dx-dash-msg @(isReport ? "is-report" : "is-team") @(!msg.IsRead ? "is-unread" : "")" data-msg-id="@msg.Id" data-persona="@msg.PersonaRole" data-read="@(msg.IsRead ? "true" : "false")">
+                            <span class="dx-dash-avatar dx-dash-avatar--@msg.PersonaRole" aria-hidden="true">@initials</span>
+                            <div class="dx-dash-msg-body">
+                                <div class="dx-dash-msg-head">
+                                    <div class="dx-dash-msg-author">
+                                        <strong>@msg.AuthorName</strong>
+                                        <span class="dx-dash-role-text">@msg.AuthorTitle</span>
+                                        @if (isReport && !string.IsNullOrEmpty(msg.StatusBadge))
+                                        {
+                                            var badgeText = msg.StatusBadge switch
+                                            {
+                                                "blocked" => "Blocked",
+                                                "ready_for_review" => "Ready for Review",
+                                                _ => "On Track"
+                                            };
+                                            <span class="dx-dash-status-pill dx-dash-status-pill--@msg.StatusBadge">@badgeText</span>
+                                        }
+                                        @if (!msg.IsRead)
+                                        {
+                                            <span class="dx-dash-new-pill" title="Unread">Unread</span>
+                                        }
+                                    </div>
+                                    <time class="dx-dash-time" datetime="@msg.CreatedAt.ToString("O")">@msg.CreatedAt.ToUniversalTime().ToString("MMM d, HH:mm 'UTC'")</time>
+                                </div>
+                                <p class="dx-dash-msg-text">@msg.Body</p>
+                                @if (!string.IsNullOrWhiteSpace(msg.Blockers))
+                                {
+                                    <div class="dx-dash-blocker-box">
+                                        <span class="dx-dash-blocker-lbl">Blockers / Help Needed</span>
+                                        <p>@msg.Blockers</p>
+                                    </div>
+                                }
+                            </div>
+                        </article>
+                    }
+                </div>
+
+                <div class="dx-dash-typing" id="dash-typing-indicator" hidden>
+                    <span class="dx-dash-typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                    <span id="dash-typing-text">Teammate is typing...</span>
+                </div>
+
+                <div class="dx-dash-composer" id="dash-composer-wrap">
+                    <div class="dx-dash-readonly-note" id="dash-readonly-note" @(selectedChannel.EnrollmentStatus == "completed" || !Model.CanPostReports ? "" : "hidden")>
+                        @if (!Model.CanPostReports)
+                        {
+                            <span>Status report posting is available for Learner accounts.</span>
+                        }
+                        else
+                        {
+                            <span>This sprint is marked <strong>Completed</strong>. Its communication history is archived as read-only.</span>
+                        }
+                    </div>
+
+                    <form id="dash-report-form" class="dx-dash-composer-card" novalidate hidden="@(selectedChannel.EnrollmentStatus == "completed" || !Model.CanPostReports)">
+                        <div class="dx-dash-composer-field">
+                            <textarea
+                                class="dx-dash-composer-input"
+                                id="dash-report-summary"
+                                name="summary"
+                                maxlength="1000"
+                                rows="2"
+                                placeholder="Share a quick status update with your squad..."
+                                required></textarea>
+                            <p class="dx-field-error" data-error-for="summary"></p>
+                        </div>
+
+                        <div class="dx-dash-blockers-wrap" id="dash-blockers-wrap" hidden>
+                            <label class="dx-dash-blockers-lbl" for="dash-report-blockers">Blockers or questions for Tech Lead</label>
+                            <textarea
+                                class="dx-dash-composer-input dx-dash-composer-input--sm"
+                                id="dash-report-blockers"
+                                name="blockers"
+                                maxlength="600"
+                                rows="2"
+                                placeholder="Describe the failing test, exception, or design question..."></textarea>
+                            <p class="dx-field-error" data-error-for="blockers"></p>
+                        </div>
+
+                        <p class="dx-field-error" data-error-for="statusBadge"></p>
+                        <p class="dx-form-error" role="alert" data-form-error></p>
+                        <p class="dx-form-ok" role="status" data-form-ok></p>
+
+                        <div class="dx-dash-composer-foot">
+                            <div class="dx-dash-composer-tools">
+                                <div class="dx-dash-status-group" role="radiogroup" aria-label="Sprint status">
+                                    <label class="dx-dash-status-opt">
+                                        <input type="radio" name="statusBadge" value="on_track" checked />
+                                        <span class="dx-dash-status-chip dx-dash-status-chip--on_track"><i aria-hidden="true"></i>On Track</span>
+                                    </label>
+                                    <label class="dx-dash-status-opt">
+                                        <input type="radio" name="statusBadge" value="blocked" />
+                                        <span class="dx-dash-status-chip dx-dash-status-chip--blocked"><i aria-hidden="true"></i>Blocked</span>
+                                    </label>
+                                    <label class="dx-dash-status-opt">
+                                        <input type="radio" name="statusBadge" value="ready_for_review" />
+                                        <span class="dx-dash-status-chip dx-dash-status-chip--ready_for_review"><i aria-hidden="true"></i>Ready for Review</span>
+                                    </label>
+                                </div>
+                                <button type="button" class="dx-dash-blocker-toggle" id="dash-toggle-blockers">
+                                    + Blockers
+                                </button>
+                            </div>
+                            <div class="dx-dash-composer-submit">
+                                <span class="dx-dash-char-count" id="dash-summary-count">0 / 1000</span>
+                                <button type="submit" class="dx-dash-btn-primary dx-dash-post-btn" id="dash-submit-btn">
+                                    Post Report
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- Card 3: Squad Inspector -->
+            <aside class="dx-team-card dx-team-info-card" id="dash-team-info-rail" aria-label="Squad details and roster">
+                <section class="dx-team-info-block" id="dash-active-goal-block" @(string.IsNullOrWhiteSpace(selectedChannel.SprintGoal) ? "hidden" : "")>
+                    <h2 class="dx-dash-rail-lbl">Sprint Goal</h2>
+                    <p class="dx-team-goal-text" id="dash-active-goal">@selectedChannel.SprintGoal</p>
+                </section>
+
+                <section class="dx-team-info-block">
+                    <div class="dx-dash-rail-head" style="padding:0">
+                        <h2 class="dx-dash-rail-lbl">Squad Roster</h2>
+                        <span class="dx-num dx-dash-pill-count" id="dash-roster-count">@(selectedChannel.Roster.Count + 1)</span>
+                    </div>
+                    <ul class="dx-dash-roster" id="dash-roster-list">
+                        @foreach (var member in selectedChannel.Roster)
+                        {
+                            <li class="dx-dash-roster-item">
+                                <span class="dx-dash-avatar dx-dash-avatar--sm dx-dash-avatar--@member.Role" aria-hidden="true">@member.AvatarInitials</span>
+                                <div class="dx-dash-roster-info">
+                                    <strong>@member.Name</strong>
+                                    <span>@member.Title</span>
+                                </div>
+                            </li>
+                        }
+                        <li class="dx-dash-roster-item is-you">
+                            <span class="dx-dash-avatar dx-dash-avatar--sm dx-dash-avatar--learner" aria-hidden="true">@Model.PlayerInitials</span>
+                            <div class="dx-dash-roster-info">
+                                <strong>@Model.PlayerName <span class="dx-dash-you-tag">You</span></strong>
+                                <span>@Model.PlayerRole</span>
+                            </div>
+                        </li>
+                    </ul>
+                </section>
+            </aside>
+        </div>
+    }
+</section>
+
+<script type="application/json" id="dashboard-bootstrap">@Html.Raw(bootstrapJson)</script>
+
+@section Scripts {
+    <script src="~/js/dashboard.js" asp-append-version="true"></script>
+}

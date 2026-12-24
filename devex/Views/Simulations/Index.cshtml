@@ -34,7 +34,10 @@
             <p class="dx-quest-sub">Accept real-world tickets, team up with simulated teams, pause when you need a break, and resume right where you left off.</p>
             <div class="dx-hero-actions">
                 <button type="button" class="dx-hero-btn dx-hero-btn--primary" id="hero-random-quest">
-                    🎲 Random Quest
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M2 4.5h2.2a2.5 2.5 0 0 1 2 1l3.6 5a2.5 2.5 0 0 0 2 1H14M12 9.5L14 11.5L12 13.5M12 2.5L14 4.5L12 6.5M2 11.5h2.2a2.5 2.5 0 0 0 2-1l.5-.7M9.3 6.2l.5-.7a2.5 2.5 0 0 1 2-1H14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                    <span>Quick Pick</span>
                 </button>
                 @if (Model.CanEnroll)
                 {
@@ -66,10 +69,10 @@
                 </div>
             </div>
             <div class="dx-player-bounty">
-                <button type="button" class="dx-hud-link" id="hud-show-all" title="Show all quests">
-                    <strong id="catalog-count" role="status" aria-live="polite">@scenarios.Count / @Model.Catalog.TotalCount</strong> Quests
+                <button type="button" class="dx-hud-link" id="hud-show-all" title="Show all simulations">
+                    <strong id="catalog-count" role="status" aria-live="polite">@scenarios.Count / @Model.Catalog.TotalCount</strong> Simulations
                 </button>
-                <span class="dx-hud-xp" id="catalog-xp">+ @totalXp XP Bounty</span>
+                <span class="dx-hud-xp" id="catalog-xp">+@totalXp XP Available</span>
             </div>
         </div>
     </div>
@@ -342,9 +345,9 @@
 </dialog>
 
 <div class="dx-quest-toast" id="quest-toast" role="status" aria-live="polite" hidden>
-    <span class="dx-toast-icon" id="quest-toast-icon" aria-hidden="true">⚔️</span>
+    <span class="dx-toast-icon" id="quest-toast-icon" aria-hidden="true">✓</span>
     <div>
-        <strong id="quest-toast-title">Quest Started!</strong>
+        <strong id="quest-toast-title">Simulation Started</strong>
         <p id="quest-toast-msg">Your simulation is now active.</p>
     </div>
 </div>

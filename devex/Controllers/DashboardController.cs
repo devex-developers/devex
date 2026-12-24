@@ -45,19 +45,23 @@ public sealed class DashboardController : Controller
             return Redirect("/content");
         }
 
+        if (string.Equals(tab, "feed", StringComparison.OrdinalIgnoreCase)
+            || !string.IsNullOrWhiteSpace(scenario))
+        {
+            var teamUrl = string.IsNullOrWhiteSpace(scenario)
+                ? "/dashboard/team"
+                : $"/dashboard/team?scenario={Uri.EscapeDataString(scenario)}";
+            return Redirect(teamUrl);
+        }
+
         // EF Core DbContext is not thread-safe for concurrent operations on the same scoped instance; run sequentially.
         var progress = await _progressService.GetDashboardProgressAsync(userId, ct);
         var hub = await _teamFeed.GetDashboardHubAsync(
             userId,
-            scenario,
+            null,
             personaFilter: null,
             unreadOnly: false,
             ct);
-
-        var activeTab = string.Equals(tab, "feed", StringComparison.OrdinalIgnoreCase)
-                        || !string.IsNullOrWhiteSpace(scenario)
-            ? "feed"
-            : "overview";
 
         var roleLabel = auth.Profile.Role switch
         {
@@ -72,9 +76,49 @@ public sealed class DashboardController : Controller
         var vm = new DashboardViewModel(
             progress,
             hub,
-            activeTab,
+            "overview",
             auth.Profile.DisplayName,
             roleLabel,
+            initials,
+            CanPostReports: isLearner,
+            CanManageEnrollments: isLearner);
+
+        return View(vm);
+    }
+
+    [HttpGet("team")]
+    [RequirePageRole(UserRoles.Learner)]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+    public async Task<IActionResult> Team(
+        [FromQuery] string? scenario,
+        CancellationToken ct)
+    {
+        var auth = HttpContext.GetDevExAuth();
+        if (auth is null || !Guid.TryParse(auth.User.Id, out var userId))
+        {
+            var returnUrl = string.IsNullOrWhiteSpace(scenario)
+                ? "%2Fdashboard%2Fteam"
+                : Uri.EscapeDataString($"/dashboard/team?scenario={scenario}");
+            return Redirect($"/auth/sign-in?returnUrl={returnUrl}");
+        }
+
+        var progress = await _progressService.GetDashboardProgressAsync(userId, ct);
+        var hub = await _teamFeed.GetDashboardHubAsync(
+            userId,
+            scenario,
+            personaFilter: null,
+            unreadOnly: false,
+            ct);
+
+        var initials = TeamEventScriptCatalog.ComputeInitials(auth.Profile.DisplayName);
+        var isLearner = string.Equals(auth.Profile.Role, UserRoles.Learner, StringComparison.Ordinal);
+
+        var vm = new DashboardViewModel(
+            progress,
+            hub,
+            "feed",
+            auth.Profile.DisplayName,
+            "Junior C# Developer",
             initials,
             CanPostReports: isLearner,
             CanManageEnrollments: isLearner);

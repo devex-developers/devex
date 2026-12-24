@@ -449,7 +449,7 @@
     updateCarouselControls();
 
     countEl.textContent = `${scenarios.length} / ${totalCount}`;
-    if (xpEl) xpEl.textContent = `+ ${totalXp} XP Bounty`;
+    if (xpEl) xpEl.textContent = `+${totalXp} XP Available`;
     emptyEl.hidden = scenarios.length > 0;
   }
 
@@ -714,7 +714,7 @@
     if (!res || !res.ok || !res.data || !res.data.enrollment) {
       const msg = (res && res.data && res.data.error) || 'Unable to update simulation state.';
       errorEl.textContent = msg;
-      showQuestToast('State Update Failed', msg, '⚠️');
+      showQuestToast('State Update Failed', msg, '!');
       if (res && res.data && res.data.enrollment && currentModalScenario && currentModalScenario.code === code) {
         currentModalScenario.enrollment = res.data.enrollment;
         renderDialogEnrollmentState(currentModalScenario);
@@ -730,11 +730,11 @@
     }
 
     if (action === 'enroll') {
-      showQuestToast('Quest Started!', `${updated.scenarioTitle} is now active.`, '⚔️');
+      showQuestToast('Simulation Started', `${updated.scenarioTitle} is now active.`, '✓');
     } else if (action === 'pause') {
       showQuestToast('Simulation Paused', `${updated.scenarioTitle} paused. Resume anytime.`, '⏸');
     } else if (action === 'resume') {
-      showQuestToast('Simulation Resumed!', `${updated.scenarioTitle} is active again.`, '▶');
+      showQuestToast('Simulation Resumed', `${updated.scenarioTitle} is active again.`, '▶');
     } else if (action === 'drop') {
       showQuestToast('Simulation Dropped', `You dropped out of ${updated.scenarioTitle}.`, '✕');
     }

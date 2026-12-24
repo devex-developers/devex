@@ -17,32 +17,17 @@
 @if (!hasBoard)
 {
     <div class="dx-board-page">
-        <header class="dx-quest-hero dx-board-hero">
-            <div class="dx-pixel-strip" aria-hidden="true"></div>
-            <partial name="_HeroSparkles" />
-            <div class="dx-quest-hero-inner dx-board-hero-inner">
-                <div class="dx-board-hero-main">
-                    <span class="dx-quest-eyebrow dx-board-eyebrow">Kanban Task Board</span>
-                    <h1 class="dx-h1 dx-board-title">Your Sprint Board</h1>
-                    <p class="dx-quest-sub dx-board-sub">
-                        Start a simulation to automatically receive assigned project requirements and track them across To Do, In Progress, In Review, and Done.
-                    </p>
-                    <div class="dx-hero-actions">
-                        <a class="dx-hero-btn dx-hero-btn--primary" href="/simulations">
-                            Browse Simulations
-                        </a>
-                        <a class="dx-hero-btn dx-hero-btn--ghost" href="/dashboard">
-                            Back to Dashboard
-                        </a>
-                    </div>
-                </div>
+        <header class="dx-board-header">
+            <div class="dx-board-header-main">
+                <span class="dx-board-eyebrow">Kanban Task Board</span>
+                <h1 class="dx-board-title">Your Sprint Board</h1>
             </div>
         </header>
 
         <section class="dx-panel dx-catalog-empty" aria-label="No active task boards">
             <h2 class="dx-h2">No active task boards yet</h2>
-            <p class="dx-muted">Enroll in any scenario from the Simulations catalog to populate your Kanban board.</p>
-            <a class="dx-btn dx-btn--inline" href="/simulations">Explore Simulations</a>
+            <p class="dx-muted">Enroll in any scenario from the Simulations catalog to automatically receive assigned project requirements and track them across To Do, In Progress, In Review, and Done.</p>
+            <a class="dx-btn dx-btn--inline" href="/simulations">Explore Simulations →</a>
         </section>
     </div>
 }
@@ -86,80 +71,56 @@ else
     var bootstrapJson = JsonSerializer.Serialize(Model.Board, jsonOptions);
 
 <div class="dx-board-page" id="task-board-root" data-scenario-code="@scenario.Code">
-    <header class="dx-quest-hero dx-board-hero">
-        <div class="dx-pixel-strip" aria-hidden="true"></div>
-        <partial name="_HeroSparkles" />
-        <div class="dx-quest-hero-inner dx-board-hero-inner">
-            <div class="dx-board-hero-main">
-                <div class="dx-board-breadcrumb">
-                    <span class="dx-quest-eyebrow dx-board-eyebrow">@scenario.TeamContext.TicketId</span>
-                    <span class="dx-board-status-pill dx-board-status-pill--@enrollment.Status">@enrollmentLabel</span>
-                    <span class="dx-badge dx-badge--@scenario.DifficultyLevel">@diffLabel</span>
+    <header class="dx-board-header">
+        <div class="dx-board-header-main">
+            <div class="dx-board-breadcrumb">
+                <span class="dx-id dx-board-eyebrow">@scenario.TeamContext.TicketId</span>
+                <span class="dx-board-status-pill dx-board-status-pill--@enrollment.Status">@enrollmentLabel</span>
+                <span class="dx-badge dx-badge--@scenario.DifficultyLevel">@diffLabel</span>
+                <span class="dx-board-squad-meta">@scenario.TeamContext.SquadName · @scenario.CompanyContext.Name</span>
+            </div>
+            <h1 class="dx-board-title">@scenario.Title</h1>
+        </div>
+
+        <div class="dx-board-header-right">
+            <div class="dx-board-hud" aria-label="Project progress">
+                <div class="dx-board-hud-top">
+                    <span class="dx-board-hud-summary" id="board-progress-summary" role="status" aria-live="polite">
+                        @progress.DoneCount of @progress.TotalTasks tasks done
+                    </span>
+                    <span class="dx-num dx-board-hud-pct" id="board-progress-pct">@progress.CompletionPercent%</span>
                 </div>
-
-                <h1 class="dx-h1 dx-board-title">@scenario.Title</h1>
-                <p class="dx-quest-sub dx-board-sub">
-                    <strong>@scenario.TeamContext.SquadName</strong> at @scenario.CompanyContext.Name
-                    @if (!string.IsNullOrWhiteSpace(scenario.TeamContext.SprintGoal))
-                    {
-                        <span>- @scenario.TeamContext.SprintGoal</span>
-                    }
-                </p>
-
-                <div class="dx-hero-actions">
-                    <a class="dx-hero-btn dx-hero-btn--primary" id="board-open-workspace" href="/simulations/@Uri.EscapeDataString(scenario.Code)/workspace">
-                        Open Workspace
-                    </a>
-                    @if (enrolledBoards.Count > 1)
-                    {
-                        <button
-                            type="button"
-                            class="dx-hero-btn dx-hero-btn--ghost dx-board-switch-trigger"
-                            id="board-switcher-btn"
-                            aria-haspopup="menu"
-                            aria-expanded="false"
-                            aria-controls="board-switcher-menu"
-                            title="Switch between your enrolled simulation boards">
-                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                                <rect x="2" y="2.5" width="3.2" height="11" rx="0.8" stroke="currentColor" stroke-width="1.35" />
-                                <rect x="6.4" y="2.5" width="3.2" height="7.5" rx="0.8" stroke="currentColor" stroke-width="1.35" />
-                                <rect x="10.8" y="2.5" width="3.2" height="9.2" rx="0.8" stroke="currentColor" stroke-width="1.35" />
-                            </svg>
-                            <span>Switch Board</span>
-                            <span class="dx-num dx-board-switch-count">@enrolledBoards.Count</span>
-                            <svg class="dx-board-switch-caret" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                                <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                            </svg>
-                        </button>
-                    }
-                    <a class="dx-hero-btn dx-hero-btn--ghost" href="/simulations">
-                        Back to Simulations
-                    </a>
+                <div class="dx-board-hud-track" role="progressbar" id="board-progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@progress.CompletionPercent" aria-label="Scenario task completion">
+                    <i id="board-progress-fill" style="width: @(progress.CompletionPercent)%"></i>
                 </div>
             </div>
 
-            <div class="dx-player-card dx-board-hud" aria-label="Project progress">
-                <div class="dx-player-top">
-                    <div class="dx-player-avatar" aria-hidden="true">@initials</div>
-                    <div class="dx-player-meta">
-                        <div class="dx-player-name-row">
-                            <span class="dx-player-name">@Model.PlayerName</span>
-                            <span class="dx-player-lvl dx-num" id="board-progress-pct">@progress.CompletionPercent%</span>
-                        </div>
-                        <span class="dx-player-role" id="board-progress-summary" role="status" aria-live="polite">
-                            @progress.DoneCount of @progress.TotalTasks tasks done
-                        </span>
-                        <div class="dx-xp-bar-wrap" title="Overall project completion">
-                            <div class="dx-xp-bar" role="progressbar" id="board-progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@progress.CompletionPercent" aria-label="Scenario task completion">
-                                <i id="board-progress-fill" style="width: @(progress.CompletionPercent)%"></i>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="dx-player-bounty dx-board-hud-foot">
-                    <span class="dx-board-hud-chip">@scenario.EstimatedMinutes min</span>
-                    <span class="dx-hud-xp">+@scenario.XpReward XP Bounty</span>
-                </div>
+            <div class="dx-hero-actions dx-board-actions">
+                @if (enrolledBoards.Count > 1)
+                {
+                    <button
+                        type="button"
+                        class="dx-board-btn dx-board-btn--secondary dx-board-switch-trigger"
+                        id="board-switcher-btn"
+                        aria-haspopup="menu"
+                        aria-expanded="false"
+                        aria-controls="board-switcher-menu"
+                        title="Switch between your enrolled simulation boards">
+                        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                            <rect x="2" y="2.5" width="3.2" height="11" rx="0.8" stroke="currentColor" stroke-width="1.35" />
+                            <rect x="6.4" y="2.5" width="3.2" height="7.5" rx="0.8" stroke="currentColor" stroke-width="1.35" />
+                            <rect x="10.8" y="2.5" width="3.2" height="9.2" rx="0.8" stroke="currentColor" stroke-width="1.35" />
+                        </svg>
+                        <span>Switch Board</span>
+                        <span class="dx-num dx-board-switch-count">@enrolledBoards.Count</span>
+                        <svg class="dx-board-switch-caret" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                            <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    </button>
+                }
+                <a class="dx-board-btn dx-board-btn--primary" id="board-open-workspace" href="/simulations/@Uri.EscapeDataString(scenario.Code)/workspace">
+                    Open Workspace →
+                </a>
             </div>
         </div>
     </header>

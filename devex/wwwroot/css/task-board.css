@@ -20,76 +20,201 @@
     padding-bottom: 24px;
 }
 
-/* Hero Banner (uniform with Simulations .dx-quest-hero & .dx-player-card) */
-.dx-board-hero {
-    margin-bottom: 0;
-}
-
-.dx-board-hero-inner {
+/* Compact Linear-style Light Tool Header */
+.dx-board-header {
+    display: flex;
     align-items: center;
-    padding: 16px 28px 22px;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 16px 20px;
+    background: #FFFFFF;
+    border: 1px solid #DDE3EF;
+    border-radius: 16px;
+    box-shadow: 0 1px 0 #E1E6F0, 0 4px 14px rgba(15, 23, 42, 0.04);
 }
 
-.dx-board-hero-main {
-    flex: 1 1 480px;
-    max-width: 740px;
+.dx-board-header-main {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
     min-width: 0;
+    flex: 1 1 320px;
 }
 
 .dx-board-breadcrumb {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
     flex-wrap: wrap;
-    margin-bottom: 10px;
 }
 
 .dx-board-eyebrow {
-    margin-bottom: 0;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #EEF3FC;
+    border: 1px solid #D7E4FC;
+    color: #143F9A;
     font-variant-numeric: tabular-nums;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.04em;
 }
 
-/* In-Hero Board Switcher Button & Popover Menu (0px extra vertical height) */
-button.dx-board-switch-trigger {
+.dx-board-squad-meta {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #64748B;
+}
+
+.dx-board-title {
+    margin: 0;
+    color: var(--ink);
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+}
+
+.dx-board-header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.dx-board-hud {
+    min-width: 190px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: #F8FAFD;
+    border: 1px solid #E2E8F4;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.dx-board-hud-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.dx-board-hud-summary {
+    font-size: 12px;
+    font-weight: 600;
+    color: #475569;
+}
+
+.dx-board-hud-pct {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--blue);
+}
+
+.dx-board-hud-track {
+    height: 5px;
+    border-radius: 999px;
+    background: #E2E8F4;
+    overflow: hidden;
+}
+
+.dx-board-hud-track i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #1A55C8, #34D399);
+    transition: width 0.3s ease;
+}
+
+.dx-board-actions {
+    margin-top: 0 !important;
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: rgba(255, 255, 255, 0.16);
-    border: 1px solid rgba(255, 255, 255, 0.34);
-    color: #FFFFFF;
-    cursor: pointer;
-    transition: background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    flex-wrap: wrap;
 }
 
-button.dx-board-switch-trigger:hover,
-button.dx-board-switch-trigger[aria-expanded="true"] {
-    background: rgba(255, 255, 255, 0.26);
-    border-color: rgba(255, 255, 255, 0.56);
-    box-shadow: 0 4px 14px rgba(7, 16, 63, 0.28);
+.dx-board-btn {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 10px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+    text-decoration: none !important;
+    white-space: nowrap;
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.dx-board-btn--primary {
+    background: var(--ink);
+    border: 1px solid var(--ink);
+    color: #FFFFFF !important;
+}
+
+.dx-board-btn--primary:hover {
+    background: #1A2540;
+    border-color: #1A2540;
+}
+
+.dx-board-btn--secondary {
+    background: #FFFFFF;
+    border: 1px solid #D5DCE8;
+    color: var(--ink) !important;
+}
+
+.dx-board-btn--secondary:hover,
+.dx-board-btn--secondary[aria-expanded="true"] {
+    background: #F4F7FC;
+    border-color: #B8CBE8;
+}
+
+/* Light-surface override for auto-injected Tour & Tips buttons inside .dx-board-actions */
+.dx-board-actions .dx-hero-btn--util {
+    height: 36px;
+    padding: 0 11px;
+    border-radius: 10px;
+    background: #FFFFFF;
+    color: #475569;
+    border: 1px solid #D5DCE8;
+    border-bottom-width: 1px;
+    font-size: 12.5px;
+}
+
+.dx-board-actions .dx-hero-btn--util:hover,
+.dx-board-actions .dx-hero-btn--util[aria-expanded="true"] {
+    background: #F4F7FC;
+    border-color: #B8CBE8;
+    color: var(--ink);
 }
 
 button.dx-board-switch-trigger:focus-visible {
-    outline: 3px solid #FDE68A;
+    outline: 2px solid var(--blue);
     outline-offset: 2px;
 }
 
 .dx-board-switch-count {
     display: inline-grid;
     place-items: center;
-    min-width: 20px;
-    height: 20px;
+    min-width: 19px;
+    height: 19px;
     padding: 0 5px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.22);
-    color: #FFFFFF;
+    background: #EEF3FC;
+    color: #143F9A;
     font-size: 11px;
     font-weight: 700;
     line-height: 1;
 }
 
 .dx-board-switch-caret {
-    opacity: 0.9;
+    opacity: 0.7;
     transition: transform 0.16s ease;
 }
 
@@ -241,62 +366,20 @@ button.dx-board-switch-trigger[aria-expanded="true"] .dx-board-switch-caret {
 .dx-board-status-pill {
     font-size: 11px;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    padding: 4px 10px;
+    padding: 2px 9px;
     border-radius: 999px;
-    background: rgba(15, 122, 75, 0.25);
-    color: #A7F3D0;
-    border: 1px solid rgba(167, 243, 208, 0.35);
+    background: #DCFCE7;
+    color: #15803D;
 }
 
 .dx-board-status-pill--paused {
-    background: rgba(217, 119, 6, 0.25);
-    color: #FDE68A;
-    border-color: rgba(253, 230, 138, 0.35);
+    background: #FEF3C7;
+    color: #92400E;
 }
 
 .dx-board-status-pill--completed {
-    background: rgba(59, 130, 246, 0.28);
-    color: #DBEAFE;
-    border-color: rgba(219, 234, 254, 0.35);
-}
-
-.dx-board-title {
-    color: #FFFFFF;
-    font-size: 28px;
-    line-height: 1.18;
-}
-
-.dx-board-sub {
-    margin-top: 8px;
-    text-align: left;
-}
-
-.dx-board-hero .dx-hero-btn {
-    text-decoration: none !important;
-}
-
-.dx-board-hero a.dx-hero-btn--primary {
-    color: var(--ink) !important;
-}
-
-.dx-board-hero a.dx-hero-btn--ghost {
-    color: #FFFFFF !important;
-}
-
-.dx-board-hud {
-    min-width: 310px;
-}
-
-.dx-board-hud-foot {
-    justify-content: space-between;
-}
-
-.dx-board-hud-chip {
-    font-size: 12px;
-    font-weight: 600;
-    color: #DCE8FF;
+    background: #E6EEFF;
+    color: #143F9A;
 }
 
 /* Aligned Toolbar (matches Simulations .dx-catalog-toolbar) */
