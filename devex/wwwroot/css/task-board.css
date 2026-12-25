@@ -20,6 +20,31 @@
     padding-bottom: 24px;
 }
 
+.dx-board-empty {
+    width: 100%;
+    max-width: 640px;
+    margin: 8px auto 0;
+    padding: 48px 28px;
+    text-align: center;
+}
+
+.dx-board-empty-badge {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background: var(--blue-soft);
+    color: var(--blue);
+    display: grid;
+    place-items: center;
+    margin: 0 auto 16px;
+}
+
+.dx-board-empty .dx-muted {
+    max-width: 500px;
+    margin: 8px auto 20px;
+    line-height: 1.6;
+}
+
 .dx-board-hero {
     margin-bottom: 0;
 }
