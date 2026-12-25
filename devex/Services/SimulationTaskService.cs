@@ -121,7 +121,7 @@ public sealed class SimulationTaskService
                 AcceptanceCriteria = JsonSerializer.Serialize(req.AcceptanceCriteria, JsonOptions),
                 Status = isCompleted ? SimulationTaskStatus.Done : SimulationTaskStatus.Todo,
                 SubStatus = null,
-                OwnerKind = SimulationTaskOwnerKind.Learner,
+                OwnerKind = i == 0 ? SimulationTaskOwnerKind.Learner : SimulationTaskOwnerKind.Unassigned,
                 IsLearnerEligible = true,
                 SortOrder = i + 1,
                 DueAt = baseStart.AddMinutes(deadlineMinutes),
@@ -167,6 +167,68 @@ public sealed class SimulationTaskService
                 _db.TaskStatusHistory.Add(completionHistory);
                 addedHistory.Add(completionHistory);
             }
+        }
+
+        var (companyCtx, teamCtx) = ParseContexts(scenario);
+        var companionTickets = TeamEventScriptCatalog.GetCompanionTickets(scenario, teamCtx, companyCtx);
+        for (var j = 0; j < companionTickets.Count; j++)
+        {
+            var tmpl = companionTickets[j];
+            if (!existingReqIds.Add(tmpl.RequirementId))
+            {
+                continue;
+            }
+
+            var teammateTaskId = Guid.NewGuid();
+            var initialStatus = isCompleted ? SimulationTaskStatus.Done : tmpl.InitialStatus;
+            var teammateTask = new SimulationTaskEntity
+            {
+                Id = teammateTaskId,
+                EnrollmentId = enrollment.Id,
+                UserId = userId,
+                ScenarioId = scenario.Id,
+                RequirementId = tmpl.RequirementId,
+                TaskKey = $"{ticketPrefix}-T{j + 1}",
+                Title = tmpl.Title,
+                Description = tmpl.Description,
+                AcceptanceCriteria = "[]",
+                Status = initialStatus,
+                SubStatus = null,
+                OwnerKind = SimulationTaskOwnerKind.Teammate,
+                IsLearnerEligible = false,
+                AssigneePersonaId = tmpl.Assignee.Role,
+                AssigneeName = tmpl.Assignee.Name,
+                AssigneeTitle = tmpl.Assignee.Title,
+                AssigneeInitials = tmpl.Assignee.AvatarInitials,
+                ScriptStage = "kickoff",
+                SortOrder = totalCount + j + 1,
+                DueAt = baseStart.AddMinutes(totalMinutes),
+                AssignedAt = baseStart,
+                StatusChangedAt = isCompleted ? completedAt : now,
+                CompletedAt = isCompleted ? completedAt : null,
+                CreatedAt = now,
+                UpdatedAt = now
+            };
+            ValidateTask(teammateTask);
+            _db.SimulationTasks.Add(teammateTask);
+            addedTasks.Add(teammateTask);
+
+            var mateHistory = new TaskStatusHistoryEntity
+            {
+                Id = Guid.NewGuid(),
+                TaskId = teammateTaskId,
+                UserId = userId,
+                FromStatus = null,
+                ToStatus = initialStatus,
+                ChangeSource = TaskChangeSource.TeamScript,
+                ActorName = tmpl.Assignee.Name,
+                ActorRole = tmpl.Assignee.Role,
+                ChangedAt = isCompleted ? completedAt : baseStart,
+                Note = isCompleted ? "Completed with sprint" : $"Assigned to {tmpl.Assignee.Name}"
+            };
+            ValidateHistory(mateHistory);
+            _db.TaskStatusHistory.Add(mateHistory);
+            addedHistory.Add(mateHistory);
         }
 
         if (addedTasks.Count > 0)
@@ -633,6 +695,279 @@ public sealed class SimulationTaskService
         var message = BuildUpdateMessage(task.TaskKey, normalizedStatus, targetSubStatus, statusChanged, subStatusChanged);
 
         return new TaskStatusUpdateResponse(MapTask(task, history), progress, message, AutoResumed: autoResumed);
+    }
+
+    public async Task<TaskStatusUpdateResponse> ClaimTaskAsync(
+        Guid userId,
+        string scenarioIdOrCode,
+        Guid taskId,
+        CancellationToken ct = default)
+    {
+        var scenario = await FindPublishedScenarioAsync(scenarioIdOrCode, ct)
+            ?? throw new TaskBoardNotFoundException("Scenario not found.");
+
+        var enrollment = await _db.SimulationEnrollments
+            .FirstOrDefaultAsync(e => e.UserId == userId && e.ScenarioId == scenario.Id, ct)
+            ?? throw new TaskBoardNotFoundException("You are not enrolled in this scenario.");
+
+        if (enrollment.Status == EnrollmentStatus.Completed)
+        {
+            throw new TaskBoardConflictException(
+                "This scenario is completed and archived in read-only mode.",
+                "archive_read_only");
+        }
+
+        var task = await _db.SimulationTasks
+            .FirstOrDefaultAsync(t => t.Id == taskId && t.EnrollmentId == enrollment.Id && t.UserId == userId, ct)
+            ?? throw new TaskBoardNotFoundException("Task not found.");
+
+        if (task.OwnerKind == SimulationTaskOwnerKind.Teammate)
+        {
+            throw new TaskBoardConflictException(
+                "Teammate tickets cannot be claimed.",
+                "teammate_owned",
+                task.Status,
+                task.SubStatus,
+                []);
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        if (task.OwnerKind != SimulationTaskOwnerKind.Learner)
+        {
+            task.OwnerKind = SimulationTaskOwnerKind.Learner;
+            task.IsLearnerEligible = true;
+            task.AssignedAt = now;
+            task.UpdatedAt = now;
+            ValidateTask(task);
+
+            var entry = new TaskStatusHistoryEntity
+            {
+                Id = Guid.NewGuid(),
+                TaskId = task.Id,
+                UserId = userId,
+                FromStatus = task.Status,
+                ToStatus = task.Status,
+                SubStatus = task.SubStatus,
+                ChangeSource = TaskChangeSource.Claim,
+                ActorRole = PullRequestConstants.AuthorRoles.Learner,
+                ChangedAt = now,
+                Note = "Assigned to you"
+            };
+            ValidateHistory(entry);
+            _db.TaskStatusHistory.Add(entry);
+            await _db.SaveChangesAsync(ct);
+        }
+
+        return await BuildTaskUpdateResponseAsync(enrollment.Id, task, $"{task.TaskKey} assigned to you.", false, ct);
+    }
+
+    public async Task<TaskStatusUpdateResponse> UnassignTaskAsync(
+        Guid userId,
+        string scenarioIdOrCode,
+        Guid taskId,
+        CancellationToken ct = default)
+    {
+        var scenario = await FindPublishedScenarioAsync(scenarioIdOrCode, ct)
+            ?? throw new TaskBoardNotFoundException("Scenario not found.");
+
+        var enrollment = await _db.SimulationEnrollments
+            .FirstOrDefaultAsync(e => e.UserId == userId && e.ScenarioId == scenario.Id, ct)
+            ?? throw new TaskBoardNotFoundException("You are not enrolled in this scenario.");
+
+        if (enrollment.Status == EnrollmentStatus.Completed)
+        {
+            throw new TaskBoardConflictException(
+                "This scenario is completed and archived in read-only mode.",
+                "archive_read_only");
+        }
+
+        var task = await _db.SimulationTasks
+            .FirstOrDefaultAsync(t => t.Id == taskId && t.EnrollmentId == enrollment.Id && t.UserId == userId, ct)
+            ?? throw new TaskBoardNotFoundException("Task not found.");
+
+        if (task.OwnerKind == SimulationTaskOwnerKind.Teammate)
+        {
+            throw new TaskBoardConflictException(
+                "Teammate tickets cannot be unassigned.",
+                "teammate_owned",
+                task.Status,
+                task.SubStatus,
+                []);
+        }
+
+        if (task.Status != SimulationTaskStatus.Todo)
+        {
+            throw new TaskBoardConflictException(
+                "Tickets can only be unassigned while in To Do.",
+                "unassign_requires_todo",
+                task.Status,
+                task.SubStatus,
+                [SimulationTaskStatus.Todo]);
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        if (task.OwnerKind != SimulationTaskOwnerKind.Unassigned)
+        {
+            task.OwnerKind = SimulationTaskOwnerKind.Unassigned;
+            task.IsLearnerEligible = true;
+            task.UpdatedAt = now;
+            ValidateTask(task);
+
+            var entry = new TaskStatusHistoryEntity
+            {
+                Id = Guid.NewGuid(),
+                TaskId = task.Id,
+                UserId = userId,
+                FromStatus = task.Status,
+                ToStatus = task.Status,
+                SubStatus = task.SubStatus,
+                ChangeSource = TaskChangeSource.Manual,
+                ActorRole = PullRequestConstants.AuthorRoles.Learner,
+                ChangedAt = now,
+                Note = "Unassigned back to backlog"
+            };
+            ValidateHistory(entry);
+            _db.TaskStatusHistory.Add(entry);
+            await _db.SaveChangesAsync(ct);
+        }
+
+        return await BuildTaskUpdateResponseAsync(enrollment.Id, task, $"{task.TaskKey} unassigned.", false, ct);
+    }
+
+    private async Task<TaskStatusUpdateResponse> BuildTaskUpdateResponseAsync(
+        Guid enrollmentId,
+        SimulationTaskEntity task,
+        string message,
+        bool autoResumed,
+        CancellationToken ct)
+    {
+        var allTasks = await _db.SimulationTasks
+            .AsNoTracking()
+            .Where(t => t.EnrollmentId == enrollmentId)
+            .ToListAsync(ct);
+
+        var historyRows = await _db.TaskStatusHistory
+            .AsNoTracking()
+            .Where(h => h.TaskId == task.Id)
+            .OrderByDescending(h => h.ChangedAt)
+            .ToListAsync(ct);
+
+        return new TaskStatusUpdateResponse(
+            MapTask(task, historyRows.Select(MapHistory).ToList()),
+            ComputeProgress(allTasks),
+            message,
+            AutoResumed: autoResumed);
+    }
+
+    public static async Task AdvanceTeammateTicketsForStageAsync(
+        AppDbContext db,
+        Guid enrollmentId,
+        string stage,
+        CancellationToken ct = default)
+    {
+        var mateTasks = await db.SimulationTasks
+            .Where(t => t.EnrollmentId == enrollmentId && t.OwnerKind == SimulationTaskOwnerKind.Teammate)
+            .ToListAsync(ct);
+
+        if (mateTasks.Count == 0) return;
+
+        var now = DateTimeOffset.UtcNow;
+        var changed = false;
+
+        foreach (var task in mateTasks)
+        {
+            string? targetStatus = null;
+            string? note = null;
+
+            if (stage == "first_draft_saved" && task.AssigneePersonaId == TeamFeedConstants.PersonaRoles.TechLead && task.Status == SimulationTaskStatus.Todo)
+            {
+                targetStatus = SimulationTaskStatus.InProgress;
+                note = "Started review prep after first draft save";
+            }
+            else if (stage == "all_tests_passed")
+            {
+                if (task.AssigneePersonaId == TeamFeedConstants.PersonaRoles.TechLead && task.Status != SimulationTaskStatus.Done && task.Status != SimulationTaskStatus.InReview)
+                {
+                    targetStatus = SimulationTaskStatus.InReview;
+                    note = "Ready for PR review";
+                }
+                else if (task.AssigneePersonaId == TeamFeedConstants.PersonaRoles.QaTester && task.Status == SimulationTaskStatus.Todo)
+                {
+                    targetStatus = SimulationTaskStatus.InProgress;
+                    note = "Running regression checks";
+                }
+            }
+            else if (stage == "pr_merged" && task.Status != SimulationTaskStatus.Done)
+            {
+                targetStatus = SimulationTaskStatus.Done;
+                note = "Completed on pull request merge";
+            }
+
+            if (targetStatus is null || targetStatus == task.Status) continue;
+
+            var fromStatus = task.Status;
+            task.Status = targetStatus;
+            task.SubStatus = null;
+            task.ScriptStage = stage;
+            task.StatusChangedAt = now;
+            task.CompletedAt = targetStatus == SimulationTaskStatus.Done ? now : null;
+            task.UpdatedAt = now;
+
+            db.TaskStatusHistory.Add(new TaskStatusHistoryEntity
+            {
+                Id = Guid.NewGuid(),
+                TaskId = task.Id,
+                UserId = task.UserId,
+                FromStatus = fromStatus,
+                ToStatus = targetStatus,
+                ChangeSource = TaskChangeSource.TeamScript,
+                ActorName = task.AssigneeName,
+                ActorRole = task.AssigneeTitle,
+                ChangedAt = now,
+                Note = note
+            });
+            changed = true;
+        }
+
+        if (changed)
+        {
+            await db.SaveChangesAsync(ct);
+        }
+    }
+
+    private static (ScenarioCompanyContextDto Company, ScenarioTeamContextDto Team) ParseContexts(ScenarioEntity scenario)
+    {
+        var company = new ScenarioCompanyContextDto(string.Empty, string.Empty, string.Empty, string.Empty);
+        var team = new ScenarioTeamContextDto(string.Empty, string.Empty, string.Empty, string.Empty);
+        try
+        {
+            using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(scenario.CompanyContext) ? "{}" : scenario.CompanyContext);
+            var root = doc.RootElement;
+            if (root.ValueKind == JsonValueKind.Object)
+            {
+                company = new ScenarioCompanyContextDto(
+                    root.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "",
+                    root.TryGetProperty("location", out var l) ? l.GetString() ?? "" : "",
+                    root.TryGetProperty("industry", out var i) ? i.GetString() ?? "" : "",
+                    root.TryGetProperty("summary", out var s) ? s.GetString() ?? "" : "");
+            }
+        }
+        catch (JsonException) { }
+        try
+        {
+            using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(scenario.TeamContext) ? "{}" : scenario.TeamContext);
+            var root = doc.RootElement;
+            if (root.ValueKind == JsonValueKind.Object)
+            {
+                team = new ScenarioTeamContextDto(
+                    root.TryGetProperty("squadName", out var sq) ? sq.GetString() ?? "" : "",
+                    root.TryGetProperty("leadRole", out var lr) ? lr.GetString() ?? "" : "",
+                    root.TryGetProperty("ticketId", out var tid) ? tid.GetString() ?? "" : "",
+                    root.TryGetProperty("sprintGoal", out var sg) ? sg.GetString() ?? "" : "");
+            }
+        }
+        catch (JsonException) { }
+        return (company, team);
     }
 
     public async Task<IReadOnlyList<TaskStatusHistoryItemDto>?> GetTaskHistoryAsync(

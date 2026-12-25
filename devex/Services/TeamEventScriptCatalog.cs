@@ -15,6 +15,38 @@ public static class TeamEventScriptCatalog
         TeamPersonaDto Persona,
         string? KickoffMessage);
 
+    public sealed record CompanionTicketTemplate(
+        string RequirementId,
+        string Title,
+        string Description,
+        TeamPersonaDto Assignee,
+        string InitialStatus);
+
+    public static IReadOnlyList<CompanionTicketTemplate> GetCompanionTickets(
+        ScenarioEntity scenario,
+        ScenarioTeamContextDto teamContext,
+        ScenarioCompanyContextDto companyContext)
+    {
+        var profile = ResolveProfile(scenario, teamContext, companyContext);
+        var ticketId = string.IsNullOrWhiteSpace(teamContext.TicketId) ? scenario.Code : teamContext.TicketId;
+
+        return
+        [
+            new CompanionTicketTemplate(
+                "TEAM-01",
+                $"Review architecture & contract for {ticketId}",
+                $"Teammate task: align interfaces, edge cases, and PR review notes for {scenario.Title}.",
+                profile.TechLead,
+                SimulationTaskStatus.Todo),
+            new CompanionTicketTemplate(
+                "TEAM-02",
+                $"Verify regression suite for {ticketId}",
+                $"Teammate task: run automated verification and check boundary cases once code is ready for review.",
+                profile.QaTester,
+                SimulationTaskStatus.Todo)
+        ];
+    }
+
     public sealed record BlockedHintRule(
         IReadOnlyList<string> Keywords,
         string Reply,

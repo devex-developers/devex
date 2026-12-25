@@ -156,10 +156,7 @@ else
                     autocomplete="off" />
             </div>
 
-            <div class="dx-board-view-seg" id="board-view-toggle" role="group" aria-label="View mode">
-                <button type="button" class="dx-board-view-btn is-active" data-board-view="board" aria-pressed="true">Board</button>
-                <button type="button" class="dx-board-view-btn" data-board-view="queue" aria-pressed="false">Queue</button>
-            </div>
+            <div class="dx-owner-strip" id="board-owner-filter" role="group" aria-label="Filter by owner"></div>
 
             <div class="dx-board-legend" aria-label="Task counts by status">
                 <span class="dx-board-legend-item dx-board-legend-item--todo">
@@ -260,25 +257,6 @@ else
             </div>
         }
     </section>
-
-    <section class="dx-queue-panel" id="queue-board" aria-label="Task queue" hidden>
-        <div class="dx-queue-table-wrap">
-            <table class="dx-queue-table">
-                <thead>
-                    <tr>
-                        <th>Key</th>
-                        <th>Title</th>
-                        <th>Req</th>
-                        <th>Status</th>
-                        <th>Due</th>
-                        <th>Move to</th>
-                    </tr>
-                </thead>
-                <tbody id="queue-table-body"></tbody>
-            </table>
-        </div>
-        <div class="dx-queue-empty" id="queue-empty-state" hidden>No tickets match your search.</div>
-    </section>
 </div>
 
 @if (enrolledBoards.Count > 1)
@@ -374,6 +352,8 @@ else
             </select>
             <span class="dx-task-subbadge" id="task-modal-substatus" hidden></span>
             <button type="button" class="dx-task-block-btn" id="task-modal-block-btn" hidden>Flag as blocked</button>
+            <button type="button" class="dx-task-block-btn" id="task-modal-claim-btn" hidden>Assign to me</button>
+            <button type="button" class="dx-task-block-btn" id="task-modal-unassign-btn" hidden>Unassign</button>
         </div>
 
         <div class="dx-task-meta-grid">

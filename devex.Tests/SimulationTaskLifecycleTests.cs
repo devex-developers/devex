@@ -179,7 +179,7 @@ public sealed class SimulationTaskLifecycleTests
 
         var board = await _taskService.GetBoardAsync(_userId, _scenario.Code);
         Assert.That(board!.Progress.TotalTasks, Is.EqualTo(3));
-        Assert.That(board.SquadProgress!.TotalTasks, Is.EqualTo(4));
+        Assert.That(board.SquadProgress!.TotalTasks, Is.EqualTo(6));
     }
 
     [Test]
@@ -321,7 +321,7 @@ public sealed class SimulationTaskLifecycleTests
             _scenario.Code,
             new OpenOrUpdatePullRequestRequest(null, "First try", null, [new CodeFileInput("Services/PayrollCalculator.cs", "// v2-fail")]));
 
-        var afterFail = await _db.SimulationTasks.OrderBy(t => t.SortOrder).ToListAsync();
+        var afterFail = await _db.SimulationTasks.Where(t => t.IsLearnerEligible).OrderBy(t => t.SortOrder).ToListAsync();
         Assert.Multiple(() =>
         {
             Assert.That(firstPr.PullRequest.Status, Is.EqualTo(PullRequestConstants.Statuses.ChangesRequested));
@@ -341,7 +341,7 @@ public sealed class SimulationTaskLifecycleTests
             _scenario.Code,
             new OpenOrUpdatePullRequestRequest(null, "Fixed", null, [new CodeFileInput("Services/PayrollCalculator.cs", "public decimal Calc() => 1m;")]));
 
-        var afterPass = await _db.SimulationTasks.OrderBy(t => t.SortOrder).ToListAsync();
+        var afterPass = await _db.SimulationTasks.Where(t => t.IsLearnerEligible).OrderBy(t => t.SortOrder).ToListAsync();
         Assert.Multiple(() =>
         {
             Assert.That(secondPr.PullRequest.Status, Is.EqualTo(PullRequestConstants.Statuses.Approved));
@@ -416,6 +416,63 @@ public sealed class SimulationTaskLifecycleTests
             Assert.That(timeline.Any(x => x.Kind == "team_message"), Is.True);
             Assert.That(timeline, Is.Ordered.Descending.By(nameof(TaskActivityTimelineItemDto.OccurredAt)));
         });
+    }
+
+    [Test]
+    public async Task EnsureTasksAssigned_SeedsOwnershipAndCompanionTeammateTickets()
+    {
+        await _taskService.EnsureTasksAssignedAsync(_userId, _enrollment, _scenario);
+        var tasks = await _db.SimulationTasks.OrderBy(t => t.SortOrder).ToListAsync();
+
+        Assert.That(tasks.Count, Is.EqualTo(5));
+        Assert.That(tasks[0].OwnerKind, Is.EqualTo(SimulationTaskOwnerKind.Learner));
+        Assert.That(tasks[1].OwnerKind, Is.EqualTo(SimulationTaskOwnerKind.Unassigned));
+        Assert.That(tasks[2].OwnerKind, Is.EqualTo(SimulationTaskOwnerKind.Unassigned));
+        Assert.That(tasks[3].OwnerKind, Is.EqualTo(SimulationTaskOwnerKind.Teammate));
+        Assert.That(tasks[3].IsLearnerEligible, Is.False);
+        Assert.That(tasks[4].OwnerKind, Is.EqualTo(SimulationTaskOwnerKind.Teammate));
+        Assert.That(tasks[4].IsLearnerEligible, Is.False);
+
+        var board = await _taskService.GetBoardAsync(_userId, _scenario.Code);
+        Assert.That(board!.Progress.TotalTasks, Is.EqualTo(3));
+        Assert.That(board.SquadProgress!.TotalTasks, Is.EqualTo(5));
+    }
+
+    [Test]
+    public async Task ClaimAndUnassign_EnforcesTodoRuleForUnassign()
+    {
+        await _taskService.EnsureTasksAssignedAsync(_userId, _enrollment, _scenario);
+        var fr2 = await _db.SimulationTasks.SingleAsync(t => t.RequirementId == "FR-02");
+
+        var claimed = await _taskService.ClaimTaskAsync(_userId, _scenario.Code, fr2.Id);
+        Assert.That(claimed.Task.OwnerKind, Is.EqualTo(SimulationTaskOwnerKind.Learner));
+
+        var unassigned = await _taskService.UnassignTaskAsync(_userId, _scenario.Code, fr2.Id);
+        Assert.That(unassigned.Task.OwnerKind, Is.EqualTo(SimulationTaskOwnerKind.Unassigned));
+
+        await _taskService.UpdateStatusAsync(_userId, _scenario.Code, fr2.Id, SimulationTaskStatus.InProgress, null);
+        var ex = Assert.ThrowsAsync<TaskBoardConflictException>(async () =>
+            await _taskService.UnassignTaskAsync(_userId, _scenario.Code, fr2.Id));
+        Assert.That(ex!.ReasonCode, Is.EqualTo("unassign_requires_todo"));
+    }
+
+    [Test]
+    public async Task AdvanceTeammateTickets_ProgressesDeterministicallyByStage()
+    {
+        await _taskService.EnsureTasksAssignedAsync(_userId, _enrollment, _scenario);
+
+        await SimulationTaskService.AdvanceTeammateTicketsForStageAsync(_db, _enrollment.Id, "first_draft_saved");
+        var lead = await _db.SimulationTasks.SingleAsync(t => t.RequirementId == "TEAM-01");
+        Assert.That(lead.Status, Is.EqualTo(SimulationTaskStatus.InProgress));
+
+        await SimulationTaskService.AdvanceTeammateTicketsForStageAsync(_db, _enrollment.Id, "all_tests_passed");
+        var qa = await _db.SimulationTasks.SingleAsync(t => t.RequirementId == "TEAM-02");
+        Assert.That(lead.Status, Is.EqualTo(SimulationTaskStatus.InReview));
+        Assert.That(qa.Status, Is.EqualTo(SimulationTaskStatus.InProgress));
+
+        await SimulationTaskService.AdvanceTeammateTicketsForStageAsync(_db, _enrollment.Id, "pr_merged");
+        Assert.That(lead.Status, Is.EqualTo(SimulationTaskStatus.Done));
+        Assert.That(qa.Status, Is.EqualTo(SimulationTaskStatus.Done));
     }
 
     private static TestRunResponse CreateTestResult(int passed, int total)

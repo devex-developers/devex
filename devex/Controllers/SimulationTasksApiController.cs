@@ -126,6 +126,86 @@ public sealed class SimulationTasksApiController : DevExApiControllerBase
     }
 
     /// <summary>
+    /// POST /api/simulations/{scenarioIdOrCode}/tasks/{taskId}/claim
+    /// Claims an unassigned ticket for the learner.
+    /// </summary>
+    [HttpPost("{taskId:guid}/claim")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ClaimTask(string scenarioIdOrCode, Guid taskId, CancellationToken ct)
+    {
+        if (!TryGetUserGuid(HttpContext, out var userId))
+        {
+            return Unauthorized(new { error = "Invalid authenticated user identifier." });
+        }
+
+        try
+        {
+            var result = await _taskService.ClaimTaskAsync(userId, scenarioIdOrCode, taskId, ct);
+            return Ok(result);
+        }
+        catch (TaskBoardNotFoundException ex)
+        {
+            return NotFound(new { error = ex.Message });
+        }
+        catch (TaskBoardConflictException ex)
+        {
+            return Conflict(new
+            {
+                error = ex.Message,
+                reasonCode = ex.ReasonCode,
+                currentStatus = ex.CurrentStatus,
+                subStatus = ex.SubStatus,
+                allowedStatuses = ex.AllowedStatuses
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to claim task {TaskId} in scenario {Scenario}.", taskId, scenarioIdOrCode);
+            return StatusCode(StatusCodes.Status500InternalServerError, new { error = "Failed to claim ticket." });
+        }
+    }
+
+    /// <summary>
+    /// POST /api/simulations/{scenarioIdOrCode}/tasks/{taskId}/unassign
+    /// Returns a learner-owned To Do ticket back to the unassigned backlog.
+    /// </summary>
+    [HttpPost("{taskId:guid}/unassign")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UnassignTask(string scenarioIdOrCode, Guid taskId, CancellationToken ct)
+    {
+        if (!TryGetUserGuid(HttpContext, out var userId))
+        {
+            return Unauthorized(new { error = "Invalid authenticated user identifier." });
+        }
+
+        try
+        {
+            var result = await _taskService.UnassignTaskAsync(userId, scenarioIdOrCode, taskId, ct);
+            return Ok(result);
+        }
+        catch (TaskBoardNotFoundException ex)
+        {
+            return NotFound(new { error = ex.Message });
+        }
+        catch (TaskBoardConflictException ex)
+        {
+            return Conflict(new
+            {
+                error = ex.Message,
+                reasonCode = ex.ReasonCode,
+                currentStatus = ex.CurrentStatus,
+                subStatus = ex.SubStatus,
+                allowedStatuses = ex.AllowedStatuses
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to unassign task {TaskId} in scenario {Scenario}.", taskId, scenarioIdOrCode);
+            return StatusCode(StatusCodes.Status500InternalServerError, new { error = "Failed to unassign ticket." });
+        }
+    }
+
+    /// <summary>
     /// GET /api/simulations/{scenarioIdOrCode}/tasks/{taskId}/history
     /// Returns timestamped status change history for a single task (FR-22).
     /// </summary>

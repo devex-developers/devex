@@ -5,10 +5,7 @@
   const scenarioCode = root.dataset.scenarioCode || '';
   const bootstrapNode = document.getElementById('task-board-bootstrap');
   const kanbanEl = document.getElementById('kanban-board');
-  const queueBoardEl = document.getElementById('queue-board');
-  const queueBodyEl = document.getElementById('queue-table-body');
-  const queueEmptyEl = document.getElementById('queue-empty-state');
-  const viewToggleEl = document.getElementById('board-view-toggle');
+  const ownerFilterEl = document.getElementById('board-owner-filter');
   const searchInput = document.getElementById('board-search');
   const errorEl = document.getElementById('board-error');
   const enrollmentPillEl = document.getElementById('board-enrollment-pill');
@@ -27,6 +24,8 @@
   const modalStatus = document.getElementById('task-modal-status');
   const modalSubStatus = document.getElementById('task-modal-substatus');
   const modalBlockBtn = document.getElementById('task-modal-block-btn');
+  const modalClaimBtn = document.getElementById('task-modal-claim-btn');
+  const modalUnassignBtn = document.getElementById('task-modal-unassign-btn');
   const modalAssignee = document.getElementById('task-modal-assignee');
   const modalDue = document.getElementById('task-modal-due');
   const modalUpdated = document.getElementById('task-modal-updated');
@@ -42,7 +41,6 @@
 
   const playerName = (drawer && drawer.dataset.playerName) || 'You';
   const playerInitials = (drawer && drawer.dataset.playerInitials) || 'DX';
-  const viewStorageKey = `devex_board_view_${scenarioCode}`;
 
   const STATUS_ORDER = ['todo', 'in_progress', 'in_review', 'done'];
   const STATUS_LABELS = {
@@ -74,7 +72,7 @@
     completionPercent: 0
   };
   let isReadOnly = false;
-  let activeView = 'board';
+  let activeOwnerFilter = 'all';
   let openTaskId = null;
   let draggedTaskId = null;
   let toastTimer = null;
@@ -194,11 +192,53 @@
 
   function getFilteredTasks() {
     const term = (searchInput ? searchInput.value : '').trim().toLowerCase();
-    if (!term) return tasks;
     return tasks.filter(t => {
+      if (activeOwnerFilter === 'learner' && t.ownerKind !== 'learner') return false;
+      if (activeOwnerFilter === 'unassigned' && t.ownerKind !== 'unassigned') return false;
+      if (activeOwnerFilter.startsWith('mate:')) {
+        const personaId = activeOwnerFilter.slice(5);
+        if (t.ownerKind !== 'teammate' || t.assigneePersonaId !== personaId) return false;
+      }
+      if (!term) return true;
       const hay = `${t.taskKey || ''} ${t.requirementId || ''} ${t.title || ''} ${t.description || ''}`.toLowerCase();
       return hay.includes(term);
     });
+  }
+
+  function renderOwnerStrip() {
+    if (!ownerFilterEl) return;
+    const seenMates = new Map();
+    tasks.forEach(t => {
+      if (t.ownerKind === 'teammate' && t.assigneePersonaId && !seenMates.has(t.assigneePersonaId)) {
+        seenMates.set(t.assigneePersonaId, {
+          id: t.assigneePersonaId,
+          name: t.assigneeName || 'Teammate',
+          initials: t.assigneeInitials || 'TM'
+        });
+      }
+    });
+
+    const buttons = [
+      { key: 'all', label: 'All', title: 'All squad tickets' },
+      { key: 'learner', label: 'You', title: `Assigned to ${playerName}` },
+      { key: 'unassigned', label: 'Unassigned', title: 'Unassigned backlog tickets' }
+    ];
+    seenMates.forEach(mate => {
+      buttons.push({
+        key: `mate:${mate.id}`,
+        label: mate.initials,
+        title: `Assigned to ${mate.name} (read-only)`,
+        isAvatar: true,
+        isMate: true
+      });
+    });
+
+    ownerFilterEl.innerHTML = buttons.map(b => {
+      const activeCls = activeOwnerFilter === b.key ? ' is-active' : '';
+      const avatarCls = b.isAvatar ? ' dx-owner-chip--avatar' : '';
+      const mateCls = b.isMate ? ' is-mate' : '';
+      return `<button type="button" class="dx-owner-chip${avatarCls}${mateCls}${activeCls}" data-owner-filter="${escapeHtml(b.key)}" title="${escapeHtml(b.title)}" aria-pressed="${activeOwnerFilter === b.key}">${escapeHtml(b.label)}</button>`;
+    }).join('');
   }
 
   function showToast(title, message, isError) {
@@ -298,18 +338,27 @@
 
       const cardsHtml = colTasks.map(task => {
         const movable = canMoveTask(task);
+        const isMate = task.ownerKind === 'teammate';
+        const isUnassigned = task.ownerKind === 'unassigned';
         const savingCls = inFlightIds.has(task.id) ? ' is-saving' : '';
+        const mateCls = isMate ? ' is-teammate' : '';
         const overdueCls = isOverdue(task) ? ' is-overdue' : '';
         const criteriaCount = Array.isArray(task.acceptanceCriteria) ? task.acceptanceCriteria.length : 0;
         const criteriaLabel = criteriaCount === 1 ? '1 criterion' : `${criteriaCount} criteria`;
+        const ownerBadge = isMate
+          ? `<span class="dx-task-owner-pill is-mate">${escapeHtml(task.assigneeName || 'Teammate')}</span>`
+          : isUnassigned && !isReadOnly
+            ? `<button type="button" class="dx-task-claim-btn" data-claim-task="${escapeHtml(task.id)}">Assign to me</button>`
+            : '';
 
         return `
-          <article class="dx-task-card${savingCls}" draggable="${movable ? 'true' : 'false'}" data-task-id="${escapeHtml(task.id)}" data-task-status="${escapeHtml(task.status)}">
+          <article class="dx-task-card${savingCls}${mateCls}" draggable="${movable ? 'true' : 'false'}" data-task-id="${escapeHtml(task.id)}" data-task-status="${escapeHtml(task.status)}">
             <h3 class="dx-task-title">
               <button type="button" class="dx-task-title-btn" data-open-task="${escapeHtml(task.id)}">${escapeHtml(task.title)}</button>
             </h3>
             <div class="dx-task-tags">
               ${subStatusHtml(task.subStatus)}
+              ${ownerBadge}
               <span class="dx-id dx-task-req-pill">${escapeHtml(task.requirementId)}</span>
               <span class="dx-task-ac-pill">${criteriaLabel}</span>
               <span class="dx-task-due${overdueCls}" title="Deadline">Due ${escapeHtml(formatDateTime(task.dueAt))}</span>
@@ -379,8 +428,8 @@
   }
 
   function renderAll() {
+    renderOwnerStrip();
     renderBoard();
-    renderQueue();
   }
 
   function setView(nextView) {
@@ -432,6 +481,20 @@
         modalBlockBtn.textContent = isBlocked ? 'Clear blocker' : 'Flag as blocked';
         modalBlockBtn.classList.toggle('is-active', isBlocked);
       }
+    }
+
+    if (modalClaimBtn) {
+      modalClaimBtn.hidden = isReadOnly || task.ownerKind !== 'unassigned';
+      modalClaimBtn.disabled = inFlightIds.has(task.id);
+    }
+
+    if (modalUnassignBtn) {
+      modalUnassignBtn.hidden = isReadOnly || task.ownerKind !== 'learner' || task.status !== 'todo';
+      modalUnassignBtn.disabled = inFlightIds.has(task.id);
+    }
+
+    if (modalAssignee) {
+      modalAssignee.textContent = assigneeLabel(task);
     }
 
     if (modalUpdated) {
@@ -686,7 +749,48 @@
     }
   }
 
+  async function callOwnershipAction(taskId, action) {
+    const task = findTask(taskId);
+    if (!task || isReadOnly || inFlightIds.has(taskId)) return;
+    inFlightIds.add(taskId);
+    renderAll();
+    if (openTaskId === taskId) syncDrawerHeader(task);
+
+    try {
+      const url = `/api/simulations/${encodeURIComponent(scenarioCode)}/tasks/${encodeURIComponent(taskId)}/${action}`;
+      const res = await window.dx.api('POST', url);
+      inFlightIds.delete(taskId);
+      if (!res.ok || !res.data || !res.data.task) {
+        const msg = (res.data && res.data.error) || `Could not ${action} ticket.`;
+        renderAll();
+        if (openTaskId === taskId) syncDrawerHeader(task);
+        showToast('Action blocked', msg, true);
+        return;
+      }
+      upsertTask(res.data.task);
+      updateProgressUi(res.data.progress || computeLocalCounts());
+      renderAll();
+      if (openTaskId === taskId) {
+        syncDrawerHeader(res.data.task);
+        void loadTaskTimeline(res.data.task.id);
+      }
+      showToast(`${res.data.task.taskKey} updated`, res.data.message || 'Ownership updated.', false);
+    } catch {
+      inFlightIds.delete(taskId);
+      renderAll();
+      if (openTaskId === taskId) syncDrawerHeader(task);
+      showToast('Network error', `Could not ${action} ticket.`, true);
+    }
+  }
+
   function handleContainerClick(e) {
+    const claimBtn = e.target.closest('[data-claim-task]');
+    if (claimBtn) {
+      e.stopPropagation();
+      void callOwnershipAction(claimBtn.dataset.claimTask, 'claim');
+      return;
+    }
+
     const openBtn = e.target.closest('[data-open-task]');
     if (openBtn) {
       openDrawer(openBtn.dataset.openTask);
@@ -759,18 +863,24 @@
     });
   }
 
-  if (queueBodyEl) {
-    queueBodyEl.addEventListener('click', handleContainerClick);
-    queueBodyEl.addEventListener('change', handleStatusChange);
-    queueBodyEl.addEventListener('mousedown', e => {
-      if (e.target.closest('select, option')) e.stopPropagation();
+  if (ownerFilterEl) {
+    ownerFilterEl.addEventListener('click', e => {
+      const btn = e.target.closest('[data-owner-filter]');
+      if (!btn) return;
+      activeOwnerFilter = btn.dataset.ownerFilter || 'all';
+      renderAll();
     });
   }
 
-  if (viewToggleEl) {
-    viewToggleEl.addEventListener('click', e => {
-      const btn = e.target.closest('[data-board-view]');
-      if (btn) setView(btn.dataset.boardView);
+  if (modalClaimBtn) {
+    modalClaimBtn.addEventListener('click', () => {
+      if (openTaskId) void callOwnershipAction(openTaskId, 'claim');
+    });
+  }
+
+  if (modalUnassignBtn) {
+    modalUnassignBtn.addEventListener('click', () => {
+      if (openTaskId) void callOwnershipAction(openTaskId, 'unassign');
     });
   }
 
@@ -865,7 +975,6 @@
   }
 
   renderAll();
-  setView(activeView);
 
   const initialTaskParam = new URLSearchParams(window.location.search).get('task');
   if (initialTaskParam) {

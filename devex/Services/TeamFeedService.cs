@@ -573,6 +573,11 @@ public sealed class TeamFeedService
                 createdAt: DateTimeOffset.UtcNow,
                 ct);
 
+            if (msg is not null)
+            {
+                await SimulationTaskService.AdvanceTeammateTicketsForStageAsync(_db, enrollment.Id, "first_draft_saved", ct);
+            }
+
             return msg is null ? null : BuildNotification(enrollment.Scenario.Code, [msg]);
         }
         catch (Exception ex)
@@ -739,6 +744,8 @@ public sealed class TeamFeedService
                 ct);
             if (leadPassMsg is not null) inserted.Add(leadPassMsg);
 
+            await SimulationTaskService.AdvanceTeammateTicketsForStageAsync(_db, enrollment.Id, "all_tests_passed", ct);
+
             return BuildNotification(scenario.Code, inserted);
         }
         catch (Exception ex)
@@ -839,6 +846,11 @@ public sealed class TeamFeedService
                 metadataJson: JsonSerializer.Serialize(new { ticketId = team.TicketId, prNumber, xpReward = scenario.XpReward }),
                 createdAt: DateTimeOffset.UtcNow,
                 ct);
+
+            if (msg is not null)
+            {
+                await SimulationTaskService.AdvanceTeammateTicketsForStageAsync(_db, enrollment.Id, "pr_merged", ct);
+            }
 
             return msg is null ? null : BuildNotification(scenario.Code, [msg]);
         }
