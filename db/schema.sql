@@ -340,6 +340,14 @@ CREATE TABLE IF NOT EXISTS public.simulation_tasks (
   description TEXT NOT NULL,
   acceptance_criteria JSONB NOT NULL DEFAULT '[]'::jsonb,
   status TEXT NOT NULL DEFAULT 'todo',
+  sub_status TEXT,
+  owner_kind TEXT NOT NULL DEFAULT 'learner',
+  is_learner_eligible BOOLEAN NOT NULL DEFAULT TRUE,
+  assignee_persona_id TEXT,
+  assignee_name TEXT,
+  assignee_title TEXT,
+  assignee_initials TEXT,
+  script_stage TEXT,
   sort_order INTEGER NOT NULL DEFAULT 0,
   due_at TIMESTAMPTZ NOT NULL,
   assigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -350,6 +358,12 @@ CREATE TABLE IF NOT EXISTS public.simulation_tasks (
   CONSTRAINT simulation_tasks_enrollment_requirement_key UNIQUE (enrollment_id, requirement_id),
   CONSTRAINT simulation_tasks_status_check CHECK (
     status IN ('todo', 'in_progress', 'in_review', 'done')
+  ),
+  CONSTRAINT simulation_tasks_sub_status_check CHECK (
+    sub_status IS NULL OR sub_status IN ('changes_requested', 'blocked')
+  ),
+  CONSTRAINT simulation_tasks_owner_kind_check CHECK (
+    owner_kind IN ('unassigned', 'learner', 'teammate')
   )
 );
 
@@ -371,6 +385,10 @@ CREATE TABLE IF NOT EXISTS public.task_status_history (
   user_id UUID NOT NULL REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
   from_status TEXT,
   to_status TEXT NOT NULL,
+  sub_status TEXT,
+  change_source TEXT NOT NULL DEFAULT 'manual',
+  actor_name TEXT,
+  actor_role TEXT,
   changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   note TEXT,
   CONSTRAINT task_status_history_from_status_check CHECK (
@@ -378,6 +396,12 @@ CREATE TABLE IF NOT EXISTS public.task_status_history (
   ),
   CONSTRAINT task_status_history_to_status_check CHECK (
     to_status IN ('todo', 'in_progress', 'in_review', 'done')
+  ),
+  CONSTRAINT task_status_history_sub_status_check CHECK (
+    sub_status IS NULL OR sub_status IN ('changes_requested', 'blocked')
+  ),
+  CONSTRAINT task_status_history_change_source_check CHECK (
+    change_source IN ('manual', 'claim', 'auto_draft', 'auto_submission', 'auto_pr', 'auto_chat', 'team_script')
   )
 );
 

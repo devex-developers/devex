@@ -451,6 +451,65 @@ public sealed class TeamFeedService
         }
     }
 
+    public async Task<TeamUpdateNotificationDto?> ResumeIfPausedAsync(
+        SimulationEnrollmentEntity? enrollment,
+        CancellationToken ct = default)
+    {
+        if (enrollment is null || enrollment.Status != EnrollmentStatus.Paused)
+        {
+            return null;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        enrollment.Status = EnrollmentStatus.Active;
+        enrollment.ResumedAt = now;
+        enrollment.PausedAt = null;
+        enrollment.UpdatedAt = now;
+        await _db.SaveChangesAsync(ct);
+
+        var scenario = enrollment.Scenario
+            ?? await _db.Scenarios.AsNoTracking().FirstOrDefaultAsync(s => s.Id == enrollment.ScenarioId, ct);
+
+        if (scenario is null)
+        {
+            return null;
+        }
+
+        return await TryTriggerResumedAsync(enrollment.UserId, enrollment, scenario, ct);
+    }
+
+    public async Task<TeamUpdateNotificationDto?> TryTriggerResumedForScenarioAsync(
+        Guid userId,
+        string scenarioIdOrCode,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(scenarioIdOrCode))
+        {
+            return null;
+        }
+
+        var trimmed = scenarioIdOrCode.Trim();
+        var isGuid = Guid.TryParse(trimmed, out var scenarioGuid);
+        var upperCode = trimmed.ToUpperInvariant();
+
+        var enrollment = await _db.SimulationEnrollments
+            .AsNoTracking()
+            .Include(e => e.Scenario)
+            .FirstOrDefaultAsync(
+                e => e.UserId == userId
+                     && e.Status == EnrollmentStatus.Active
+                     && e.Scenario != null
+                     && (isGuid ? e.ScenarioId == scenarioGuid : e.Scenario.Code.ToUpper() == upperCode),
+                ct);
+
+        if (enrollment?.Scenario is null)
+        {
+            return null;
+        }
+
+        return await TryTriggerResumedAsync(userId, enrollment, enrollment.Scenario, ct);
+    }
+
     public async Task<TeamUpdateNotificationDto?> TryTriggerResumedAsync(
         Guid userId,
         SimulationEnrollmentEntity enrollment,

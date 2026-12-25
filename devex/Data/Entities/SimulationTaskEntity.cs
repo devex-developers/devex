@@ -12,6 +12,14 @@ public sealed class SimulationTaskEntity
     public string Description { get; set; } = string.Empty;
     public string AcceptanceCriteria { get; set; } = "[]";
     public string Status { get; set; } = "todo";
+    public string? SubStatus { get; set; }
+    public string OwnerKind { get; set; } = "learner";
+    public bool IsLearnerEligible { get; set; } = true;
+    public string? AssigneePersonaId { get; set; }
+    public string? AssigneeName { get; set; }
+    public string? AssigneeTitle { get; set; }
+    public string? AssigneeInitials { get; set; }
+    public string? ScriptStage { get; set; }
     public int SortOrder { get; set; }
     public DateTimeOffset DueAt { get; set; }
     public DateTimeOffset AssignedAt { get; set; }

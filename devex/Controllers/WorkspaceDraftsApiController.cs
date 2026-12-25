@@ -81,6 +81,10 @@ public sealed class WorkspaceDraftsApiController : DevExApiControllerBase
         {
             return BadRequest(new { error = ex.Message });
         }
+        catch (DraftConflictException ex)
+        {
+            return Conflict(new { error = ex.Message, reasonCode = ex.ReasonCode });
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to save workspace draft for {Scenario} and user {UserId}.", idOrCode, userId);
@@ -106,6 +110,10 @@ public sealed class WorkspaceDraftsApiController : DevExApiControllerBase
             }
 
             return Ok(result);
+        }
+        catch (DraftConflictException ex)
+        {
+            return Conflict(new { error = ex.Message, reasonCode = ex.ReasonCode });
         }
         catch (Exception ex)
         {
