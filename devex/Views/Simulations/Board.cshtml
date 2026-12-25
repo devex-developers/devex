@@ -17,10 +17,16 @@
 @if (!hasBoard)
 {
     <div class="dx-board-page">
-        <header class="dx-board-header">
-            <div class="dx-board-header-main">
-                <span class="dx-board-eyebrow">Kanban Task Board</span>
-                <h1 class="dx-board-title">Your Sprint Board</h1>
+        <header class="dx-quest-hero dx-board-hero">
+            <div class="dx-pixel-strip" aria-hidden="true"></div>
+            <partial name="_HeroSparkles" />
+            <div class="dx-quest-hero-inner dx-skills-hero-inner">
+                <div class="dx-quest-hero-main">
+                    <h1 class="dx-h1">Sprint Board</h1>
+                    <p class="dx-quest-sub">
+                        Track your assigned requirements across To Do, In Progress, In Review, and Done as you work through each simulation.
+                    </p>
+                </div>
             </div>
         </header>
 
@@ -71,18 +77,24 @@ else
     var bootstrapJson = JsonSerializer.Serialize(Model.Board, jsonOptions);
 
 <div class="dx-board-page" id="task-board-root" data-scenario-code="@scenario.Code">
-    <header class="dx-board-header">
-        <div class="dx-board-header-main">
-            <div class="dx-board-breadcrumb">
-                <span class="dx-id dx-board-eyebrow">@scenario.TeamContext.TicketId</span>
-                <span class="dx-board-status-pill dx-board-status-pill--@enrollment.Status">@enrollmentLabel</span>
-                <span class="dx-badge dx-badge--@scenario.DifficultyLevel">@diffLabel</span>
-                <span class="dx-board-squad-meta">@scenario.TeamContext.SquadName · @scenario.CompanyContext.Name</span>
+    <header class="dx-quest-hero dx-board-hero">
+        <div class="dx-pixel-strip" aria-hidden="true"></div>
+        <partial name="_HeroSparkles" />
+        <div class="dx-quest-hero-inner dx-skills-hero-inner">
+            <div class="dx-quest-hero-main">
+                <div class="dx-board-breadcrumb">
+                    <span class="dx-id dx-board-eyebrow">@scenario.TeamContext.TicketId</span>
+                    <span class="dx-board-status-pill dx-board-status-pill--@enrollment.Status">@enrollmentLabel</span>
+                    <span class="dx-badge dx-badge--@scenario.DifficultyLevel">@diffLabel</span>
+                    <span class="dx-board-squad-meta">@scenario.TeamContext.SquadName · @scenario.CompanyContext.Name</span>
+                </div>
+                <h1 class="dx-h1">@scenario.Title</h1>
+                <p class="dx-quest-sub">
+                    Manage your sprint tasks from backlog to completion and jump straight into the workspace whenever you're ready to code.
+                </p>
             </div>
-            <h1 class="dx-board-title">@scenario.Title</h1>
-        </div>
 
-        <div class="dx-board-header-right">
+            <div class="dx-board-header-right">
             <div class="dx-board-hud" aria-label="Project progress">
                 <div class="dx-board-hud-top">
                     <span class="dx-board-hud-summary" id="board-progress-summary" role="status" aria-live="polite">
@@ -121,6 +133,7 @@ else
                 <a class="dx-board-btn dx-board-btn--primary" id="board-open-workspace" href="/simulations/@Uri.EscapeDataString(scenario.Code)/workspace">
                     Open Workspace →
                 </a>
+                </div>
             </div>
         </div>
     </header>

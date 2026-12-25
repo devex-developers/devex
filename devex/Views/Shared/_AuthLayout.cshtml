@@ -16,7 +16,6 @@
     <link rel="stylesheet" href="~/css/devex-ui.css" asp-append-version="true" />
 </head>
 <body class="dx-body dx-stage">
-    <a class="dx-logo dx-stage-logo" asp-controller="Home" asp-action="Index"><span class="dx-mark"><img src="~/images/devex-logo.png" alt="DevEx" asp-append-version="true" /></span>DevEx</a>
     @RenderBody()
     <script src="~/js/dx.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)

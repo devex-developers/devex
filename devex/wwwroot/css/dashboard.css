@@ -181,6 +181,20 @@
   gap: 14px;
 }
 
+.dx-team-hero {
+  margin-bottom: 0;
+}
+
+.dx-team-hero .dx-team-header-squad {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.dx-team-hero .dx-team-unread-summary {
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+}
+
 .dx-team-header {
   display: flex;
   align-items: center;

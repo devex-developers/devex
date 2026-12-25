@@ -249,8 +249,8 @@
   }
 
   function updateEnrollmentHud(activeCount, pausedCount, earnedXp) {
-    if (heroActiveNum) heroActiveNum.textContent = String(activeCount);
-    if (heroPausedNum) heroPausedNum.textContent = String(pausedCount);
+    if (heroActiveNum) heroActiveNum.textContent = `(${activeCount})`;
+    if (heroPausedNum) heroPausedNum.textContent = `(${pausedCount})`;
     if (activeCountEl) activeCountEl.textContent = `★ ${activeCount} Active`;
     if (pausedCountEl) pausedCountEl.textContent = `⏸ ${pausedCount} Paused`;
 
@@ -867,9 +867,6 @@
       const teamBlock = el('div', 'dx-spec-rail-block');
       teamBlock.appendChild(el('h3', 'dx-spec-label', 'Team & Sprint'));
       teamBlock.appendChild(el('div', 'dx-spec-rail-title', s.teamContext.squadName || 'Engineering team'));
-      if (s.teamContext.leadRole) {
-        teamBlock.appendChild(el('div', 'dx-spec-rail-sub', `Lead: ${s.teamContext.leadRole}`));
-      }
       if (s.teamContext.sprintGoal) {
         teamBlock.appendChild(el('p', 'dx-spec-rail-desc', s.teamContext.sprintGoal));
       }

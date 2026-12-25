@@ -20,6 +20,47 @@
     padding-bottom: 24px;
 }
 
+.dx-board-hero {
+    margin-bottom: 0;
+}
+
+.dx-board-hero .dx-board-eyebrow {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.24);
+    color: #FFFFFF;
+}
+
+.dx-board-hero .dx-board-squad-meta {
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.dx-board-hero .dx-board-hud {
+    background: rgba(7, 16, 63, 0.44);
+    border-color: rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(10px);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 10px 26px rgba(7, 16, 63, 0.24);
+}
+
+.dx-board-hero .dx-board-hud-summary,
+.dx-board-hero .dx-board-hud-pct {
+    color: #FFFFFF;
+}
+
+.dx-board-hero .dx-board-hud-track {
+    background: rgba(255, 255, 255, 0.18);
+}
+
+.dx-board-hero .dx-board-btn--primary {
+    background: #FFFFFF;
+    border-color: #FFFFFF;
+    color: var(--ink) !important;
+}
+
+.dx-board-hero .dx-board-btn--primary:hover {
+    background: #EEF3FF;
+    border-color: #EEF3FF;
+}
+
 /* Compact Linear-style Light Tool Header */
 .dx-board-header {
     display: flex;

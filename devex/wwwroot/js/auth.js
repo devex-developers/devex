@@ -85,7 +85,11 @@
       email: f.get('email'), password: f.get('password'),
       experienceLevel: f.get('experienceLevel')
     });
-    if (res.ok) { location.assign(safeReturnUrl()); return; }
+    if (res.ok) {
+      const role = res.data && res.data.profile ? res.data.profile.role : 'learner';
+      location.assign(postLoginUrl(role));
+      return;
+    }
     setBusy(btn, false);
     showErrors(form, res);
   });

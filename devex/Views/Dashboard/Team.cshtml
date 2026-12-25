@@ -37,12 +37,16 @@
 <section class="dx-team-page" id="dashboard-root">
     @if (channels.Count == 0)
     {
-        <header class="dx-team-header">
-            <div class="dx-team-header-main">
-                <div class="dx-team-header-meta">
-                    <span class="dx-id dx-dash-feed-ticket">TEAM HUB</span>
+        <header class="dx-quest-hero dx-team-hero">
+            <div class="dx-pixel-strip" aria-hidden="true"></div>
+            <partial name="_HeroSparkles" />
+            <div class="dx-quest-hero-inner dx-skills-hero-inner">
+                <div class="dx-quest-hero-main">
+                    <h1 class="dx-h1">Team Channels</h1>
+                    <p class="dx-quest-sub">
+                        Collaborate with your team and post standup updates.
+                    </p>
                 </div>
-                <h1 class="dx-team-header-title">Squad Channels</h1>
             </div>
         </header>
 
@@ -59,18 +63,24 @@
     }
     else if (selectedChannel is not null)
     {
-        <!-- Compact Light Tool Header Card (Matches Board's DevEx Card Language) -->
-        <header class="dx-team-header">
-            <div class="dx-team-header-main">
-                <div class="dx-team-header-meta">
-                    <span class="dx-id dx-dash-feed-ticket" id="dash-active-ticket">@selectedChannel.TicketId</span>
-                    <span class="dx-team-header-squad" id="dash-active-squad">@selectedChannel.SquadName</span>
-                    <span class="dx-num dx-team-unread-summary" id="dash-tab-unread" @(hubOverview.TotalUnreadCount > 0 ? "" : "hidden")>@hubOverview.TotalUnreadCount unread</span>
+        <!-- Hero Header Banner -->
+        <header class="dx-quest-hero dx-team-hero">
+            <div class="dx-pixel-strip" aria-hidden="true"></div>
+            <partial name="_HeroSparkles" />
+            <div class="dx-quest-hero-inner dx-skills-hero-inner">
+                <div class="dx-quest-hero-main">
+                    <div class="dx-team-header-meta">
+                        <span class="dx-id dx-dash-feed-ticket" id="dash-active-ticket">@selectedChannel.TicketId</span>
+                        <span class="dx-team-header-squad" id="dash-active-squad">@selectedChannel.SquadName</span>
+                        <span class="dx-num dx-team-unread-summary" id="dash-tab-unread" @(hubOverview.TotalUnreadCount > 0 ? "" : "hidden")>@hubOverview.TotalUnreadCount unread</span>
+                    </div>
+                    <h1 class="dx-h1" id="dash-active-company">@selectedChannel.CompanyName</h1>
+                    <p class="dx-quest-sub">
+                        Stay aligned with your team through sprint updates.
+                    </p>
                 </div>
-                <h1 class="dx-team-header-title" id="dash-active-company">@selectedChannel.CompanyName</h1>
-            </div>
 
-            <div class="dx-team-header-actions">
+                <div class="dx-team-header-actions">
                 <button
                     type="button"
                     class="dx-dash-btn-sub dx-dash-mark-read"
@@ -96,6 +106,7 @@
                 <a class="dx-dash-btn-primary" id="dash-feed-ws-link" href="/simulations/@Uri.EscapeDataString(selectedChannel.ScenarioCode)/workspace">
                     Open Workspace →
                 </a>
+                </div>
             </div>
         </header>
 

@@ -2643,7 +2643,7 @@
 
       teamChannelData = res.data;
       const ch = res.data.channel;
-      if (teamTitleEl) teamTitleEl.textContent = ch.squadName || 'Squad Channel';
+      if (teamTitleEl) teamTitleEl.textContent = ch.squadName || 'Team Channel';
       if (teamSubEl) teamSubEl.textContent = `${ch.companyName || ''} · ${ch.ticketId || scenarioCode}`;
       updateSquadBadge(ch.unreadCount);
       if (teamComposerEl) {
@@ -2820,8 +2820,8 @@
     if (prTopLabelEl) {
       prTopLabelEl.textContent = status === 'approved' ? 'PR · Approved'
         : status === 'merged' ? 'PR · Merged'
-        : status === 'changes_requested' ? 'PR · Changes'
-        : 'Open PR';
+          : status === 'changes_requested' ? 'PR · Changes'
+            : 'Open PR';
     }
   }
 
@@ -3027,10 +3027,10 @@
     if (prHeaderEl) {
       const statusLabel = pr.status === 'merged' ? 'Merged'
         : pr.status === 'approved' ? 'Approved'
-        : 'Changes requested';
+          : 'Changes requested';
       const statusDotClass = pr.status === 'merged' ? 'is-merged'
         : pr.status === 'approved' ? 'is-approved'
-        : 'is-changes_requested';
+          : 'is-changes_requested';
 
       prHeaderEl.innerHTML = '';
 
