@@ -102,6 +102,7 @@ builder.Services.AddScoped<NeonAuthService>();
 builder.Services.AddScoped<IAuthSessionService, AuthSessionService>();
 builder.Services.AddScoped<IScenarioService, ScenarioService>();
 builder.Services.AddScoped<SimulationTaskService>();
+builder.Services.AddScoped<ScenarioContextService>();
 builder.Services.AddScoped<IEnrollmentService, EnrollmentService>();
 builder.Services.AddScoped<WorkspaceDraftService>();
 builder.Services.AddScoped<TeamFeedService>();

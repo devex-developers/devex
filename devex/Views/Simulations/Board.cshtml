@@ -110,28 +110,6 @@ else
             </div>
 
             <div class="dx-hero-actions dx-board-actions">
-                @if (enrolledBoards.Count > 1)
-                {
-                    <button
-                        type="button"
-                        class="dx-board-btn dx-board-btn--secondary dx-board-switch-trigger"
-                        id="board-switcher-btn"
-                        aria-haspopup="menu"
-                        aria-expanded="false"
-                        aria-controls="board-switcher-menu"
-                        title="Switch between your enrolled simulation boards">
-                        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                            <rect x="2" y="2.5" width="3.2" height="11" rx="0.8" stroke="currentColor" stroke-width="1.35" />
-                            <rect x="6.4" y="2.5" width="3.2" height="7.5" rx="0.8" stroke="currentColor" stroke-width="1.35" />
-                            <rect x="10.8" y="2.5" width="3.2" height="9.2" rx="0.8" stroke="currentColor" stroke-width="1.35" />
-                        </svg>
-                        <span>Switch Board</span>
-                        <span class="dx-num dx-board-switch-count">@enrolledBoards.Count</span>
-                        <svg class="dx-board-switch-caret" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                            <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
-                    </button>
-                }
                 <a class="dx-board-btn dx-board-btn--primary" id="board-open-workspace" href="/simulations/@Uri.EscapeDataString(scenario.Code)/workspace">
                     Open Workspace →
                 </a>
@@ -258,48 +236,6 @@ else
         }
     </section>
 </div>
-
-@if (enrolledBoards.Count > 1)
-{
-    <div class="dx-board-switch-menu" id="board-switcher-menu" role="menu" aria-label="Switch simulation board" hidden>
-        <div class="dx-board-switch-menu-head">
-            <span>Simulation Boards</span>
-            <span class="dx-num dx-board-switch-menu-count">@enrolledBoards.Count</span>
-        </div>
-        <div class="dx-board-switch-menu-list">
-            @foreach (var item in enrolledBoards)
-            {
-                var isSelected = string.Equals(item.ScenarioCode, scenario.Code, StringComparison.OrdinalIgnoreCase);
-                var statusText = item.EnrollmentStatus switch
-                {
-                    "paused" => "Paused",
-                    "completed" => "Completed",
-                    _ => "Active"
-                };
-                <a
-                    class="dx-board-switch-opt @(isSelected ? "is-active" : "")"
-                    href="/simulations/@Uri.EscapeDataString(item.ScenarioCode)/board"
-                    role="menuitem"
-                    aria-current="@(isSelected ? "page" : null)">
-                    <span class="dx-board-switch-dot dx-board-switch-dot--@item.EnrollmentStatus" aria-hidden="true"></span>
-                    <span class="dx-board-switch-opt-body">
-                        <span class="dx-board-switch-opt-top">
-                            <span class="dx-id dx-board-switch-opt-ticket">@item.TicketId</span>
-                            <span class="dx-board-switch-opt-status dx-board-switch-opt-status--@item.EnrollmentStatus">@statusText</span>
-                        </span>
-                        <span class="dx-board-switch-opt-title">@item.ScenarioTitle</span>
-                    </span>
-                    @if (isSelected)
-                    {
-                        <svg class="dx-board-switch-check" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                            <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
-                    }
-                </a>
-            }
-        </div>
-    </div>
-}
 
 <div class="dx-task-drawer-backdrop" id="task-drawer-backdrop" hidden></div>
 
