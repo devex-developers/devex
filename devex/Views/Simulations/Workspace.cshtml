@@ -195,7 +195,7 @@
                         <div class="dx-ws-req-list">
                             @foreach (var req in spec.Requirements)
                             {
-                                <article class="dx-ws-req-card dx-ws-req-row">
+                                <article class="dx-ws-req-card dx-ws-req-row" data-req-id="@req.Id">
                                     <div class="dx-ws-req-head">
                                         <span class="dx-id dx-ws-req-id">@req.Id</span>
                                         <h3 class="dx-ws-req-title">@req.Title</h3>
@@ -351,6 +351,23 @@
         <!-- Right Column: Monaco Editor + Collapsible Console -->
         <div class="dx-ws-right" id="ws-right-pane">
             <div class="dx-ws-editor-panel">
+                @if (!Model.IsPreviewMode && Model.TaskProgress is not null)
+                {
+                    <div class="dx-ws-ticket-bar" id="ws-active-ticket-bar" aria-label="Active ticket">
+                        <div class="dx-ws-ticket-bar-main">
+                            <span class="dx-ws-ticket-bar-label">Ticket</span>
+                            <select class="dx-ws-ticket-select" id="ws-active-ticket-select" aria-label="Select active ticket">
+                                <option value="">Loading tickets...</option>
+                            </select>
+                            <span class="dx-ws-ticket-pill" id="ws-active-ticket-status" hidden>To Do</span>
+                            <span class="dx-ws-ticket-subpill" id="ws-active-ticket-substatus" hidden></span>
+                        </div>
+                        <div class="dx-ws-ticket-bar-actions">
+                            <button type="button" class="dx-ws-ticket-link" id="ws-active-ticket-criteria-btn" title="Jump to requirement criteria in Spec">Criteria</button>
+                            <button type="button" class="dx-ws-ticket-link" id="ws-active-ticket-detail-btn" title="Open ticket details">Details</button>
+                        </div>
+                    </div>
+                }
                 <div class="dx-ws-editor-bar">
                     <div class="dx-ws-editor-left">
                         <button type="button" class="dx-ws-tab-toggle" id="ws-brief-expand" title="Expand Brief &amp; Tests panel (Ctrl/Cmd + \)" aria-label="Expand Brief &amp; Tests panel" hidden>

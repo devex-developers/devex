@@ -151,6 +151,13 @@
 
   const boardToggleBtn = document.getElementById('ws-board-toggle');
   const boardCountEl = document.getElementById('ws-board-count');
+  const activeTicketBarEl = document.getElementById('ws-active-ticket-bar');
+  const activeTicketSelectEl = document.getElementById('ws-active-ticket-select');
+  const activeTicketStatusEl = document.getElementById('ws-active-ticket-status');
+  const activeTicketSubStatusEl = document.getElementById('ws-active-ticket-substatus');
+  const activeTicketCriteriaBtn = document.getElementById('ws-active-ticket-criteria-btn');
+  const activeTicketDetailBtn = document.getElementById('ws-active-ticket-detail-btn');
+  const activeTicketStorageKey = scenarioCode ? `devex_active_ticket_${scenarioCode}` : '';
   const boardBackdropEl = document.getElementById('ws-board-backdrop');
   const boardDrawerEl = document.getElementById('ws-board-drawer');
   const boardSubEl = document.getElementById('ws-board-sub');
@@ -181,6 +188,7 @@
   let boardLoaded = false;
   let boardTasks = [];
   let boardProgress = bootstrap.taskProgress || null;
+  let activeTicketId = '';
   let activeBoardFilter = 'all';
   let activeBoardTaskId = null;
   let draggedBoardTaskId = null;
@@ -618,7 +626,8 @@
     let res = null;
     const savePromise = window.dx.api('PUT', draftEndpoint, {
       files: snapshot.list,
-      language: 'csharp'
+      language: 'csharp',
+      activeTaskId: activeTicketId || null
     });
     inFlightSavePromise = savePromise;
     try {
@@ -662,6 +671,9 @@
       }
 
       setSaveIndicator('saved', 'Saved', lastSavedAtIso);
+      if (res.data.taskUpdate) {
+        syncTaskFromServer(res.data.taskUpdate);
+      }
       if (res.data.teamUpdate) {
         handleTeamUpdateNudge(res.data.teamUpdate);
       }
@@ -2334,6 +2346,7 @@
       renderSubmissionDetail(submission);
       setLeftPaneOpen(true);
       switchLeftTab('history');
+      void loadBoardDrawerData(true);
 
       const showPostSubmitNotice = () => {
         if (teamUpdate) {
@@ -3396,6 +3409,7 @@
       if (res.data.submissionHistory && typeof renderHistoryList === 'function') {
         renderHistoryList(res.data.submissionHistory);
       }
+      void loadBoardDrawerData(true);
       if (res.data.teamUpdate) {
         handleTeamUpdateNudge(res.data.teamUpdate);
       }
@@ -3644,6 +3658,162 @@
     return boardTasks.find(t => t.id === taskId) || null;
   }
 
+  function getLearnerTasks() {
+    return boardTasks.filter(t => t.isLearnerEligible !== false);
+  }
+
+  function findTaskByIdOrKey(tasks, idOrKey) {
+    if (!idOrKey) return null;
+    const needle = String(idOrKey).trim().toLowerCase();
+    return tasks.find(t =>
+      String(t.id || '').toLowerCase() === needle ||
+      String(t.taskKey || '').toLowerCase() === needle
+    ) || null;
+  }
+
+  function pickDefaultActiveTicket(tasks, serverActiveTaskId) {
+    const eligible = tasks.filter(t => t.isLearnerEligible !== false);
+    if (eligible.length === 0) return '';
+
+    const urlParam = new URLSearchParams(window.location.search).get('task');
+    const urlMatch = findTaskByIdOrKey(eligible, urlParam);
+    if (urlMatch) return urlMatch.id;
+
+    if (activeTicketId) {
+      const current = eligible.find(t => t.id === activeTicketId);
+      if (current) return current.id;
+    }
+
+    try {
+      const saved = activeTicketStorageKey ? sessionStorage.getItem(activeTicketStorageKey) : '';
+      const savedMatch = findTaskByIdOrKey(eligible, saved);
+      if (savedMatch) return savedMatch.id;
+    } catch {
+      // Ignore storage errors.
+    }
+
+    if (serverActiveTaskId) {
+      const serverMatch = eligible.find(t => t.id === serverActiveTaskId);
+      if (serverMatch) return serverMatch.id;
+    }
+
+    const firstOpen = eligible.find(t => t.status !== 'done');
+    return (firstOpen || eligible[0]).id;
+  }
+
+  function renderActiveTicketBar() {
+    if (!activeTicketBarEl || !activeTicketSelectEl) return;
+    const eligible = getLearnerTasks();
+    if (eligible.length === 0) {
+      activeTicketSelectEl.innerHTML = '<option value="">No tickets</option>';
+      activeTicketSelectEl.disabled = true;
+      if (activeTicketStatusEl) activeTicketStatusEl.hidden = true;
+      if (activeTicketSubStatusEl) activeTicketSubStatusEl.hidden = true;
+      return;
+    }
+
+    if (!eligible.some(t => t.id === activeTicketId)) {
+      activeTicketId = pickDefaultActiveTicket(boardTasks, null);
+    }
+
+    activeTicketSelectEl.disabled = false;
+    activeTicketSelectEl.innerHTML = '';
+    eligible.forEach(t => {
+      const opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = `${t.taskKey} - ${t.title}`;
+      opt.selected = t.id === activeTicketId;
+      activeTicketSelectEl.appendChild(opt);
+    });
+
+    const active = eligible.find(t => t.id === activeTicketId) || null;
+    if (activeTicketStatusEl) {
+      if (active) {
+        const meta = BOARD_STATUS_META[active.status] || BOARD_STATUS_META.todo;
+        activeTicketStatusEl.textContent = meta.label;
+        activeTicketStatusEl.className = `dx-ws-ticket-pill is-${active.status}`;
+        activeTicketStatusEl.hidden = false;
+      } else {
+        activeTicketStatusEl.hidden = true;
+      }
+    }
+
+    if (activeTicketSubStatusEl) {
+      if (active && active.subStatus === 'changes_requested') {
+        activeTicketSubStatusEl.textContent = 'Changes Requested';
+        activeTicketSubStatusEl.className = 'dx-ws-ticket-subpill is-changes';
+        activeTicketSubStatusEl.hidden = false;
+      } else if (active && active.subStatus === 'blocked') {
+        activeTicketSubStatusEl.textContent = 'Blocked';
+        activeTicketSubStatusEl.className = 'dx-ws-ticket-subpill is-blocked';
+        activeTicketSubStatusEl.hidden = false;
+      } else {
+        activeTicketSubStatusEl.hidden = true;
+      }
+    }
+  }
+
+  function setActiveTicket(taskId) {
+    activeTicketId = taskId || '';
+    try {
+      if (activeTicketStorageKey && activeTicketId) {
+        sessionStorage.setItem(activeTicketStorageKey, activeTicketId);
+      }
+    } catch {
+      // Ignore storage errors.
+    }
+    renderActiveTicketBar();
+  }
+
+  function syncTaskFromServer(updatedTask) {
+    if (!updatedTask || !updatedTask.id) return;
+    const prev = boardTasks.find(t => t.id === updatedTask.id);
+    const statusChanged = !prev || prev.status !== updatedTask.status;
+
+    const idx = boardTasks.findIndex(t => t.id === updatedTask.id);
+    if (idx >= 0) boardTasks[idx] = updatedTask;
+    else boardTasks.push(updatedTask);
+
+    if (statusChanged) {
+      const eligible = getLearnerTasks();
+      const todoCount = eligible.filter(t => t.status === 'todo').length;
+      const inProgressCount = eligible.filter(t => t.status === 'in_progress').length;
+      const inReviewCount = eligible.filter(t => t.status === 'in_review').length;
+      const doneCount = eligible.filter(t => t.status === 'done').length;
+      const total = eligible.length;
+      updateBoardProgressChrome({
+        totalTasks: total,
+        todoCount,
+        inProgressCount,
+        inReviewCount,
+        doneCount,
+        completionPercent: total > 0 ? Math.round((doneCount / total) * 100) : 0
+      });
+    }
+
+    renderActiveTicketBar();
+    if (boardLoaded) {
+      renderBoardKanban();
+    }
+  }
+
+  function focusActiveTicketCriteria() {
+    const task = findBoardTask(activeTicketId);
+    if (!task || !task.requirementId) return;
+    if (workbenchEl && workbenchEl.classList.contains('is-left-collapsed')) {
+      setLeftPaneOpen(true);
+    }
+    switchLeftTab('brief');
+    const card = Array.from(document.querySelectorAll('.dx-ws-req-card[data-req-id]'))
+      .find(el => (el.dataset.reqId || '').toLowerCase() === String(task.requirementId).toLowerCase());
+    if (!card) return;
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.classList.remove('is-ticket-focus');
+    void card.offsetWidth;
+    card.classList.add('is-ticket-focus');
+    setTimeout(() => card.classList.remove('is-ticket-focus'), 1800);
+  }
+
   function matchesBoardFilters(task) {
     if (!task) return false;
     if (activeBoardFilter === 'open' && task.status === 'done') return false;
@@ -3693,6 +3863,18 @@
     reqPill.className = 'dx-id dx-ws-task-req';
     reqPill.textContent = task.requirementId || 'TASK';
     top.append(keyEl, reqPill);
+
+    if (task.subStatus === 'changes_requested') {
+      const subPill = document.createElement('span');
+      subPill.className = 'dx-ws-task-subpill is-changes';
+      subPill.textContent = 'Changes Requested';
+      top.appendChild(subPill);
+    } else if (task.subStatus === 'blocked') {
+      const subPill = document.createElement('span');
+      subPill.className = 'dx-ws-task-subpill is-blocked';
+      subPill.textContent = 'Blocked';
+      top.appendChild(subPill);
+    }
 
     if (task.dueAt) {
       const overdue = isBoardTaskOverdue(task);
@@ -3982,7 +4164,9 @@
       const payload = trimmedNote ? { status: targetStatus, note: trimmedNote } : { status: targetStatus };
       const res = await window.dx.api('PATCH', url, payload);
       if (!res.ok || !res.data || !res.data.task) {
-        setBoardError((res.data && res.data.error) || 'Could not update task status.');
+        const msg = (res.data && res.data.error) || 'Could not update task status.';
+        setBoardError(msg);
+        showToast(msg, false);
         return;
       }
 
@@ -3997,6 +4181,7 @@
 
       updateBoardProgressChrome(res.data.progress);
       renderBoardKanban();
+      renderActiveTicketBar();
 
       if (activeBoardTaskId === taskId && boardDetailViewEl && !boardDetailViewEl.hidden) {
         openBoardTaskDetail(taskId);
@@ -4006,6 +4191,7 @@
       showToast(res.data.message || `${updated.taskKey} moved to ${lbl}.`, true);
     } catch {
       setBoardError('Network error while updating task status.');
+      showToast('Network error while updating task status.', false);
     } finally {
       if (card) card.classList.remove('is-saving');
     }
@@ -4034,9 +4220,11 @@
 
       boardLoaded = true;
       boardTasks = Array.isArray(res.data.tasks) ? res.data.tasks : [];
+      activeTicketId = pickDefaultActiveTicket(boardTasks, res.data.activeTaskId || null);
       if (res.data.progress) {
         updateBoardProgressChrome(res.data.progress);
       }
+      renderActiveTicketBar();
       renderBoardKanban();
       if (activeBoardTaskId && boardDetailViewEl && !boardDetailViewEl.hidden) {
         if (findBoardTask(activeBoardTaskId)) {
@@ -4088,6 +4276,24 @@
 
   if (boardToggleBtn) {
     boardToggleBtn.addEventListener('click', () => setBoardDrawerOpen(!boardDrawerOpen));
+  }
+
+  if (activeTicketSelectEl) {
+    activeTicketSelectEl.addEventListener('change', () => {
+      setActiveTicket(activeTicketSelectEl.value);
+    });
+  }
+
+  if (activeTicketCriteriaBtn) {
+    activeTicketCriteriaBtn.addEventListener('click', focusActiveTicketCriteria);
+  }
+
+  if (activeTicketDetailBtn) {
+    activeTicketDetailBtn.addEventListener('click', () => {
+      if (!activeTicketId) return;
+      setBoardDrawerOpen(true);
+      openBoardTaskDetail(activeTicketId);
+    });
   }
 
   if (boardCloseBtn) {
@@ -4276,5 +4482,8 @@
   renderFileTabs();
   const hydrationPromise = hydrateInitialDrafts();
   void loadSubmissionHistory();
+  if (!isPreviewMode && activeTicketBarEl) {
+    void loadBoardDrawerData(true);
+  }
   initMonaco(hydrationPromise);
 })();
