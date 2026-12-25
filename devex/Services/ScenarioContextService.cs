@@ -40,7 +40,7 @@ public sealed class ScenarioContextService
         var enrollments = await _db.SimulationEnrollments
             .AsNoTracking()
             .Where(e => e.UserId == userId
-                        && e.Status != EnrollmentStatus.Dropped
+                        && (e.Status == EnrollmentStatus.Active || e.Status == EnrollmentStatus.Completed)
                         && e.Scenario != null
                         && e.Scenario.IsPublished)
             .OrderByDescending(e => e.UpdatedAt)

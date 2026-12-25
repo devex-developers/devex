@@ -347,9 +347,7 @@
         const criteriaLabel = criteriaCount === 1 ? '1 criterion' : `${criteriaCount} criteria`;
         const ownerBadge = isMate
           ? `<span class="dx-task-owner-pill is-mate">${escapeHtml(task.assigneeName || 'Teammate')}</span>`
-          : isUnassigned && !isReadOnly
-            ? `<button type="button" class="dx-task-claim-btn" data-claim-task="${escapeHtml(task.id)}">Assign to me</button>`
-            : '';
+          : '';
 
         return `
           <article class="dx-task-card${savingCls}${mateCls}" draggable="${movable ? 'true' : 'false'}" data-task-id="${escapeHtml(task.id)}" data-task-status="${escapeHtml(task.status)}">
