@@ -4487,3 +4487,16 @@
   }
   initMonaco(hydrationPromise);
 })();
+
+document.addEventListener('click', e => {
+  const chip = e.target.closest('[data-ws-quick-badge]');
+  if (!chip) return;
+  const input = document.getElementById('ws-team-summary');
+  const badge = chip.dataset.wsQuickBadge || 'on_track';
+  const text = chip.dataset.wsQuickText || '';
+  if (input) input.value = text;
+  const radio = document.querySelector(`input[name="wsTeamStatus"][value="${badge}"]`);
+  if (radio) radio.checked = true;
+  const form = document.getElementById('ws-team-form');
+  if (form && typeof form.requestSubmit === 'function') form.requestSubmit();
+});
