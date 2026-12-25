@@ -51,7 +51,11 @@
         </header>
 
         <section class="dx-panel dx-dash-empty" aria-label="No enrolled squads">
-            <div class="dx-dash-empty-badge dx-mono">{}</div>
+            <div class="dx-dash-empty-badge">
+                <svg width="24" height="24" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M3.2 4.5h13.6a1.2 1.2 0 0 1 1.2 1.2v7.6a1.2 1.2 0 0 1-1.2 1.2H7.6L3.6 17.5v-3h-.4A1.2 1.2 0 0 1 2 13.3V5.7a1.2 1.2 0 0 1 1.2-1.2Z" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" />
+                </svg>
+            </div>
             <h2 class="dx-h2">Your team channels will appear here</h2>
             <p class="dx-muted">
                 Accept a simulation quest to join a simulated engineering squad. You'll receive sprint kickoffs from your Project Manager, technical guidance from your Senior .NET Lead, automated QA feedback as you run tests, and a live feed to post standup status reports.
@@ -103,7 +107,7 @@
                     </svg>
                     <span>Squad</span>
                 </button>
-                <a class="dx-dash-btn-primary" id="dash-feed-ws-link" href="/simulations/@Uri.EscapeDataString(selectedChannel.ScenarioCode)/workspace" style="background:#FFFFFF;border-color:#FFFFFF;color:var(--ink);">
+                <a class="dx-dash-btn-primary" id="dash-feed-ws-link" href="/simulations/@Uri.EscapeDataString(selectedChannel.ScenarioCode)/workspace">
                     Open Workspace →
                 </a>
                 </div>

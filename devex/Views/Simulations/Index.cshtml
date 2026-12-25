@@ -5,9 +5,9 @@
     Layout = "_AppLayout";
 
     var scenarios = Model.Catalog.Scenarios;
-    var totalXp = scenarios.Sum(s => s.XpReward);
     var earnedXp = Model.Catalog.EarnedXp;
     var playerLevel = 1 + (earnedXp / 500);
+    var xpToNextLevel = 500 - (earnedXp % 500);
     var levelProgress = (int)Math.Round(((earnedXp % 500) / 500.0) * 100);
     var initials = string.Concat(
         Model.PlayerName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
@@ -72,7 +72,7 @@
                 <button type="button" class="dx-hud-link" id="hud-show-all" title="Show all simulations">
                     <strong id="catalog-count" role="status" aria-live="polite">@scenarios.Count / @Model.Catalog.TotalCount</strong> Simulations
                 </button>
-                <span class="dx-hud-xp" id="catalog-xp">+@totalXp XP Available</span>
+                <span class="dx-hud-xp" id="catalog-xp">@xpToNextLevel XP to LVL @(playerLevel + 1)</span>
             </div>
         </div>
     </div>
@@ -336,12 +336,35 @@
     </footer>
 </dialog>
 
+<dialog id="drop-confirm-dialog" class="dx-dialog dx-confirm-dialog" aria-labelledby="drop-confirm-title" aria-describedby="drop-confirm-msg">
+    <div class="dx-confirm-body">
+        <div class="dx-confirm-ico" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                <path d="M10 3.2L17.6 16.2H2.4L10 3.2Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+                <path d="M10 8V11.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                <circle cx="10" cy="14.1" r="0.85" fill="currentColor" />
+            </svg>
+        </div>
+        <div class="dx-confirm-copy">
+            <h3 class="dx-confirm-title" id="drop-confirm-title">Drop this simulation?</h3>
+            <p class="dx-confirm-msg" id="drop-confirm-msg">
+                Are you sure you want to drop <strong id="drop-confirm-name">this simulation</strong>? This will end your current run and remove it from your active sprints. You can start it again later, or pause it instead if you just need a break.
+            </p>
+        </div>
+    </div>
+    <footer class="dx-confirm-foot">
+        <button type="button" class="dx-spec-btn dx-spec-btn--secondary" id="drop-confirm-cancel">Cancel</button>
+        <button type="button" class="dx-spec-btn dx-spec-btn--danger" id="drop-confirm-submit">Drop Simulation</button>
+    </footer>
+</dialog>
+
 <div class="dx-quest-toast" id="quest-toast" role="status" aria-live="polite" hidden>
     <span class="dx-toast-icon" id="quest-toast-icon" aria-hidden="true">✓</span>
-    <div>
+    <div class="dx-toast-body">
         <strong id="quest-toast-title">Simulation Started</strong>
         <p id="quest-toast-msg">Your simulation is now active.</p>
     </div>
+    <button type="button" class="dx-toast-close" data-toast-close aria-label="Dismiss notification">×</button>
 </div>
 
 @section Scripts {

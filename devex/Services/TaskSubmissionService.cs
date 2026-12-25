@@ -152,7 +152,6 @@ public sealed partial class TaskSubmissionService
                 "archive_read_only");
         }
 
-        var autoResumed = enrollment?.Status == EnrollmentStatus.Paused;
         var resumeUpdate = await _teamFeed.ResumeIfPausedAsync(enrollment, ct);
 
         var revisionNote = NormalizeRevisionNote(request.RevisionNote);

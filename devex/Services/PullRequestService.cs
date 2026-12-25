@@ -770,12 +770,26 @@ public sealed class PullRequestService
         foreach (var file in files)
         {
             var lines = SplitLines(file.Content);
+            var inHttpPostAction = false;
             for (var i = 0; i < lines.Length; i++)
             {
                 var line = lines[i];
                 var trimmed = line.Trim();
                 var lower = trimmed.ToLowerInvariant();
                 var lineNo = i + 1;
+
+                if (trimmed.StartsWith("[HttpPost", StringComparison.Ordinal))
+                {
+                    inHttpPostAction = true;
+                }
+                else if (trimmed.StartsWith("[HttpGet", StringComparison.Ordinal)
+                         || trimmed.StartsWith("[HttpPut", StringComparison.Ordinal)
+                         || trimmed.StartsWith("[HttpDelete", StringComparison.Ordinal)
+                         || trimmed.StartsWith("[HttpPatch", StringComparison.Ordinal)
+                         || trimmed.Contains("IActionResult Confirmation(", StringComparison.Ordinal))
+                {
+                    inHttpPostAction = false;
+                }
 
                 if (trimmed.StartsWith("catch", StringComparison.Ordinal) &&
                     trimmed.Contains('{') &&
@@ -873,7 +887,7 @@ public sealed class PullRequestService
                             "Captive dependency: register `DiscountCacheService` as `Scoped` (or use `IServiceScopeFactory`) instead of `Singleton` with a scoped `PromoDbContext`."));
                     }
 
-                    if (line.Contains("return View(\"Confirmation\"", StringComparison.Ordinal))
+                    if (inHttpPostAction && line.Contains("return View(\"Confirmation\"", StringComparison.Ordinal))
                     {
                         findings.Add(new ReviewFinding(
                             PullRequestConstants.Severities.Blocking,

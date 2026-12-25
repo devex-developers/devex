@@ -28,7 +28,7 @@
 
   function targetUrlForSwitch(newCode) {
     const path = window.location.pathname;
-    if (/^\/simulations\/[^/]+\/board/i.test(path)) {
+    if (/^\/simulations\/(board\/?$|[^/]+\/board)/i.test(path)) {
       return `/simulations/${encodeURIComponent(newCode)}/board`;
     }
     if (/^\/simulations\/[^/]+\/workspace/i.test(path)) {
@@ -37,7 +37,7 @@
     if (/^\/dashboard\/team/i.test(path)) {
       return `/dashboard/team?scenario=${encodeURIComponent(newCode)}`;
     }
-    return `/dashboard?scenario=${encodeURIComponent(newCode)}`;
+    return `/simulations/${encodeURIComponent(newCode)}/board`;
   }
 
   function setMenuOpen(open) {

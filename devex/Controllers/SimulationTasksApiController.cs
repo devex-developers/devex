@@ -141,6 +141,14 @@ public sealed class SimulationTasksApiController : DevExApiControllerBase
         try
         {
             var result = await _taskService.ClaimTaskAsync(userId, scenarioIdOrCode, taskId, ct);
+            if (result.AutoResumed)
+            {
+                var teamUpdate = await _teamFeed.TryTriggerResumedForScenarioAsync(userId, scenarioIdOrCode, ct);
+                if (teamUpdate is not null)
+                {
+                    result = result with { TeamUpdate = teamUpdate };
+                }
+            }
             return Ok(result);
         }
         catch (TaskBoardNotFoundException ex)
@@ -181,6 +189,14 @@ public sealed class SimulationTasksApiController : DevExApiControllerBase
         try
         {
             var result = await _taskService.UnassignTaskAsync(userId, scenarioIdOrCode, taskId, ct);
+            if (result.AutoResumed)
+            {
+                var teamUpdate = await _teamFeed.TryTriggerResumedForScenarioAsync(userId, scenarioIdOrCode, ct);
+                if (teamUpdate is not null)
+                {
+                    result = result with { TeamUpdate = teamUpdate };
+                }
+            }
             return Ok(result);
         }
         catch (TaskBoardNotFoundException ex)

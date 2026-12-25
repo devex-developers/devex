@@ -22,14 +22,19 @@
   const modalTitle = document.getElementById('task-modal-title');
   const modalWorkspaceLink = document.getElementById('task-modal-workspace-link');
   const modalStatus = document.getElementById('task-modal-status');
+  const modalStatusBtns = modalStatus ? Array.from(modalStatus.querySelectorAll('[data-drawer-status]')) : [];
+  const modalReadonlyStatus = document.getElementById('task-modal-readonly-status');
+  const modalActionsRow = document.getElementById('task-modal-actions-row');
   const modalSubStatus = document.getElementById('task-modal-substatus');
   const modalBlockBtn = document.getElementById('task-modal-block-btn');
   const modalClaimBtn = document.getElementById('task-modal-claim-btn');
   const modalUnassignBtn = document.getElementById('task-modal-unassign-btn');
   const modalAssignee = document.getElementById('task-modal-assignee');
+  const modalAssigneeAvatar = document.getElementById('task-modal-assignee-avatar');
   const modalDue = document.getElementById('task-modal-due');
   const modalUpdated = document.getElementById('task-modal-updated');
   const modalDesc = document.getElementById('task-modal-desc');
+  const modalCriteriaSec = document.getElementById('task-modal-criteria-sec');
   const modalCriteria = document.getElementById('task-modal-criteria');
   const modalTimelineStatus = document.getElementById('task-modal-timeline-status');
   const modalHistory = document.getElementById('task-modal-history');
@@ -61,6 +66,19 @@
     pr_review: 'PR Review',
     team_message: 'Team'
   };
+  const ROLE_LABELS = {
+    learner: 'Learner',
+    tech_lead: 'Tech Lead',
+    qa_tester: 'QA Tester',
+    project_manager: 'Project Manager',
+    teammate: 'Teammate'
+  };
+
+  function formatActorRole(role) {
+    if (!role) return '';
+    const key = String(role).trim().toLowerCase();
+    return ROLE_LABELS[key] || role;
+  }
 
   let tasks = [];
   let progress = {
@@ -88,15 +106,6 @@
     }
   } catch {
     // Fallback to server-rendered DOM if JSON parsing fails.
-  }
-
-  try {
-    const savedView = sessionStorage.getItem(viewStorageKey);
-    if (savedView === 'queue' || savedView === 'board') {
-      activeView = savedView;
-    }
-  } catch {
-    // ignore
   }
 
   sortTasks();
@@ -241,6 +250,13 @@
     }).join('');
   }
 
+  function hideToast() {
+    if (!toastEl) return;
+    clearTimeout(toastTimer);
+    toastEl.classList.remove('is-show');
+    toastEl.hidden = true;
+  }
+
   function showToast(title, message, isError) {
     if (!toastEl) return;
     if (toastTitle) toastTitle.textContent = title;
@@ -251,10 +267,12 @@
     void toastEl.offsetWidth;
     toastEl.classList.add('is-show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      toastEl.classList.remove('is-show');
-      toastEl.hidden = true;
-    }, isError ? 4200 : 3000);
+    toastTimer = setTimeout(hideToast, isError ? 4200 : 3000);
+  }
+
+  if (toastEl) {
+    const closeBtn = toastEl.querySelector('[data-toast-close]');
+    if (closeBtn) closeBtn.addEventListener('click', hideToast);
   }
 
   function computeLocalCounts() {
@@ -324,6 +342,12 @@
     return playerInitials;
   }
 
+  function assigneeAvatarMod(task) {
+    if (task.ownerKind === 'teammate') return ' dx-jira-card-avatar--mate';
+    if (task.ownerKind === 'unassigned') return ' dx-jira-card-avatar--unassigned';
+    return '';
+  }
+
   function renderBoard() {
     if (!kanbanEl) return;
     const visible = getFilteredTasks();
@@ -339,15 +363,26 @@
       const cardsHtml = colTasks.map(task => {
         const movable = canMoveTask(task);
         const isMate = task.ownerKind === 'teammate';
-        const isUnassigned = task.ownerKind === 'unassigned';
         const savingCls = inFlightIds.has(task.id) ? ' is-saving' : '';
         const mateCls = isMate ? ' is-teammate' : '';
         const overdueCls = isOverdue(task) ? ' is-overdue' : '';
         const criteriaCount = Array.isArray(task.acceptanceCriteria) ? task.acceptanceCriteria.length : 0;
-        const criteriaLabel = criteriaCount === 1 ? '1 criterion' : `${criteriaCount} criteria`;
-        const ownerBadge = isMate
-          ? `<span class="dx-task-owner-pill is-mate">${escapeHtml(task.assigneeName || 'Teammate')}</span>`
+        const criteriaPill = criteriaCount > 0
+          ? `<span class="dx-task-ac-pill">${criteriaCount === 1 ? '1 criterion' : `${criteriaCount} criteria`}</span>`
           : '';
+        const firstName = isMate && task.assigneeName
+          ? String(task.assigneeName).trim().split(/\s+/)[0]
+          : 'Teammate';
+        const footRight = isMate
+          ? `<span class="dx-task-mate-assignee" title="Assigned to ${escapeHtml(assigneeLabel(task))} · Updates automatically with sprint events">
+               <span class="dx-jira-card-avatar dx-jira-card-avatar--mate" aria-hidden="true">${escapeHtml(assigneeAvatar(task))}</span>
+               <span class="dx-task-mate-name">${escapeHtml(firstName)}</span>
+             </span>`
+          : `<label class="dx-sr-only" for="status-select-${escapeHtml(task.id)}">Move ${escapeHtml(task.taskKey)} to status</label>
+             <select class="dx-task-select" id="status-select-${escapeHtml(task.id)}" data-status-select="${escapeHtml(task.id)}" aria-label="Update status for ${escapeHtml(task.title)}"${movable ? '' : ' disabled'}>
+               ${buildStatusOptions(task.status)}
+             </select>
+             <span class="dx-jira-card-avatar${assigneeAvatarMod(task)}" title="Assigned to ${escapeHtml(assigneeLabel(task))}" aria-hidden="true">${escapeHtml(assigneeAvatar(task))}</span>`;
 
         return `
           <article class="dx-task-card${savingCls}${mateCls}" draggable="${movable ? 'true' : 'false'}" data-task-id="${escapeHtml(task.id)}" data-task-status="${escapeHtml(task.status)}">
@@ -356,27 +391,16 @@
             </h3>
             <div class="dx-task-tags">
               ${subStatusHtml(task.subStatus)}
-              ${ownerBadge}
               <span class="dx-id dx-task-req-pill">${escapeHtml(task.requirementId)}</span>
-              <span class="dx-task-ac-pill">${criteriaLabel}</span>
+              ${criteriaPill}
               <span class="dx-task-due${overdueCls}" title="Deadline">Due ${escapeHtml(formatDateTime(task.dueAt))}</span>
             </div>
             <div class="dx-task-card-foot">
               <div class="dx-task-foot-left">
-                <span class="dx-jira-type-ico" aria-hidden="true" title="Task">
-                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-                    <rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="#1A55C8" />
-                    <path d="M4.8 8.2L7 10.4L11.4 5.8" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
-                  </svg>
-                </span>
                 <button type="button" class="dx-id dx-task-key-btn" data-open-task="${escapeHtml(task.id)}">${escapeHtml(task.taskKey)}</button>
               </div>
               <div class="dx-task-foot-right">
-                <label class="dx-sr-only" for="status-select-${escapeHtml(task.id)}">Move ${escapeHtml(task.taskKey)} to status</label>
-                <select class="dx-task-select" id="status-select-${escapeHtml(task.id)}" data-status-select="${escapeHtml(task.id)}" aria-label="Update status for ${escapeHtml(task.title)}"${movable ? '' : ' disabled'}>
-                  ${buildStatusOptions(task.status)}
-                </select>
-                <span class="dx-jira-card-avatar" title="Assigned to ${escapeHtml(assigneeLabel(task))}" aria-hidden="true">${escapeHtml(assigneeAvatar(task))}</span>
+                ${footRight}
               </div>
             </div>
           </article>`;
@@ -387,76 +411,40 @@
     });
   }
 
-  function renderQueue() {
-    if (!queueBodyEl) return;
-    const visible = getFilteredTasks();
-
-    if (queueEmptyEl) {
-      queueEmptyEl.hidden = visible.length > 0;
-    }
-
-    queueBodyEl.innerHTML = visible.map(task => {
-      const movable = canMoveTask(task);
-      const savingCls = inFlightIds.has(task.id) ? ' is-saving' : '';
-      const overdueCls = isOverdue(task) ? ' is-overdue' : '';
-      const stLabel = STATUS_LABELS[task.status] || task.status;
-
-      return `
-        <tr class="dx-queue-row${savingCls}" data-task-id="${escapeHtml(task.id)}">
-          <td class="dx-queue-key"><span class="dx-id">${escapeHtml(task.taskKey)}</span></td>
-          <td class="dx-queue-title">
-            <button type="button" class="dx-task-title-btn" data-open-task="${escapeHtml(task.id)}">${escapeHtml(task.title)}</button>
-          </td>
-          <td><span class="dx-id dx-task-req-pill">${escapeHtml(task.requirementId)}</span></td>
-          <td>
-            <div class="dx-queue-status-cell">
-              <span class="dx-queue-status-pill dx-queue-status-pill--${escapeHtml(task.status)}">${escapeHtml(stLabel)}</span>
-              ${subStatusHtml(task.subStatus)}
-            </div>
-          </td>
-          <td class="dx-queue-due${overdueCls}">${escapeHtml(formatDateTime(task.dueAt))}</td>
-          <td class="dx-queue-move">
-            <label class="dx-sr-only" for="queue-select-${escapeHtml(task.id)}">Move ${escapeHtml(task.taskKey)}</label>
-            <select class="dx-task-select" id="queue-select-${escapeHtml(task.id)}" data-status-select="${escapeHtml(task.id)}"${movable ? '' : ' disabled'}>
-              ${buildStatusOptions(task.status)}
-            </select>
-          </td>
-        </tr>`;
-    }).join('');
-  }
-
   function renderAll() {
     renderOwnerStrip();
     renderBoard();
   }
 
-  function setView(nextView) {
-    activeView = nextView === 'queue' ? 'queue' : 'board';
-    try {
-      sessionStorage.setItem(viewStorageKey, activeView);
-    } catch {
-      // ignore
-    }
-
-    if (kanbanEl) kanbanEl.hidden = activeView !== 'board';
-    if (queueBoardEl) queueBoardEl.hidden = activeView !== 'queue';
-
-    if (viewToggleEl) {
-      viewToggleEl.querySelectorAll('[data-board-view]').forEach(btn => {
-        const isCurrent = btn.dataset.boardView === activeView;
-        btn.classList.toggle('is-active', isCurrent);
-        btn.setAttribute('aria-pressed', String(isCurrent));
-      });
-    }
-  }
-
   function syncDrawerHeader(task) {
     if (!task) return;
-    if (modalStatus) {
-      modalStatus.value = task.status;
-      modalStatus.dataset.status = task.status;
-      modalStatus.disabled = !canMoveTask(task);
+    const isTeammate = task.ownerKind === 'teammate';
+    const editable = !isReadOnly && !isTeammate;
+    const movable = canMoveTask(task);
+
+    if (modalStatus) modalStatus.hidden = !editable;
+    if (modalReadonlyStatus) {
+      modalReadonlyStatus.hidden = editable;
+      if (!editable) {
+        const label = STATUS_LABELS[task.status] || task.status;
+        const caption = isTeammate
+          ? 'Updates automatically with sprint events'
+          : 'Completed simulation · Read-only';
+        modalReadonlyStatus.innerHTML = `
+          <span class="dx-drawer-readonly-pill">
+            <i class="dx-drawer-status-dot dx-drawer-status-dot--${escapeHtml(task.status)}" aria-hidden="true"></i>
+            <span>${escapeHtml(label)}</span>
+          </span>
+          <span class="dx-drawer-readonly-caption">${escapeHtml(caption)}</span>`;
+      }
     }
+
+    modalStatusBtns.forEach(btn => {
+      const isActive = btn.dataset.drawerStatus === task.status;
+      btn.classList.toggle('is-active', isActive);
+      btn.setAttribute('aria-checked', String(isActive));
+      btn.disabled = !movable;
+    });
 
     if (modalSubStatus) {
       const info = subStatusInfo(task.subStatus);
@@ -470,7 +458,7 @@
     }
 
     if (modalBlockBtn) {
-      const showBlocker = task.status === 'in_progress' && !isReadOnly && task.ownerKind !== 'teammate';
+      const showBlocker = task.status === 'in_progress' && editable;
       modalBlockBtn.hidden = !showBlocker;
       if (showBlocker) {
         const isChangesRequested = task.subStatus === 'changes_requested';
@@ -491,8 +479,18 @@
       modalUnassignBtn.disabled = inFlightIds.has(task.id);
     }
 
+    if (modalActionsRow) {
+      const hasVisibleChild = Array.from(modalActionsRow.children).some(el => !el.hidden);
+      modalActionsRow.hidden = !hasVisibleChild;
+    }
+
     if (modalAssignee) {
       modalAssignee.textContent = assigneeLabel(task);
+    }
+
+    if (modalAssigneeAvatar) {
+      modalAssigneeAvatar.textContent = assigneeAvatar(task);
+      modalAssigneeAvatar.className = `dx-jira-card-avatar dx-task-meta-avatar${assigneeAvatarMod(task)}`;
     }
 
     if (modalUpdated) {
@@ -544,7 +542,8 @@
       if (item.actorName) {
         const actor = document.createElement('span');
         actor.className = 'dx-history-actor';
-        actor.textContent = item.actorRole ? `${item.actorName} (${item.actorRole})` : item.actorName;
+        const roleLabel = formatActorRole(item.actorRole);
+        actor.textContent = roleLabel ? `${item.actorName} (${roleLabel})` : item.actorName;
         left.appendChild(actor);
       }
 
@@ -630,7 +629,11 @@
 
     if (modalCriteria) {
       modalCriteria.innerHTML = '';
-      (task.acceptanceCriteria || []).forEach(ac => {
+      const criteria = Array.isArray(task.acceptanceCriteria) ? task.acceptanceCriteria : [];
+      if (modalCriteriaSec) {
+        modalCriteriaSec.hidden = criteria.length === 0;
+      }
+      criteria.forEach(ac => {
         const li = document.createElement('li');
         li.textContent = ac;
         modalCriteria.appendChild(li);
@@ -642,7 +645,11 @@
 
     drawer.hidden = false;
     drawer.setAttribute('aria-hidden', 'false');
-    if (backdrop) backdrop.hidden = false;
+    if (backdrop) {
+      backdrop.hidden = false;
+      requestAnimationFrame(() => backdrop.classList.add('is-open'));
+    }
+    requestAnimationFrame(() => drawer.classList.add('is-open'));
     document.body.classList.add('is-drawer-open');
     syncTaskQueryParam(task.taskKey);
 
@@ -653,12 +660,18 @@
     if (!drawer) return;
     openTaskId = null;
     timelineSeq += 1;
-    drawer.hidden = true;
+    drawer.classList.remove('is-open');
     drawer.setAttribute('aria-hidden', 'true');
-    if (backdrop) backdrop.hidden = true;
+    if (backdrop) backdrop.classList.remove('is-open');
     if (modalTimelineStatus) modalTimelineStatus.hidden = true;
     document.body.classList.remove('is-drawer-open');
     syncTaskQueryParam(null);
+    setTimeout(() => {
+      if (!openTaskId) {
+        drawer.hidden = true;
+        if (backdrop) backdrop.hidden = true;
+      }
+    }, 220);
   }
 
   async function updateTaskStatus(taskId, nextStatus, extra) {
@@ -767,6 +780,17 @@
       }
       upsertTask(res.data.task);
       updateProgressUi(res.data.progress || computeLocalCounts());
+
+      if (res.data.autoResumed) {
+        if (enrollmentPillEl) {
+          enrollmentPillEl.textContent = 'Active';
+          enrollmentPillEl.className = 'dx-board-status-pill dx-board-status-pill--active';
+        }
+        if (res.data.teamUpdate && window.dx && typeof window.dx.incrementNavUnreadCount === 'function') {
+          window.dx.incrementNavUnreadCount(res.data.teamUpdate.count || 1);
+        }
+      }
+
       renderAll();
       if (openTaskId === taskId) {
         syncDrawerHeader(res.data.task);
@@ -782,13 +806,6 @@
   }
 
   function handleContainerClick(e) {
-    const claimBtn = e.target.closest('[data-claim-task]');
-    if (claimBtn) {
-      e.stopPropagation();
-      void callOwnershipAction(claimBtn.dataset.claimTask, 'claim');
-      return;
-    }
-
     const openBtn = e.target.closest('[data-open-task]');
     if (openBtn) {
       openDrawer(openBtn.dataset.openTask);
@@ -887,8 +904,10 @@
   }
 
   if (modalStatus) {
-    modalStatus.addEventListener('change', () => {
-      if (openTaskId) void updateTaskStatus(openTaskId, modalStatus.value);
+    modalStatus.addEventListener('click', e => {
+      const btn = e.target.closest('[data-drawer-status]');
+      if (!btn || btn.disabled || !openTaskId) return;
+      void updateTaskStatus(openTaskId, btn.dataset.drawerStatus);
     });
   }
 

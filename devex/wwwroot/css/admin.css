@@ -499,6 +499,64 @@
   line-height: 1.45;
 }
 
+.dx-panel > .dx-adm-banner {
+  margin-bottom: 14px;
+}
+
+#adm-global-ok,
+#adm-global-err {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 0;
+  max-width: min(400px, calc(100vw - 32px));
+  padding: 12px 14px 12px 16px;
+  border-radius: 12px;
+  font-weight: 600;
+  box-shadow: 0 14px 34px rgba(11, 18, 32, 0.16);
+}
+
+#adm-global-ok[hidden],
+#adm-global-err[hidden] {
+  display: none !important;
+}
+
+.dx-adm-toast-close {
+  width: 22px;
+  height: 22px;
+  margin-right: -4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: currentColor;
+  opacity: 0.68;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: opacity 0.14s ease, background 0.14s ease;
+}
+
+.dx-adm-toast-close:hover {
+  opacity: 1;
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.dx-adm-toast-close:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+  opacity: 1;
+}
+
 .dx-adm-banner--err {
   background: #FCEAE8;
   border: 1px solid #F3C3BE;

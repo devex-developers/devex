@@ -116,9 +116,13 @@ public sealed class DashboardController : Controller
             return Redirect($"/auth/sign-in?returnUrl={returnUrl}");
         }
 
+        var effectiveScenario = !string.IsNullOrWhiteSpace(scenario)
+            ? scenario
+            : Request.Cookies[ScenarioContextService.CookieName];
+
         var hub = await _teamFeed.GetDashboardHubAsync(
             userId,
-            scenario,
+            effectiveScenario,
             personaFilter: null,
             unreadOnly: false,
             ct);

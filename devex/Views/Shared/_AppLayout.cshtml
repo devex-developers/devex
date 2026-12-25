@@ -17,7 +17,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="@csrfToken" />
     <title>@ViewData["Title"] - DevEx</title>
-    <link rel="icon" type="image/png" href="~/images/devex-logo.png" asp-append-version="true" />
+    <link rel="icon" type="image/png" href="~/images/devex-favicon.png" asp-append-version="true" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
@@ -42,7 +42,14 @@
             <div class="dx-side-top">
                 <div class="dx-side-head">
                     <a class="dx-logo dx-side-logo" asp-controller="Home" asp-action="Index" title="DevEx Home">
-                        <span class="dx-mark"><img src="~/images/devex-logo.png" alt="DevEx" asp-append-version="true" /></span><span class="dx-logo-text">DevEx</span>
+                        <span class="dx-mark"><img src="~/images/devex-logo.png" alt="DevEx" asp-append-version="true" /></span>
+                        <span class="dx-logo-text dx-side-brand">
+                            <span class="dx-side-brand-name">DevEx</span>
+                            @if (!isLearner)
+                            {
+                                <span class="dx-side-role-sub">@(isAdmin ? "Admin Console" : "Content Studio")</span>
+                            }
+                        </span>
                     </a>
                     <button type="button" class="dx-side-toggle" id="dx-side-toggle" title="Collapse sidebar (Ctrl/Cmd + B)" aria-label="Toggle sidebar" aria-expanded="true">
                         <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -50,14 +57,6 @@
                         </svg>
                     </button>
                 </div>
-                @if (!isLearner)
-                {
-                    <div class="dx-nav-text" style="padding:0 12px 10px">
-                        <span class="dx-id" style="display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:999px;background:#E6EEFF;color:#143F9A;">
-                            @(isAdmin ? "Admin Console" : "Content Studio")
-                        </span>
-                    </div>
-                }
                 @if (isLearner)
                 {
                     <partial name="_ScenarioTopBar" />

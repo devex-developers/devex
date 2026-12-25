@@ -188,7 +188,13 @@ public sealed class SimulationsController : Controller
         TaskBoardResponse? board = null;
         if (enrolledBoards.Count > 0)
         {
-            board = await _taskService.GetBoardAsync(userId, enrolledBoards[0].ScenarioCode, ct);
+            var preferredCode = Request.Cookies[ScenarioContextService.CookieName];
+            var selectedBoard = !string.IsNullOrWhiteSpace(preferredCode)
+                ? enrolledBoards.FirstOrDefault(b =>
+                    string.Equals(b.ScenarioCode, preferredCode.Trim(), StringComparison.OrdinalIgnoreCase))
+                : null;
+            var targetCode = (selectedBoard ?? enrolledBoards[0]).ScenarioCode;
+            board = await _taskService.GetBoardAsync(userId, targetCode, ct);
         }
 
         var roleLabel = auth.Profile.Role switch

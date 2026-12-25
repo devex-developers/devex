@@ -33,7 +33,12 @@
 
     var hubOverview = Model.Hub.Overview;
 
-    var primaryActive = inProgress.FirstOrDefault();
+    var preferredScenarioCode = Context.Request.Cookies[devex.Services.ScenarioContextService.CookieName];
+    var primaryActive = (!string.IsNullOrWhiteSpace(preferredScenarioCode)
+        ? inProgress.FirstOrDefault(s =>
+            string.Equals(s.ScenarioCode, preferredScenarioCode.Trim(), StringComparison.OrdinalIgnoreCase))
+        : null)
+        ?? inProgress.FirstOrDefault();
     var primaryCtaUrl = primaryActive is not null
         ? $"/simulations/{Uri.EscapeDataString(primaryActive.ScenarioCode)}/workspace"
         : "/simulations";

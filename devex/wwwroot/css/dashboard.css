@@ -185,6 +185,12 @@
   margin-bottom: 0;
 }
 
+.dx-team-hero .dx-dash-feed-ticket {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #FFFFFF;
+}
+
 .dx-team-hero .dx-team-header-squad {
   color: rgba(255, 255, 255, 0.78);
 }
@@ -193,6 +199,28 @@
   background: rgba(255, 255, 255, 0.16);
   color: #FFFFFF;
   border: 1px solid rgba(255, 255, 255, 0.24);
+}
+
+.dx-team-hero .dx-dash-btn-primary {
+  background: #FFFFFF;
+  border: 1px solid #FFFFFF;
+  color: var(--ink) !important;
+}
+
+.dx-team-hero .dx-dash-btn-primary:hover {
+  background: #EEF3FF;
+  border-color: #EEF3FF;
+}
+
+.dx-team-hero .dx-dash-btn-sub {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #FFFFFF !important;
+}
+
+.dx-team-hero .dx-dash-btn-sub:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.36);
 }
 
 .dx-team-header {
@@ -262,9 +290,61 @@
   display: grid;
   grid-template-columns: 268px minmax(0, 1fr) 256px;
   gap: 14px;
-  height: calc(100vh - 178px);
-  min-height: 480px;
+  flex: 1;
+  min-height: 0;
   align-items: stretch;
+}
+
+@media (min-width: 821px) {
+  .dx-app:has(.dx-team-grid) {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .dx-app:has(.dx-team-grid) > .dx-main {
+    height: 100%;
+    overflow: hidden;
+    padding: 16px 28px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .dx-team-page:has(.dx-team-grid) {
+    flex: 1;
+    min-height: 0;
+    gap: 12px;
+  }
+
+  .dx-team-page:has(.dx-team-grid) .dx-team-hero {
+    flex-shrink: 0;
+    border-radius: 18px;
+  }
+
+  .dx-team-page:has(.dx-team-grid) .dx-team-hero .dx-pixel-strip {
+    height: 10px;
+  }
+
+  .dx-team-page:has(.dx-team-grid) .dx-team-hero .dx-quest-hero-inner {
+    padding: 12px 22px 15px;
+    gap: 14px;
+  }
+
+  .dx-team-page:has(.dx-team-grid) .dx-team-hero .dx-h1 {
+    font-size: 22px;
+    line-height: 1.2;
+  }
+
+  .dx-team-page:has(.dx-team-grid) .dx-team-hero .dx-quest-sub {
+    margin-top: 2px;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+
+  .dx-team-card .dx-dash-composer {
+    flex-shrink: 0;
+    padding: 12px 16px 14px;
+  }
 }
 
 .dx-team-grid.is-info-collapsed {

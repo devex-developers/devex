@@ -518,7 +518,11 @@ public sealed class SimulationTaskService
                 .AsNoTracking()
                 .AnyAsync(t => t.EnrollmentId == enrollment.Id, ct);
 
-            if (!hasTasks)
+            var hasTeammateTasks = hasTasks && await _db.SimulationTasks
+                .AsNoTracking()
+                .AnyAsync(t => t.EnrollmentId == enrollment.Id && t.OwnerKind == SimulationTaskOwnerKind.Teammate, ct);
+
+            if (!hasTasks || !hasTeammateTasks)
             {
                 await EnsureTasksAssignedAsync(userId, enrollment, scenario, resetExisting: false, ct);
             }
@@ -710,6 +714,13 @@ public sealed class SimulationTaskService
             .FirstOrDefaultAsync(e => e.UserId == userId && e.ScenarioId == scenario.Id, ct)
             ?? throw new TaskBoardNotFoundException("You are not enrolled in this scenario.");
 
+        if (enrollment.Status == EnrollmentStatus.Dropped)
+        {
+            throw new TaskBoardConflictException(
+                "Cannot update tasks for a dropped simulation.",
+                "enrollment_dropped");
+        }
+
         if (enrollment.Status == EnrollmentStatus.Completed)
         {
             throw new TaskBoardConflictException(
@@ -732,7 +743,18 @@ public sealed class SimulationTaskService
         }
 
         var now = DateTimeOffset.UtcNow;
-        if (task.OwnerKind != SimulationTaskOwnerKind.Learner)
+        var autoResumed = false;
+        if (enrollment.Status == EnrollmentStatus.Paused)
+        {
+            enrollment.Status = EnrollmentStatus.Active;
+            enrollment.ResumedAt = now;
+            enrollment.PausedAt = null;
+            enrollment.UpdatedAt = now;
+            autoResumed = true;
+        }
+
+        var ownerChanged = task.OwnerKind != SimulationTaskOwnerKind.Learner;
+        if (ownerChanged)
         {
             task.OwnerKind = SimulationTaskOwnerKind.Learner;
             task.IsLearnerEligible = true;
@@ -755,10 +777,14 @@ public sealed class SimulationTaskService
             };
             ValidateHistory(entry);
             _db.TaskStatusHistory.Add(entry);
+        }
+
+        if (ownerChanged || autoResumed)
+        {
             await _db.SaveChangesAsync(ct);
         }
 
-        return await BuildTaskUpdateResponseAsync(enrollment.Id, task, $"{task.TaskKey} assigned to you.", false, ct);
+        return await BuildTaskUpdateResponseAsync(enrollment.Id, task, $"{task.TaskKey} assigned to you.", autoResumed, ct);
     }
 
     public async Task<TaskStatusUpdateResponse> UnassignTaskAsync(
@@ -773,6 +799,13 @@ public sealed class SimulationTaskService
         var enrollment = await _db.SimulationEnrollments
             .FirstOrDefaultAsync(e => e.UserId == userId && e.ScenarioId == scenario.Id, ct)
             ?? throw new TaskBoardNotFoundException("You are not enrolled in this scenario.");
+
+        if (enrollment.Status == EnrollmentStatus.Dropped)
+        {
+            throw new TaskBoardConflictException(
+                "Cannot update tasks for a dropped simulation.",
+                "enrollment_dropped");
+        }
 
         if (enrollment.Status == EnrollmentStatus.Completed)
         {
@@ -806,7 +839,18 @@ public sealed class SimulationTaskService
         }
 
         var now = DateTimeOffset.UtcNow;
-        if (task.OwnerKind != SimulationTaskOwnerKind.Unassigned)
+        var autoResumed = false;
+        if (enrollment.Status == EnrollmentStatus.Paused)
+        {
+            enrollment.Status = EnrollmentStatus.Active;
+            enrollment.ResumedAt = now;
+            enrollment.PausedAt = null;
+            enrollment.UpdatedAt = now;
+            autoResumed = true;
+        }
+
+        var ownerChanged = task.OwnerKind != SimulationTaskOwnerKind.Unassigned;
+        if (ownerChanged)
         {
             task.OwnerKind = SimulationTaskOwnerKind.Unassigned;
             task.IsLearnerEligible = true;
@@ -828,10 +872,14 @@ public sealed class SimulationTaskService
             };
             ValidateHistory(entry);
             _db.TaskStatusHistory.Add(entry);
+        }
+
+        if (ownerChanged || autoResumed)
+        {
             await _db.SaveChangesAsync(ct);
         }
 
-        return await BuildTaskUpdateResponseAsync(enrollment.Id, task, $"{task.TaskKey} unassigned.", false, ct);
+        return await BuildTaskUpdateResponseAsync(enrollment.Id, task, $"{task.TaskKey} unassigned.", autoResumed, ct);
     }
 
     private async Task<TaskStatusUpdateResponse> BuildTaskUpdateResponseAsync(
@@ -922,7 +970,7 @@ public sealed class SimulationTaskService
                 ToStatus = targetStatus,
                 ChangeSource = TaskChangeSource.TeamScript,
                 ActorName = task.AssigneeName,
-                ActorRole = task.AssigneeTitle,
+                ActorRole = task.AssigneePersonaId,
                 ChangedAt = now,
                 Note = note
             });
@@ -1377,6 +1425,28 @@ public sealed class SimulationTaskService
                 [SimulationTaskStatus.InProgress]);
         }
 
+        if (requestedSubStatus == SimulationTaskSubStatus.ChangesRequested
+            && task.SubStatus != SimulationTaskSubStatus.ChangesRequested)
+        {
+            throw new TaskBoardConflictException(
+                "Changes Requested is set automatically by pull request reviews.",
+                "changes_requested_pr_only",
+                fromStatus,
+                task.SubStatus,
+                []);
+        }
+
+        if (task.SubStatus == SimulationTaskSubStatus.ChangesRequested
+            && fromStatus != toStatus)
+        {
+            throw new TaskBoardConflictException(
+                "Push an updated revision or PR to clear Changes Requested.",
+                "changes_requested_requires_resubmission",
+                fromStatus,
+                task.SubStatus,
+                []);
+        }
+
         if (fromStatus == SimulationTaskStatus.InProgress && toStatus == SimulationTaskStatus.InReview)
         {
             if (!hasWorkspaceWork)
@@ -1415,7 +1485,7 @@ public sealed class SimulationTaskService
                 "changes_requested_requires_resubmission",
                 fromStatus,
                 task.SubStatus,
-                [SimulationTaskStatus.Todo, SimulationTaskStatus.InReview]);
+                []);
         }
 
         return nextSubStatus;

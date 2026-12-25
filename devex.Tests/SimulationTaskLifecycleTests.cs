@@ -473,6 +473,144 @@ public sealed class SimulationTaskLifecycleTests
         await SimulationTaskService.AdvanceTeammateTicketsForStageAsync(_db, _enrollment.Id, "pr_merged");
         Assert.That(lead.Status, Is.EqualTo(SimulationTaskStatus.Done));
         Assert.That(qa.Status, Is.EqualTo(SimulationTaskStatus.Done));
+
+        var leadHistory = await _db.TaskStatusHistory
+            .Where(h => h.TaskId == lead.Id)
+            .ToListAsync();
+        Assert.That(leadHistory.All(h => h.ActorRole == TeamFeedConstants.PersonaRoles.TechLead), Is.True);
+    }
+
+    [Test]
+    public async Task ClaimAndUnassign_RejectDroppedEnrollment_AndAutoResumePausedEnrollment()
+    {
+        await _taskService.EnsureTasksAssignedAsync(_userId, _enrollment, _scenario);
+        var fr2 = await _db.SimulationTasks.SingleAsync(t => t.RequirementId == "FR-02");
+
+        _enrollment.Status = EnrollmentStatus.Dropped;
+        await _db.SaveChangesAsync();
+
+        var claimDropped = Assert.ThrowsAsync<TaskBoardConflictException>(async () =>
+            await _taskService.ClaimTaskAsync(_userId, _scenario.Code, fr2.Id));
+        Assert.That(claimDropped!.ReasonCode, Is.EqualTo("enrollment_dropped"));
+
+        var unassignDropped = Assert.ThrowsAsync<TaskBoardConflictException>(async () =>
+            await _taskService.UnassignTaskAsync(_userId, _scenario.Code, fr2.Id));
+        Assert.That(unassignDropped!.ReasonCode, Is.EqualTo("enrollment_dropped"));
+
+        _enrollment.Status = EnrollmentStatus.Paused;
+        _enrollment.PausedAt = DateTimeOffset.UtcNow.AddMinutes(-5);
+        await _db.SaveChangesAsync();
+
+        var claimResumed = await _taskService.ClaimTaskAsync(_userId, _scenario.Code, fr2.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(claimResumed.AutoResumed, Is.True);
+            Assert.That(_enrollment.Status, Is.EqualTo(EnrollmentStatus.Active));
+            Assert.That(claimResumed.Task.OwnerKind, Is.EqualTo(SimulationTaskOwnerKind.Learner));
+        });
+
+        _enrollment.Status = EnrollmentStatus.Paused;
+        _enrollment.PausedAt = DateTimeOffset.UtcNow.AddMinutes(-2);
+        await _db.SaveChangesAsync();
+
+        var unassignResumed = await _taskService.UnassignTaskAsync(_userId, _scenario.Code, fr2.Id);
+        Assert.Multiple(() =>
+        {
+            Assert.That(unassignResumed.AutoResumed, Is.True);
+            Assert.That(_enrollment.Status, Is.EqualTo(EnrollmentStatus.Active));
+            Assert.That(unassignResumed.Task.OwnerKind, Is.EqualTo(SimulationTaskOwnerKind.Unassigned));
+        });
+    }
+
+    [Test]
+    public async Task UpdateStatus_PreventsChangesRequestedBypassAndManualSetting()
+    {
+        await _taskService.EnsureTasksAssignedAsync(_userId, _enrollment, _scenario);
+        var fr1 = await _db.SimulationTasks.SingleAsync(t => t.RequirementId == "FR-01");
+
+        var manualSetEx = Assert.ThrowsAsync<TaskBoardConflictException>(async () =>
+            await _taskService.UpdateStatusAsync(
+                _userId,
+                _scenario.Code,
+                fr1.Id,
+                SimulationTaskStatus.InProgress,
+                null,
+                subStatus: SimulationTaskSubStatus.ChangesRequested));
+        Assert.That(manualSetEx!.ReasonCode, Is.EqualTo("changes_requested_pr_only"));
+
+        await _draftService.SaveDraftAsync(
+            _userId,
+            _scenario.Code,
+            new SaveWorkspaceDraftRequest([new WorkspaceDraftFileInput("Services/PayrollCalculator.cs", "// v1")], "csharp", fr1.Id));
+
+        _testRunner.NextResult = CreateTestResult(1, 3);
+        await _prService.OpenOrPushAsync(
+            _userId,
+            "Alex Dev",
+            _scenario.Code,
+            new OpenOrUpdatePullRequestRequest(null, "First try", null, [new CodeFileInput("Services/PayrollCalculator.cs", "// fail")]));
+
+        var toTodoEx = Assert.ThrowsAsync<TaskBoardConflictException>(async () =>
+            await _taskService.UpdateStatusAsync(_userId, _scenario.Code, fr1.Id, SimulationTaskStatus.Todo, null));
+        Assert.That(toTodoEx!.ReasonCode, Is.EqualTo("changes_requested_requires_resubmission"));
+
+        var toReviewEx = Assert.ThrowsAsync<TaskBoardConflictException>(async () =>
+            await _taskService.UpdateStatusAsync(_userId, _scenario.Code, fr1.Id, SimulationTaskStatus.InReview, null));
+        Assert.That(toReviewEx!.ReasonCode, Is.EqualTo("changes_requested_requires_resubmission"));
+    }
+
+    [Test]
+    public async Task GetBoardAsync_BackfillsCompanionTeammateTicketsForLegacyEnrollments()
+    {
+        var now = DateTimeOffset.UtcNow;
+        _db.SimulationTasks.Add(new SimulationTaskEntity
+        {
+            Id = Guid.NewGuid(),
+            EnrollmentId = _enrollment.Id,
+            UserId = _userId,
+            ScenarioId = _scenario.Id,
+            RequirementId = "FR-01",
+            TaskKey = "TALA-104-1",
+            Title = "Regular & Overtime",
+            Description = "Existing legacy task",
+            Status = SimulationTaskStatus.InProgress,
+            OwnerKind = SimulationTaskOwnerKind.Learner,
+            IsLearnerEligible = true,
+            SortOrder = 1,
+            DueAt = now.AddHours(1),
+            AssignedAt = now,
+            StatusChangedAt = now,
+            CreatedAt = now,
+            UpdatedAt = now
+        });
+        await _db.SaveChangesAsync();
+
+        var board = await _taskService.GetBoardAsync(_userId, _scenario.Code);
+        Assert.That(board, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(board!.Tasks.Count(t => t.OwnerKind == SimulationTaskOwnerKind.Teammate), Is.EqualTo(2));
+            Assert.That(board.Tasks.Count(t => t.RequirementId == "FR-01"), Is.EqualTo(1));
+            Assert.That(board.Tasks.Single(t => t.RequirementId == "FR-01").Status, Is.EqualTo(SimulationTaskStatus.InProgress));
+        });
+    }
+
+    [Test]
+    public async Task ScenarioContextService_ExcludesPausedEnrollmentsConsistently()
+    {
+        var contextService = new ScenarioContextService(_db);
+        _enrollment.Status = EnrollmentStatus.Paused;
+        await _db.SaveChangesAsync();
+
+        var ctx = await contextService.GetContextAsync(_userId, _scenario.Code);
+        var resolved = await contextService.ResolveEnrolledAsync(_userId, _scenario.Code);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ctx.Ongoing, Is.Empty);
+            Assert.That(ctx.SelectedScenarioCode, Is.Null);
+            Assert.That(resolved, Is.Null);
+        });
     }
 
     private static TestRunResponse CreateTestResult(int passed, int total)

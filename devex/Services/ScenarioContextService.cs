@@ -95,7 +95,7 @@ public sealed class ScenarioContextService
         var match = await _db.SimulationEnrollments
             .AsNoTracking()
             .Where(e => e.UserId == userId
-                        && e.Status != EnrollmentStatus.Dropped
+                        && (e.Status == EnrollmentStatus.Active || e.Status == EnrollmentStatus.Completed)
                         && e.Scenario != null
                         && e.Scenario.IsPublished
                         && e.Scenario.Code.ToUpper() == normalized)
@@ -127,7 +127,7 @@ public sealed class ScenarioContextService
         {
             HttpOnly = false,
             SameSite = SameSiteMode.Lax,
-            Secure = false,
+            Secure = response.HttpContext.Request.IsHttps,
             Path = "/",
             MaxAge = TimeSpan.FromDays(30)
         });
