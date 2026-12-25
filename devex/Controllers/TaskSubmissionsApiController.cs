@@ -107,6 +107,10 @@ public sealed class TaskSubmissionsApiController : DevExApiControllerBase
         {
             return BadRequest(new { error = ex.Message });
         }
+        catch (SubmissionConflictException ex)
+        {
+            return Conflict(new { error = ex.Message, reasonCode = ex.ReasonCode });
+        }
         catch (InvalidCodeSubmissionException ex)
         {
             return BadRequest(new { error = ex.Message });
@@ -151,6 +155,10 @@ public sealed class TaskSubmissionsApiController : DevExApiControllerBase
         catch (SubmissionValidationException ex)
         {
             return BadRequest(new { error = ex.Message });
+        }
+        catch (SubmissionConflictException ex)
+        {
+            return Conflict(new { error = ex.Message, reasonCode = ex.ReasonCode });
         }
         catch (Exception ex)
         {

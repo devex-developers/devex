@@ -190,14 +190,22 @@
                         <h2 class="dx-ws-spec-label">Requirements</h2>
                         <span class="dx-num dx-ws-spec-count">@spec.Requirements.Count</span>
                     </div>
+                    @if (!Model.IsPreviewMode && Model.TaskProgress is not null && spec.Requirements.Count > 0)
+                    {
+                        <p class="dx-ws-spec-hint">
+                            Click a requirement to set your active ticket. Saving code automatically moves it to In Progress.
+                        </p>
+                    }
                     @if (spec.Requirements.Count > 0)
                     {
                         <div class="dx-ws-req-list">
                             @foreach (var req in spec.Requirements)
                             {
-                                <article class="dx-ws-req-card dx-ws-req-row">
+                                <article class="dx-ws-req-card dx-ws-req-row" data-req-id="@req.Id">
                                     <div class="dx-ws-req-head">
-                                        <span class="dx-id dx-ws-req-id">@req.Id</span>
+                                        <div class="dx-ws-req-top">
+                                            <span class="dx-id dx-ws-req-id">@req.Id</span>
+                                        </div>
                                         <h3 class="dx-ws-req-title">@req.Title</h3>
                                     </div>
                                     @if (!string.IsNullOrWhiteSpace(req.Description))
@@ -555,6 +563,11 @@
 
         <div class="dx-ws-team-composer" id="ws-team-composer" hidden>
             <form id="ws-team-form" class="dx-ws-team-composer-box" novalidate>
+                <div class="dx-quick-chips" role="group" aria-label="Quick updates">
+                    <button type="button" class="dx-quick-chip" data-ws-quick-badge="on_track" data-ws-quick-text="Working on the current ticket now.">Working on this ticket</button>
+                    <button type="button" class="dx-quick-chip" data-ws-quick-badge="blocked" data-ws-quick-text="Stuck on a requirement or edge case. Could I get a quick hint?">Need a quick hint</button>
+                    <button type="button" class="dx-quick-chip" data-ws-quick-badge="ready_for_review" data-ws-quick-text="Finished my changes and ready for review.">Ready for review</button>
+                </div>
                 <textarea
                     id="ws-team-summary"
                     class="dx-ws-team-input"
@@ -604,6 +617,19 @@
 
         <div class="dx-ws-pr-pane" id="ws-pane-pr">
             <div class="dx-ws-pr-error" id="ws-pr-error" role="alert" hidden></div>
+
+            <div class="dx-ws-pr-reviewing" id="ws-pr-reviewing" role="status" aria-live="polite" hidden>
+                <div class="dx-ws-pr-reviewing-head">
+                    <span class="dx-ws-pr-reviewing-dot" aria-hidden="true"></span>
+                    <strong class="dx-ws-pr-reviewing-title" id="ws-pr-reviewing-title">In Review</strong>
+                </div>
+                <p class="dx-ws-pr-reviewing-sub" id="ws-pr-reviewing-sub">Running CI checks and unit tests...</p>
+                <div class="dx-ws-pr-reviewing-steps">
+                    <span class="dx-ws-pr-reviewing-step is-active" id="ws-pr-step-ci">CI checks</span>
+                    <span class="dx-ws-pr-reviewing-sep" aria-hidden="true">→</span>
+                    <span class="dx-ws-pr-reviewing-step" id="ws-pr-step-review">Tech Lead review</span>
+                </div>
+            </div>
 
             <div class="dx-ws-pr-loading" id="ws-pr-loading" hidden aria-live="polite">
                 <div class="dx-ws-pr-skel dx-ws-pr-skel--title"></div>
@@ -729,41 +755,67 @@
                         </svg>
                         <span>All Tasks</span>
                     </button>
-                    <span class="dx-id dx-ws-board-detail-key" id="ws-board-detail-key"></span>
+                    <div class="dx-ws-board-detail-crumb">
+                        <span class="dx-id dx-ws-board-detail-key" id="ws-board-detail-key"></span>
+                        <span class="dx-id dx-ws-task-req" id="ws-board-detail-req"></span>
+                    </div>
                 </div>
 
                 <div class="dx-ws-board-detail-content">
-                    <h3 class="dx-ws-board-detail-title" id="ws-board-detail-title"></h3>
+                    <div class="dx-ws-board-detail-head-block">
+                        <h3 class="dx-ws-board-detail-title" id="ws-board-detail-title"></h3>
+                        <span class="dx-ws-task-subpill" id="ws-board-detail-substatus" hidden></span>
+                    </div>
 
-                    <div class="dx-ws-board-detail-pills" id="ws-board-detail-pills"></div>
+                    <dl class="dx-ws-board-detail-meta" id="ws-board-detail-meta"></dl>
 
                     <div class="dx-ws-board-detail-sec">
-                        <h4 class="dx-ws-board-detail-label">Status</h4>
-                        <div class="dx-ws-board-status-bar" id="ws-board-detail-status-bar" role="radiogroup" aria-label="Task status">
-                            <button type="button" class="dx-ws-board-status-step" role="radio" aria-checked="false" data-ws-detail-status="todo">
-                                <span class="dx-ws-status-ring dx-ws-status-ring--todo" aria-hidden="true"></span>
-                                <span>To Do</span>
-                            </button>
-                            <button type="button" class="dx-ws-board-status-step" role="radio" aria-checked="false" data-ws-detail-status="in_progress">
-                                <span class="dx-ws-status-ring dx-ws-status-ring--in-progress" aria-hidden="true"></span>
-                                <span>Progress</span>
-                            </button>
-                            <button type="button" class="dx-ws-board-status-step" role="radio" aria-checked="false" data-ws-detail-status="in_review">
-                                <span class="dx-ws-status-ring dx-ws-status-ring--in-review" aria-hidden="true"></span>
-                                <span>Review</span>
-                            </button>
-                            <button type="button" class="dx-ws-board-status-step" role="radio" aria-checked="false" data-ws-detail-status="done">
-                                <span class="dx-ws-status-ring dx-ws-status-ring--done" aria-hidden="true"></span>
-                                <span>Done</span>
-                            </button>
+                        <div class="dx-ws-board-sec-head">
+                            <h4 class="dx-ws-board-detail-label">Status</h4>
+                            <button type="button" class="dx-ws-board-note-toggle" id="ws-board-note-toggle" aria-expanded="false">+ Add note</button>
                         </div>
-                        <input
-                            type="text"
-                            id="ws-board-detail-note"
-                            class="dx-ws-board-note-input"
-                            maxlength="280"
-                            placeholder="Optional note for your next status change..."
-                            aria-label="Optional status transition note" />
+
+                        <div id="ws-board-detail-status-controls">
+                            <div class="dx-ws-board-status-bar" id="ws-board-detail-status-bar" role="radiogroup" aria-label="Task status">
+                                <button type="button" class="dx-ws-board-status-step" role="radio" aria-checked="false" data-ws-detail-status="todo">
+                                    <svg class="dx-ws-status-svg dx-ws-status-svg--todo" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                        <circle cx="8" cy="8" r="5.75" stroke="currentColor" stroke-width="1.6" />
+                                    </svg>
+                                    <span>To Do</span>
+                                </button>
+                                <button type="button" class="dx-ws-board-status-step" role="radio" aria-checked="false" data-ws-detail-status="in_progress">
+                                    <svg class="dx-ws-status-svg dx-ws-status-svg--in-progress" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                        <circle cx="8" cy="8" r="5.75" stroke="currentColor" stroke-width="1.6" />
+                                        <path d="M8 2.25A5.75 5.75 0 0 1 8 13.75Z" fill="currentColor" />
+                                    </svg>
+                                    <span>Progress</span>
+                                </button>
+                                <button type="button" class="dx-ws-board-status-step" role="radio" aria-checked="false" data-ws-detail-status="in_review">
+                                    <svg class="dx-ws-status-svg dx-ws-status-svg--in-review" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                        <circle cx="8" cy="8" r="5.75" stroke="currentColor" stroke-width="1.6" />
+                                        <circle cx="8" cy="8" r="2.6" fill="currentColor" />
+                                    </svg>
+                                    <span>Review</span>
+                                </button>
+                                <button type="button" class="dx-ws-board-status-step" role="radio" aria-checked="false" data-ws-detail-status="done">
+                                    <svg class="dx-ws-status-svg dx-ws-status-svg--done" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                        <circle cx="8" cy="8" r="6.5" fill="currentColor" />
+                                        <path d="M5.2 8.2L7.1 10.1L11 6" stroke="var(--bd-check-fg)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+                                    </svg>
+                                    <span>Done</span>
+                                </button>
+                            </div>
+                            <input
+                                type="text"
+                                id="ws-board-detail-note"
+                                class="dx-ws-board-note-input"
+                                maxlength="280"
+                                placeholder="Optional note for your next status change..."
+                                aria-label="Optional status transition note"
+                                hidden />
+                        </div>
+
+                        <div class="dx-ws-board-readonly-status" id="ws-board-detail-readonly-status" hidden></div>
                     </div>
 
                     <section class="dx-ws-board-detail-sec">
@@ -771,7 +823,7 @@
                         <p class="dx-ws-board-detail-desc" id="ws-board-detail-desc"></p>
                     </section>
 
-                    <section class="dx-ws-board-detail-sec">
+                    <section class="dx-ws-board-detail-sec" id="ws-board-detail-criteria-sec">
                         <h4 class="dx-ws-board-detail-label">Acceptance Criteria</h4>
                         <ul class="dx-ws-board-detail-ac" id="ws-board-detail-criteria"></ul>
                     </section>
@@ -787,19 +839,30 @@
         <!-- Floating Status Picker Popover -->
         <div class="dx-ws-board-popover" id="ws-board-status-popover" role="menu" aria-label="Change task status" hidden>
             <button type="button" class="dx-ws-board-popover-item" role="menuitem" data-ws-popover-status="todo">
-                <span class="dx-ws-status-ring dx-ws-status-ring--todo" aria-hidden="true"></span>
+                <svg class="dx-ws-status-svg dx-ws-status-svg--todo" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <circle cx="8" cy="8" r="5.75" stroke="currentColor" stroke-width="1.6" />
+                </svg>
                 <span>To Do</span>
             </button>
             <button type="button" class="dx-ws-board-popover-item" role="menuitem" data-ws-popover-status="in_progress">
-                <span class="dx-ws-status-ring dx-ws-status-ring--in-progress" aria-hidden="true"></span>
+                <svg class="dx-ws-status-svg dx-ws-status-svg--in-progress" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <circle cx="8" cy="8" r="5.75" stroke="currentColor" stroke-width="1.6" />
+                    <path d="M8 2.25A5.75 5.75 0 0 1 8 13.75Z" fill="currentColor" />
+                </svg>
                 <span>In Progress</span>
             </button>
             <button type="button" class="dx-ws-board-popover-item" role="menuitem" data-ws-popover-status="in_review">
-                <span class="dx-ws-status-ring dx-ws-status-ring--in-review" aria-hidden="true"></span>
+                <svg class="dx-ws-status-svg dx-ws-status-svg--in-review" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <circle cx="8" cy="8" r="5.75" stroke="currentColor" stroke-width="1.6" />
+                    <circle cx="8" cy="8" r="2.6" fill="currentColor" />
+                </svg>
                 <span>In Review</span>
             </button>
             <button type="button" class="dx-ws-board-popover-item" role="menuitem" data-ws-popover-status="done">
-                <span class="dx-ws-status-ring dx-ws-status-ring--done" aria-hidden="true"></span>
+                <svg class="dx-ws-status-svg dx-ws-status-svg--done" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <circle cx="8" cy="8" r="6.5" fill="currentColor" />
+                    <path d="M5.2 8.2L7.1 10.1L11 6" stroke="var(--bd-check-fg)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
                 <span>Done</span>
             </button>
         </div>

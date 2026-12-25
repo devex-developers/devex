@@ -12,13 +12,16 @@ namespace devex.Controllers;
 public sealed class SimulationTasksApiController : DevExApiControllerBase
 {
     private readonly SimulationTaskService _taskService;
+    private readonly TeamFeedService _teamFeed;
     private readonly ILogger<SimulationTasksApiController> _logger;
 
     public SimulationTasksApiController(
         SimulationTaskService taskService,
+        TeamFeedService teamFeed,
         ILogger<SimulationTasksApiController> logger)
     {
         _taskService = taskService;
+        _teamFeed = teamFeed;
         _logger = logger;
     }
 
@@ -81,7 +84,18 @@ public sealed class SimulationTasksApiController : DevExApiControllerBase
                 taskId,
                 request.Status,
                 request.Note,
+                request.SubStatus,
+                request.ClearSubStatus,
                 ct);
+
+            if (result.AutoResumed)
+            {
+                var teamUpdate = await _teamFeed.TryTriggerResumedForScenarioAsync(userId, scenarioIdOrCode, ct);
+                if (teamUpdate is not null)
+                {
+                    result = result with { TeamUpdate = teamUpdate };
+                }
+            }
 
             return Ok(result);
         }
@@ -95,12 +109,115 @@ public sealed class SimulationTasksApiController : DevExApiControllerBase
         }
         catch (TaskBoardConflictException ex)
         {
-            return Conflict(new { error = ex.Message });
+            return Conflict(new
+            {
+                error = ex.Message,
+                reasonCode = ex.ReasonCode,
+                currentStatus = ex.CurrentStatus,
+                subStatus = ex.SubStatus,
+                allowedStatuses = ex.AllowedStatuses
+            });
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to update task {TaskId} status in scenario {Scenario}.", taskId, scenarioIdOrCode);
             return StatusCode(StatusCodes.Status500InternalServerError, new { error = "Failed to update task status." });
+        }
+    }
+
+    /// <summary>
+    /// POST /api/simulations/{scenarioIdOrCode}/tasks/{taskId}/claim
+    /// Claims an unassigned ticket for the learner.
+    /// </summary>
+    [HttpPost("{taskId:guid}/claim")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ClaimTask(string scenarioIdOrCode, Guid taskId, CancellationToken ct)
+    {
+        if (!TryGetUserGuid(HttpContext, out var userId))
+        {
+            return Unauthorized(new { error = "Invalid authenticated user identifier." });
+        }
+
+        try
+        {
+            var result = await _taskService.ClaimTaskAsync(userId, scenarioIdOrCode, taskId, ct);
+            if (result.AutoResumed)
+            {
+                var teamUpdate = await _teamFeed.TryTriggerResumedForScenarioAsync(userId, scenarioIdOrCode, ct);
+                if (teamUpdate is not null)
+                {
+                    result = result with { TeamUpdate = teamUpdate };
+                }
+            }
+            return Ok(result);
+        }
+        catch (TaskBoardNotFoundException ex)
+        {
+            return NotFound(new { error = ex.Message });
+        }
+        catch (TaskBoardConflictException ex)
+        {
+            return Conflict(new
+            {
+                error = ex.Message,
+                reasonCode = ex.ReasonCode,
+                currentStatus = ex.CurrentStatus,
+                subStatus = ex.SubStatus,
+                allowedStatuses = ex.AllowedStatuses
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to claim task {TaskId} in scenario {Scenario}.", taskId, scenarioIdOrCode);
+            return StatusCode(StatusCodes.Status500InternalServerError, new { error = "Failed to claim ticket." });
+        }
+    }
+
+    /// <summary>
+    /// POST /api/simulations/{scenarioIdOrCode}/tasks/{taskId}/unassign
+    /// Returns a learner-owned To Do ticket back to the unassigned backlog.
+    /// </summary>
+    [HttpPost("{taskId:guid}/unassign")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UnassignTask(string scenarioIdOrCode, Guid taskId, CancellationToken ct)
+    {
+        if (!TryGetUserGuid(HttpContext, out var userId))
+        {
+            return Unauthorized(new { error = "Invalid authenticated user identifier." });
+        }
+
+        try
+        {
+            var result = await _taskService.UnassignTaskAsync(userId, scenarioIdOrCode, taskId, ct);
+            if (result.AutoResumed)
+            {
+                var teamUpdate = await _teamFeed.TryTriggerResumedForScenarioAsync(userId, scenarioIdOrCode, ct);
+                if (teamUpdate is not null)
+                {
+                    result = result with { TeamUpdate = teamUpdate };
+                }
+            }
+            return Ok(result);
+        }
+        catch (TaskBoardNotFoundException ex)
+        {
+            return NotFound(new { error = ex.Message });
+        }
+        catch (TaskBoardConflictException ex)
+        {
+            return Conflict(new
+            {
+                error = ex.Message,
+                reasonCode = ex.ReasonCode,
+                currentStatus = ex.CurrentStatus,
+                subStatus = ex.SubStatus,
+                allowedStatuses = ex.AllowedStatuses
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to unassign task {TaskId} in scenario {Scenario}.", taskId, scenarioIdOrCode);
+            return StatusCode(StatusCodes.Status500InternalServerError, new { error = "Failed to unassign ticket." });
         }
     }
 
@@ -130,6 +247,35 @@ public sealed class SimulationTasksApiController : DevExApiControllerBase
         {
             _logger.LogError(ex, "Failed to load status history for task {TaskId}.", taskId);
             return StatusCode(StatusCodes.Status500InternalServerError, new { error = "Failed to load task status history." });
+        }
+    }
+
+    /// <summary>
+    /// GET /api/simulations/{scenarioIdOrCode}/tasks/{taskId}/timeline
+    /// Returns a unified chronological activity timeline (status transitions, submissions, PR reviews, team mentions).
+    /// </summary>
+    [HttpGet("{taskId:guid}/timeline")]
+    public async Task<IActionResult> GetTimeline(string scenarioIdOrCode, Guid taskId, CancellationToken ct)
+    {
+        if (!TryGetUserGuid(HttpContext, out var userId))
+        {
+            return Unauthorized(new { error = "Invalid authenticated user identifier." });
+        }
+
+        try
+        {
+            var timeline = await _taskService.GetTaskTimelineAsync(userId, scenarioIdOrCode, taskId, ct);
+            if (timeline is null)
+            {
+                return NotFound(new { error = "Task not found." });
+            }
+
+            return Ok(new { taskId, timeline });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to load activity timeline for task {TaskId}.", taskId);
+            return StatusCode(StatusCodes.Status500InternalServerError, new { error = "Failed to load task activity timeline." });
         }
     }
 }

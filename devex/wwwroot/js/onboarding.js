@@ -16,24 +16,24 @@
       legacyKey: 'dx.tour.workspace.v1',
       present: () => document.getElementById('workspace-root'),
       steps: [
-        { stage: 'Requirement analysis', sel: '#ws-left-pane', title: 'Spec and tests', body: 'Read the overview, requirements, and constraints in the Spec tab before you write code. Use Tests to see what has to pass and History to review past pushes.', place: 'right' },
-        { stage: 'Task execution', sel: '#ws-editor-stage', title: 'Editor', body: 'Edit the starter files here. Locked files are read-only.', place: 'left' },
+        { stage: 'Requirement analysis', sel: '#ws-left-pane', title: 'Spec and active ticket', body: 'Read the overview, requirements, and constraints in Spec. Click any requirement card to set your active ticket so saving code moves it to In Progress. Use Tests and History to verify your work.', place: 'right' },
+        { stage: 'Task execution', sel: '#ws-editor-stage', title: 'Editor', body: 'Edit the starter files here. Locked files are read-only, and your drafts save automatically.', place: 'left' },
         { stage: 'Task execution', sel: '#ws-run-btn', title: 'Run', body: 'Compile and run the sample harness. Shortcut: Ctrl/Cmd + Enter.', place: 'bottom' },
         { stage: 'Debugging', sel: '#ws-test-btn', title: 'Test', body: 'Run the unit tests. Failed tests show what was expected and what you got. Shortcut: Ctrl/Cmd + Shift + Enter.', place: 'bottom' },
         { stage: 'Debugging', sel: '#ws-console-panel', title: 'Console', body: 'Compiler errors and test output show up here. Start with the first error.', place: 'top' },
-        { stage: 'Review', sel: '#ws-pr-top-btn', title: 'Pull request', body: 'When your tests pass, open a pull request to get a code review. Read the comments, reply, and push your fixes.', place: 'bottom' },
-        { stage: 'Progress monitoring', sel: '#ws-board-toggle', title: 'Task board', body: 'Open your Kanban task board as a slideover to check acceptance criteria and move tasks without leaving the editor.', place: 'bottom' },
-        { stage: 'Progress monitoring', sel: '#ws-team-toggle', title: 'Team', body: 'Team chat and status reports. Post a status report as you work.', place: 'bottom' }
+        { stage: 'Review', sel: '#ws-pr-top-btn', title: 'Pull request', body: 'Open a pull request for automated code review. Reviews update your tickets automatically, and merging an approved PR moves your sprint tasks to Done.', place: 'bottom' },
+        { stage: 'Progress monitoring', sel: '#ws-board-toggle', title: 'Task board', body: 'Open your Kanban task board slideover to inspect acceptance criteria, check teammate tickets, and track task history without leaving the editor.', place: 'bottom' },
+        { stage: 'Progress monitoring', sel: '#ws-team-toggle', title: 'Team', body: 'Check sprint updates from your squad or send a quick status update. Flagging a blocker asks your Tech Lead for a hint.', place: 'bottom' }
       ]
     },
     taskBoard: {
       key: 'devex:tour:task-board:v1',
       present: () => document.getElementById('task-board-root'),
       steps: [
-        { stage: 'Task tracking', sel: '#kanban-board .dx-task-card', first: true, alt: '#kanban-board', title: 'Assigned sprint tasks', body: 'Each card is generated from this simulation\'s requirements. Click any card to inspect its description, acceptance criteria, and status history.', place: 'right' },
-        { stage: 'Workflow', sel: '#kanban-board', title: 'Move tasks across columns', body: 'Drag cards between To Do, In Progress, In Review, and Done, or use the status dropdown on any card to update progress.', place: 'top' },
-        { stage: 'Progress', sel: '.dx-board-hud', title: 'Track completion', body: 'Your completion bar and status counts update live as you move tasks to Done.', place: 'left' },
-        { stage: 'Multiple projects', sel: '#board-switcher-btn', title: 'Switch simulation boards', body: 'Enrolled in more than one simulation? Click Switch Board to jump between your active, paused, and completed boards.', place: 'bottom' },
+        { stage: 'Task tracking', sel: '#kanban-board .dx-task-card', first: true, alt: '#kanban-board', title: 'Sprint and teammate tickets', body: 'Your tickets come from the scenario requirements, while teammate tickets update automatically with sprint events. Click any card to view details, claim unassigned work, or inspect activity.', place: 'right' },
+        { stage: 'Workflow', sel: '#kanban-board', title: 'Track task progress', body: 'Drag your tickets between To Do, In Progress, and In Review once you have saved work in the Workspace. Tickets move to Done automatically when tests pass and your PR is merged.', place: 'top' },
+        { stage: 'Progress', sel: '.dx-board-hud', title: 'Track completion', body: 'Your completion bar tracks your learner tickets and updates live as you progress toward merging your PR.', place: 'left' },
+        { stage: 'Multiple projects', sel: '#dx-side-switch-btn', title: 'Switch simulations', body: 'Enrolled in more than one simulation? Click Scenarios in the sidebar to jump between your ongoing and completed simulations.', place: 'right' },
         { stage: 'Next step', sel: '#board-open-workspace', alt: '.dx-board-toolbar', title: 'Code in the workspace', body: 'Open the Workspace to write and test your C# code. You can also open this Kanban board as a slideover right inside the editor.', place: 'bottom' }
       ]
     }
@@ -93,8 +93,8 @@
   function hasBlockingOverlay() {
     return Boolean(
       document.querySelector('dialog[open]') ||
-      document.querySelector('.dx-ws-team-drawer.is-open, .dx-ws-pr-drawer.is-open, .dx-ws-board-drawer.is-open') ||
-      document.querySelector('#board-switcher-menu:not([hidden])') ||
+      document.querySelector('.dx-ws-team-drawer.is-open, .dx-ws-pr-drawer.is-open, .dx-ws-board-drawer.is-open, .dx-task-drawer.is-open') ||
+      document.querySelector('#dx-side-switch-menu:not([hidden])') ||
       document.querySelector('.gd-tips.is-open')
     );
   }

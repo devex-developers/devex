@@ -100,6 +100,20 @@ public sealed class PullRequestService
             throw new PullRequestValidationException("At least one C# file is required to open or update a pull request.");
         }
 
+        var enrollment = await _db.SimulationEnrollments
+            .FirstOrDefaultAsync(
+                e => e.UserId == userId
+                     && e.ScenarioId == scenario.Id
+                     && e.Status != EnrollmentStatus.Dropped,
+                ct);
+
+        if (enrollment is not null && enrollment.Status == EnrollmentStatus.Completed)
+        {
+            throw new PullRequestConflictException("This scenario is completed and archived in read-only mode.");
+        }
+
+        var resumeUpdate = await _teamFeed.ResumeIfPausedAsync(enrollment, ct);
+
         var existingPr = await _db.SimulatedPullRequests
             .FirstOrDefaultAsync(p => p.UserId == userId && p.ScenarioId == scenario.Id, ct);
 
@@ -287,6 +301,20 @@ public sealed class PullRequestService
         _db.PullRequestComments.AddRange(newComments);
         await _db.SaveChangesAsync(ct);
 
+        if (enrollment is not null)
+        {
+            await _taskService.AutoTransitionOnPullRequestReviewAsync(
+                userId,
+                enrollment,
+                scenarioEntity,
+                existingPr.PrNumber,
+                existingPr.PushCount,
+                review.Approved,
+                isNewPr,
+                profile.TechLead.Name,
+                ct);
+        }
+
         var teamUpdate = await _teamFeed.TryTriggerPullRequestReviewAsync(
             userId,
             scenarioEntity,
@@ -298,6 +326,8 @@ public sealed class PullRequestService
             headSubmission.TotalTests,
             isNewPr,
             ct);
+
+        teamUpdate ??= resumeUpdate;
 
         submissionHistory ??= await _submissionService.GetHistoryAsync(userId, scenario.Code, ct);
         var detail = await BuildDetailAsync(existingPr, scenario, ct);
@@ -323,6 +353,20 @@ public sealed class PullRequestService
         {
             throw new PullRequestNotFoundException("Open a pull request before posting comments.");
         }
+
+        var enrollment = await _db.SimulationEnrollments
+            .FirstOrDefaultAsync(
+                e => e.UserId == userId
+                     && e.ScenarioId == scenario.Id
+                     && e.Status != EnrollmentStatus.Dropped,
+                ct);
+
+        if (enrollment is not null && enrollment.Status == EnrollmentStatus.Completed)
+        {
+            throw new PullRequestConflictException("This scenario is completed and archived in read-only mode.");
+        }
+
+        await _teamFeed.ResumeIfPausedAsync(enrollment, ct);
 
         var body = request?.Body?.Trim() ?? string.Empty;
         if (body.Length < MinCommentLength || body.Length > MaxCommentLength)
@@ -428,6 +472,20 @@ public sealed class PullRequestService
             throw new PullRequestConflictException("Cannot merge while changes are requested. Fix the flagged issues and push your latest code first.");
         }
 
+        var headSubmission = await _db.TaskSubmissions
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == pr.HeadSubmissionId, ct);
+
+        if (headSubmission is null
+            || !headSubmission.Compiled
+            || headSubmission.TimedOut
+            || headSubmission.MemoryExceeded
+            || headSubmission.TotalTests <= 0
+            || headSubmission.PassedTests != headSubmission.TotalTests)
+        {
+            throw new PullRequestConflictException("Cannot merge until the latest pull request submission compiles and passes all unit tests.");
+        }
+
         var now = DateTimeOffset.UtcNow;
         pr.Status = PullRequestConstants.Statuses.Merged;
         pr.MergedAt = now;
@@ -493,7 +551,10 @@ public sealed class PullRequestService
             enrollment,
             scenarioEntity,
             "Completed on pull request merge",
-            ct);
+            changeSource: TaskChangeSource.AutoPr,
+            actorName: profile.ProjectManager.Name,
+            actorRole: PullRequestConstants.AuthorRoles.ProjectManager,
+            ct: ct);
 
         var teamUpdate = await _teamFeed.TryTriggerPullRequestMergedAsync(
             userId,
@@ -530,7 +591,8 @@ public sealed class PullRequestService
             userId,
             scenario.Code,
             new SubmitTaskRequest(request.Files, request.RevisionNote, parentSubmissionId),
-            ct);
+            ct,
+            skipTaskAutoTransition: true);
 
         var created = await _db.TaskSubmissions
             .AsNoTracking()
@@ -708,12 +770,26 @@ public sealed class PullRequestService
         foreach (var file in files)
         {
             var lines = SplitLines(file.Content);
+            var inHttpPostAction = false;
             for (var i = 0; i < lines.Length; i++)
             {
                 var line = lines[i];
                 var trimmed = line.Trim();
                 var lower = trimmed.ToLowerInvariant();
                 var lineNo = i + 1;
+
+                if (trimmed.StartsWith("[HttpPost", StringComparison.Ordinal))
+                {
+                    inHttpPostAction = true;
+                }
+                else if (trimmed.StartsWith("[HttpGet", StringComparison.Ordinal)
+                         || trimmed.StartsWith("[HttpPut", StringComparison.Ordinal)
+                         || trimmed.StartsWith("[HttpDelete", StringComparison.Ordinal)
+                         || trimmed.StartsWith("[HttpPatch", StringComparison.Ordinal)
+                         || trimmed.Contains("IActionResult Confirmation(", StringComparison.Ordinal))
+                {
+                    inHttpPostAction = false;
+                }
 
                 if (trimmed.StartsWith("catch", StringComparison.Ordinal) &&
                     trimmed.Contains('{') &&
@@ -811,7 +887,7 @@ public sealed class PullRequestService
                             "Captive dependency: register `DiscountCacheService` as `Scoped` (or use `IServiceScopeFactory`) instead of `Singleton` with a scoped `PromoDbContext`."));
                     }
 
-                    if (line.Contains("return View(\"Confirmation\"", StringComparison.Ordinal))
+                    if (inHttpPostAction && line.Contains("return View(\"Confirmation\"", StringComparison.Ordinal))
                     {
                         findings.Add(new ReviewFinding(
                             PullRequestConstants.Severities.Blocking,

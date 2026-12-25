@@ -792,6 +792,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 t.HasCheckConstraint(
                     "simulation_tasks_status_check",
                     "status IN ('todo', 'in_progress', 'in_review', 'done')");
+                t.HasCheckConstraint(
+                    "simulation_tasks_sub_status_check",
+                    "sub_status IS NULL OR sub_status IN ('changes_requested', 'blocked')");
+                t.HasCheckConstraint(
+                    "simulation_tasks_owner_kind_check",
+                    "owner_kind IN ('unassigned', 'learner', 'teammate')");
             });
 
             entity.HasKey(e => e.Id);
@@ -809,6 +815,14 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(e => e.Description).HasColumnName("description").HasColumnType("text").IsRequired();
             entity.Property(e => e.AcceptanceCriteria).HasColumnName("acceptance_criteria").HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb").IsRequired();
             entity.Property(e => e.Status).HasColumnName("status").HasColumnType("text").HasDefaultValue("todo").IsRequired();
+            entity.Property(e => e.SubStatus).HasColumnName("sub_status").HasColumnType("text");
+            entity.Property(e => e.OwnerKind).HasColumnName("owner_kind").HasColumnType("text").HasDefaultValue("learner").IsRequired();
+            entity.Property(e => e.IsLearnerEligible).HasColumnName("is_learner_eligible").HasDefaultValue(true).IsRequired();
+            entity.Property(e => e.AssigneePersonaId).HasColumnName("assignee_persona_id").HasColumnType("text");
+            entity.Property(e => e.AssigneeName).HasColumnName("assignee_name").HasColumnType("text");
+            entity.Property(e => e.AssigneeTitle).HasColumnName("assignee_title").HasColumnType("text");
+            entity.Property(e => e.AssigneeInitials).HasColumnName("assignee_initials").HasColumnType("text");
+            entity.Property(e => e.ScriptStage).HasColumnName("script_stage").HasColumnType("text");
             entity.Property(e => e.SortOrder).HasColumnName("sort_order").HasDefaultValue(0);
             entity.Property(e => e.DueAt).HasColumnName("due_at").HasColumnType("timestamp with time zone").IsRequired();
             entity.Property(e => e.AssignedAt).HasColumnName("assigned_at").HasColumnType("timestamp with time zone").HasDefaultValueSql("NOW()");
@@ -856,6 +870,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
                 t.HasCheckConstraint(
                     "task_status_history_to_status_check",
                     "to_status IN ('todo', 'in_progress', 'in_review', 'done')");
+                t.HasCheckConstraint(
+                    "task_status_history_sub_status_check",
+                    "sub_status IS NULL OR sub_status IN ('changes_requested', 'blocked')");
+                t.HasCheckConstraint(
+                    "task_status_history_change_source_check",
+                    "change_source IN ('manual', 'claim', 'auto_draft', 'auto_submission', 'auto_pr', 'auto_chat', 'team_script')");
             });
 
             entity.HasKey(e => e.Id);
@@ -868,6 +888,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             entity.Property(e => e.UserId).HasColumnName("user_id").IsRequired();
             entity.Property(e => e.FromStatus).HasColumnName("from_status").HasColumnType("text");
             entity.Property(e => e.ToStatus).HasColumnName("to_status").HasColumnType("text").IsRequired();
+            entity.Property(e => e.SubStatus).HasColumnName("sub_status").HasColumnType("text");
+            entity.Property(e => e.ChangeSource).HasColumnName("change_source").HasColumnType("text").HasDefaultValue("manual").IsRequired();
+            entity.Property(e => e.ActorName).HasColumnName("actor_name").HasColumnType("text");
+            entity.Property(e => e.ActorRole).HasColumnName("actor_role").HasColumnType("text");
             entity.Property(e => e.ChangedAt).HasColumnName("changed_at").HasColumnType("timestamp with time zone").HasDefaultValueSql("NOW()");
             entity.Property(e => e.Note).HasColumnName("note").HasColumnType("text");
 

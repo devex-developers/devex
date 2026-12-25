@@ -58,10 +58,41 @@
     return n;
   }
 
+  let globalBannerTimer = null;
+
+  function hideBanner(box) {
+    if (!box) return;
+    if (box === globalOk || box === globalErr) clearTimeout(globalBannerTimer);
+    box.hidden = true;
+    box.innerHTML = '';
+  }
+
   function showBanner(box, msg) {
     if (!box) return;
-    box.textContent = msg || '';
-    box.hidden = !msg;
+    if (!msg) {
+      hideBanner(box);
+      return;
+    }
+    if (box === globalOk || box === globalErr) {
+      box.innerHTML = '';
+      const span = document.createElement('span');
+      span.textContent = msg;
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'dx-adm-toast-close';
+      closeBtn.setAttribute('aria-label', 'Dismiss notification');
+      closeBtn.textContent = '×';
+      closeBtn.addEventListener('click', () => hideBanner(box));
+      box.append(span, closeBtn);
+      box.hidden = false;
+      clearTimeout(globalBannerTimer);
+      if (box === globalOk) {
+        globalBannerTimer = setTimeout(() => hideBanner(box), 4000);
+      }
+      return;
+    }
+    box.textContent = msg;
+    box.hidden = false;
   }
 
   function extractError(res, fallback) {

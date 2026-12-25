@@ -37,17 +37,25 @@
 <section class="dx-team-page" id="dashboard-root">
     @if (channels.Count == 0)
     {
-        <header class="dx-team-header">
-            <div class="dx-team-header-main">
-                <div class="dx-team-header-meta">
-                    <span class="dx-id dx-dash-feed-ticket">TEAM HUB</span>
+        <header class="dx-quest-hero dx-team-hero">
+            <div class="dx-pixel-strip" aria-hidden="true"></div>
+            <partial name="_HeroSparkles" />
+            <div class="dx-quest-hero-inner dx-skills-hero-inner">
+                <div class="dx-quest-hero-main">
+                    <h1 class="dx-h1">Team Channels</h1>
+                    <p class="dx-quest-sub">
+                        Collaborate with your team and post standup updates.
+                    </p>
                 </div>
-                <h1 class="dx-team-header-title">Squad Channels</h1>
             </div>
         </header>
 
         <section class="dx-panel dx-dash-empty" aria-label="No enrolled squads">
-            <div class="dx-dash-empty-badge dx-mono">{}</div>
+            <div class="dx-dash-empty-badge">
+                <svg width="24" height="24" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M3.2 4.5h13.6a1.2 1.2 0 0 1 1.2 1.2v7.6a1.2 1.2 0 0 1-1.2 1.2H7.6L3.6 17.5v-3h-.4A1.2 1.2 0 0 1 2 13.3V5.7a1.2 1.2 0 0 1 1.2-1.2Z" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" />
+                </svg>
+            </div>
             <h2 class="dx-h2">Your team channels will appear here</h2>
             <p class="dx-muted">
                 Accept a simulation quest to join a simulated engineering squad. You'll receive sprint kickoffs from your Project Manager, technical guidance from your Senior .NET Lead, automated QA feedback as you run tests, and a live feed to post standup status reports.
@@ -59,18 +67,24 @@
     }
     else if (selectedChannel is not null)
     {
-        <!-- Compact Light Tool Header Card (Matches Board's DevEx Card Language) -->
-        <header class="dx-team-header">
-            <div class="dx-team-header-main">
-                <div class="dx-team-header-meta">
-                    <span class="dx-id dx-dash-feed-ticket" id="dash-active-ticket">@selectedChannel.TicketId</span>
-                    <span class="dx-team-header-squad" id="dash-active-squad">@selectedChannel.SquadName</span>
-                    <span class="dx-num dx-team-unread-summary" id="dash-tab-unread" @(hubOverview.TotalUnreadCount > 0 ? "" : "hidden")>@hubOverview.TotalUnreadCount unread</span>
+        <!-- Hero Header Banner -->
+        <header class="dx-quest-hero dx-team-hero">
+            <div class="dx-pixel-strip" aria-hidden="true"></div>
+            <partial name="_HeroSparkles" />
+            <div class="dx-quest-hero-inner dx-skills-hero-inner">
+                <div class="dx-quest-hero-main">
+                    <div class="dx-team-header-meta">
+                        <span class="dx-id dx-dash-feed-ticket" id="dash-active-ticket">@selectedChannel.TicketId</span>
+                        <span class="dx-team-header-squad" id="dash-active-squad">@selectedChannel.SquadName</span>
+                        <span class="dx-num dx-team-unread-summary" id="dash-tab-unread" @(hubOverview.TotalUnreadCount > 0 ? "" : "hidden")>@hubOverview.TotalUnreadCount unread</span>
+                    </div>
+                    <h1 class="dx-h1" id="dash-active-company">@selectedChannel.CompanyName</h1>
+                    <p class="dx-quest-sub">
+                        Stay aligned with your team through sprint updates.
+                    </p>
                 </div>
-                <h1 class="dx-team-header-title" id="dash-active-company">@selectedChannel.CompanyName</h1>
-            </div>
 
-            <div class="dx-team-header-actions">
+                <div class="dx-team-header-actions">
                 <button
                     type="button"
                     class="dx-dash-btn-sub dx-dash-mark-read"
@@ -96,59 +110,41 @@
                 <a class="dx-dash-btn-primary" id="dash-feed-ws-link" href="/simulations/@Uri.EscapeDataString(selectedChannel.ScenarioCode)/workspace">
                     Open Workspace →
                 </a>
+                </div>
             </div>
         </header>
 
         <!-- 3-Card DevEx Workspace Grid (Viewport-Locked, Independently Scrollable) -->
         <div class="dx-team-grid" id="dash-team-shell">
             <!-- Card 1: Channels -->
-            <aside class="dx-team-card dx-team-channels-card" aria-label="Team channels">
+            <aside class="dx-team-card dx-team-channels-card" aria-label="Squad channels">
                 <div class="dx-team-card-head">
                     <div class="dx-dash-rail-head" style="padding:0">
-                        <h2 class="dx-dash-rail-lbl">Channels</h2>
-                        <span class="dx-num dx-dash-pill-count">@channels.Count</span>
-                    </div>
-                    <div class="dx-team-search-wrap">
-                        <svg width="13" height="13" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                            <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.8" />
-                            <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-                        </svg>
-                        <input
-                            type="search"
-                            id="dash-channel-search"
-                            class="dx-team-search-in"
-                            placeholder="Filter channels..."
-                            aria-label="Filter team channels"
-                            autocomplete="off" />
+                        <h2 class="dx-dash-rail-lbl">Squad</h2>
+                        <span class="dx-num dx-dash-pill-count">@(selectedChannel.Roster.Count + 1)</span>
                     </div>
                 </div>
 
-                <div class="dx-dash-channels dx-team-channels-scroll" id="dash-channel-list" role="tablist" aria-label="Enrolled scenario channels">
-                    @foreach (var ch in channels)
+                <div class="dx-dash-channels dx-team-channels-scroll" id="dash-persona-rail" role="tablist" aria-label="Filter by team member">
+                    <button
+                        type="button"
+                        class="dx-dash-channel is-active"
+                        role="tab"
+                        aria-selected="true"
+                        data-persona-channel="all">
+                        <div class="dx-dash-channel-title"># all-team</div>
+                        <div class="dx-dash-channel-meta">@selectedChannel.TicketId · Full squad feed</div>
+                    </button>
+                    @foreach (var member in selectedChannel.Roster)
                     {
-                        var isSelected = string.Equals(ch.ScenarioCode, selectedChannel.ScenarioCode, StringComparison.OrdinalIgnoreCase);
-                        var statusTitle = ch.EnrollmentStatus switch
-                        {
-                            "paused" => "Paused",
-                            "completed" => "Completed",
-                            _ => "Active"
-                        };
                         <button
                             type="button"
-                            class="dx-dash-channel @(isSelected ? "is-active" : "")"
+                            class="dx-dash-channel"
                             role="tab"
-                            aria-selected="@(isSelected ? "true" : "false")"
-                            data-channel-code="@ch.ScenarioCode"
-                            data-channel-search="@($"{ch.TicketId} {ch.ScenarioTitle} {ch.SquadName} {ch.CompanyName}".ToLowerInvariant())">
-                            <div class="dx-dash-channel-top">
-                                <span class="dx-dash-ch-id-group">
-                                    <span class="dx-dash-ch-dot dx-dash-ch-dot--@ch.EnrollmentStatus" title="@statusTitle" aria-hidden="true"></span>
-                                    <span class="dx-id dx-dash-ch-ticket">@ch.TicketId</span>
-                                </span>
-                                <span class="dx-dash-ch-unread" data-channel-unread="@ch.ScenarioCode" @(ch.UnreadCount > 0 ? "" : "hidden")>@ch.UnreadCount</span>
-                            </div>
-                            <div class="dx-dash-channel-title">@ch.ScenarioTitle</div>
-                            <div class="dx-dash-channel-meta">@ch.SquadName</div>
+                            aria-selected="false"
+                            data-persona-channel="@member.Role">
+                            <div class="dx-dash-channel-title">@member.Name</div>
+                            <div class="dx-dash-channel-meta">@member.Title</div>
                         </button>
                     }
                 </div>
@@ -156,7 +152,7 @@
 
             <!-- Card 2: Conversation Stream & Composer -->
             <section class="dx-team-card dx-team-feed-card" aria-label="Team communication feed">
-                <div class="dx-dash-filters dx-team-filters" role="group" aria-label="Filter team feed messages">
+                <div class="dx-dash-filters dx-team-filters" role="group" aria-label="Filter team feed messages" hidden style="display:none !important">
                     <button type="button" class="dx-dash-filter is-active" data-feed-filter="all" aria-pressed="true">All</button>
                     <button type="button" class="dx-dash-filter" data-feed-filter="unread" aria-pressed="false">
                         Unread <span class="dx-dash-filter-num" id="dash-filter-unread-num" @(selectedChannel.UnreadCount > 0 ? "" : "hidden")>@selectedChannel.UnreadCount</span>
@@ -255,6 +251,11 @@
                             <p class="dx-field-error" data-error-for="blockers"></p>
                         </div>
 
+                        <div class="dx-quick-chips" role="group" aria-label="Quick updates">
+                            <button type="button" class="dx-quick-chip" data-quick-badge="on_track" data-quick-text="Working on the current ticket now.">Working on this ticket</button>
+                            <button type="button" class="dx-quick-chip" data-quick-badge="blocked" data-quick-text="Stuck on a requirement or edge case. Could I get a quick hint?">Need a quick hint</button>
+                            <button type="button" class="dx-quick-chip" data-quick-badge="ready_for_review" data-quick-text="Finished my changes and ready for review.">Ready for review</button>
+                        </div>
                         <p class="dx-field-error" data-error-for="statusBadge"></p>
                         <p class="dx-form-error" role="alert" data-form-error></p>
                         <p class="dx-form-ok" role="status" data-form-ok></p>

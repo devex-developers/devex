@@ -33,7 +33,12 @@
 
     var hubOverview = Model.Hub.Overview;
 
-    var primaryActive = inProgress.FirstOrDefault();
+    var preferredScenarioCode = Context.Request.Cookies[devex.Services.ScenarioContextService.CookieName];
+    var primaryActive = (!string.IsNullOrWhiteSpace(preferredScenarioCode)
+        ? inProgress.FirstOrDefault(s =>
+            string.Equals(s.ScenarioCode, preferredScenarioCode.Trim(), StringComparison.OrdinalIgnoreCase))
+        : null)
+        ?? inProgress.FirstOrDefault();
     var primaryCtaUrl = primaryActive is not null
         ? $"/simulations/{Uri.EscapeDataString(primaryActive.ScenarioCode)}/workspace"
         : "/simulations";
@@ -105,7 +110,7 @@
         <partial name="_HeroSparkles" />
         <div class="dx-dash-hero-inner">
             <div class="dx-dash-hero-copy">
-                <h1 class="dx-h1">Welcome back, @Model.PlayerName!</h1>
+                <h1 class="dx-h1">Welcome, @Model.PlayerName!</h1>
                 <p class="dx-dash-sub">
                     Monitor your active simulations, review past evaluation results, and stay in sync with your simulated engineering teams.
                 </p>
@@ -159,10 +164,14 @@
         @if (!hasAnyEnrollment)
         {
             <section class="dx-panel dx-dash-empty" aria-label="No simulations started">
-                <div class="dx-dash-empty-badge dx-mono">{}</div>
-                <h2 class="dx-h2">Your progress dashboard starts with your first sprint</h2>
+                <div class="dx-dash-empty-badge">
+                    <svg width="24" height="24" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M5.8 12.2h4.4M6.5 14.2h3M8 2a4 4 0 0 0-2.4 7.2c.5.4.8 1 .8 1.6h3.2c0-.6.3-1.2.8-1.6A4 4 0 0 0 8 2Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                </div>
+                <h2 class="dx-h2">Your progress starts here...</h2>
                 <p class="dx-muted">
-                    Enroll in a C# engineering scenario to track live workflow milestones, monitor unit test results, and build a portfolio of completed simulation evaluations.
+                    Start a simulation and complete your first sprint as part of the workforce.
                 </p>
                 <a class="dx-btn dx-btn--inline" href="/simulations">
                     Browse Simulations →
@@ -172,8 +181,8 @@
         else
         {
             <div class="dx-ov-stack" id="dash-overview-content">
-                <!-- At-a-Glance Insights Row: Skill Snapshot + Recent Team Updates -->
-                <section class="dx-ov-insights" aria-label="Skills and team activity snapshot">
+                <!-- At-a-Glance Insights Row: Skill Snapshot + Current Focus -->
+                <section class="dx-ov-insights" aria-label="Skills and current focus">
                     <!-- Skill Snapshot Card -->
                     <article class="dx-ov-insight-card">
                         <div class="dx-ov-insight-head">
@@ -221,55 +230,46 @@
                         </div>
                     </article>
 
-                    <!-- Recent Team Updates Card -->
+                    <!-- Current Focus / Next Up Card -->
                     <article class="dx-ov-insight-card">
                         <div class="dx-ov-insight-head">
                             <div class="dx-ov-head-left">
-                                <h2 class="dx-ov-insight-title">Recent Team Updates</h2>
-                                @if (hubOverview.TotalUnreadCount > 0)
+                                <h2 class="dx-ov-insight-title">Current Focus</h2>
+                                @if (primaryActive is not null)
                                 {
-                                    <span class="dx-num dx-ov-insight-pill dx-ov-insight-pill--unread" id="ov-recent-unread-pill">@hubOverview.TotalUnreadCount unread</span>
+                                    <span class="dx-id dx-ov-insight-pill">@primaryActive.TicketId</span>
                                 }
                             </div>
-                            <a class="dx-ov-insight-link" href="/dashboard/team">Open Team →</a>
+                            @if (primaryActive is not null)
+                            {
+                                <a class="dx-ov-insight-link" href="/simulations/@Uri.EscapeDataString(primaryActive.ScenarioCode)/board">View Board →</a>
+                            }
                         </div>
 
-                        @if (recentUpdates.Count == 0)
+                        @if (primaryActive is null)
                         {
-                            <p class="dx-ov-insight-empty">Messages from your Project Manager, Tech Lead, and QA Tester will appear here once your squad kicks off.</p>
+                            <p class="dx-ov-insight-empty">Enroll in a simulation to see your active focus here.</p>
                         }
                         else
                         {
-                            <ul class="dx-ov-updates-list">
-                                @foreach (var msg in recentUpdates)
-                                {
-                                    var initials = string.Concat(msg.AuthorName.Replace("Dr.", "", StringComparison.OrdinalIgnoreCase)
-                                        .Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
-                                    if (string.IsNullOrEmpty(initials)) initials = "TM";
-
-                                    <li>
-                                        <a class="dx-ov-update-row @(!msg.IsRead ? "is-unread" : "")" href="/dashboard/team">
-                                            <span class="dx-dash-avatar dx-dash-avatar--sm dx-dash-avatar--@msg.PersonaRole" aria-hidden="true">@initials</span>
-                                            <div class="dx-ov-update-body">
-                                                <div class="dx-ov-update-top">
-                                                    <span class="dx-ov-update-author">
-                                                        <strong>@msg.AuthorName</strong>
-                                                        <span>@msg.AuthorTitle</span>
-                                                    </span>
-                                                    <span class="dx-ov-update-right">
-                                                        @if (!msg.IsRead)
-                                                        {
-                                                            <i class="dx-ov-unread-dot" title="Unread" aria-hidden="true"></i>
-                                                        }
-                                                        <time class="dx-dash-time" datetime="@msg.CreatedAt.ToString("O")">@msg.CreatedAt.ToUniversalTime().ToString("MMM d")</time>
-                                                    </span>
-                                                </div>
-                                                <p class="dx-ov-update-preview">@msg.Body</p>
-                                            </div>
-                                        </a>
-                                    </li>
-                                }
-                            </ul>
+                            var focusStatus = primaryActive.EnrollmentStatus == "paused" ? "Paused" : "Active";
+                            <div style="display:flex;flex-direction:column;justify-content:center;flex:1;gap:12px;">
+                                <div>
+                                    <div style="font-size:15px;font-weight:700;color:var(--ink);line-height:1.35;">@primaryActive.ScenarioTitle</div>
+                                    <div style="font-size:12.5px;color:var(--muted);margin-top:3px;">@primaryActive.CompanyName · @focusStatus</div>
+                                </div>
+                                <div class="dx-ov-skill-track" style="height:7px;">
+                                    <i style="width:@(primaryActive.ProgressPercent)%;background:linear-gradient(90deg,#1A55C8,#34D399);"></i>
+                                </div>
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:var(--muted);">
+                                    <span><strong class="dx-num" style="color:var(--ink);">@primaryActive.ProgressPercent%</strong> complete</span>
+                                </div>
+                                <div style="display:flex;gap:8px;margin-top:2px;">
+                                    <a class="dx-btn dx-btn--inline" href="/simulations/@Uri.EscapeDataString(primaryActive.ScenarioCode)/workspace" style="height:34px;padding:0 14px;font-size:12.5px;">
+                                        @primaryCtaLabel
+                                    </a>
+                                </div>
+                            </div>
                         }
                     </article>
                 </section>

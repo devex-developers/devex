@@ -312,7 +312,7 @@ public sealed class LearnerProgressService
         CancellationToken ct) =>
         db.SimulationTasks
             .AsNoTracking()
-            .Where(t => t.UserId == userId && enrollmentIds.Contains(t.EnrollmentId))
+            .Where(t => t.UserId == userId && enrollmentIds.Contains(t.EnrollmentId) && t.IsLearnerEligible)
             .Select(t => new TaskStatusLightRow(t.ScenarioId, t.Status))
             .ToListAsync(ct);
 
@@ -439,7 +439,7 @@ public sealed class LearnerProgressService
 
         var taskRows = await _db.SimulationTasks
             .AsNoTracking()
-            .Where(t => t.EnrollmentId == enrollment.Id)
+            .Where(t => t.EnrollmentId == enrollment.Id && t.IsLearnerEligible)
             .OrderBy(t => t.SortOrder)
             .Select(t => new { t.RequirementId, t.Title, t.Status })
             .ToListAsync(ct);

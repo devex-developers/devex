@@ -18,7 +18,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221084656_AddCustomTeamPersonaRole";
+    public override string LastMigrationId => "20261225130048_AddTaskOwnershipAndLifecycleUpgrades";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -562,6 +562,22 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("assigned_at")
                     .HasDefaultValueSql("NOW()");
 
+                b.Property<string>("AssigneeInitials")
+                    .HasColumnType("text")
+                    .HasColumnName("assignee_initials");
+
+                b.Property<string>("AssigneeName")
+                    .HasColumnType("text")
+                    .HasColumnName("assignee_name");
+
+                b.Property<string>("AssigneePersonaId")
+                    .HasColumnType("text")
+                    .HasColumnName("assignee_persona_id");
+
+                b.Property<string>("AssigneeTitle")
+                    .HasColumnType("text")
+                    .HasColumnName("assignee_title");
+
                 b.Property<DateTimeOffset?>("CompletedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("completed_at");
@@ -585,6 +601,19 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("enrollment_id");
 
+                b.Property<bool>("IsLearnerEligible")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(true)
+                    .HasColumnName("is_learner_eligible");
+
+                b.Property<string>("OwnerKind")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text")
+                    .HasDefaultValue("learner")
+                    .HasColumnName("owner_kind");
+
                 b.Property<string>("RequirementId")
                     .IsRequired()
                     .HasColumnType("text")
@@ -593,6 +622,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("ScenarioId")
                     .HasColumnType("uuid")
                     .HasColumnName("scenario_id");
+
+                b.Property<string>("ScriptStage")
+                    .HasColumnType("text")
+                    .HasColumnName("script_stage");
 
                 b.Property<int>("SortOrder")
                     .ValueGeneratedOnAdd()
@@ -612,6 +645,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("status_changed_at")
                     .HasDefaultValueSql("NOW()");
+
+                b.Property<string>("SubStatus")
+                    .HasColumnType("text")
+                    .HasColumnName("sub_status");
 
                 b.Property<string>("TaskKey")
                     .IsRequired()
@@ -649,7 +686,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("simulation_tasks", "public", t =>
                     {
+                        t.HasCheckConstraint("simulation_tasks_owner_kind_check", "owner_kind IN ('unassigned', 'learner', 'teammate')");
+
                         t.HasCheckConstraint("simulation_tasks_status_check", "status IN ('todo', 'in_progress', 'in_review', 'done')");
+
+                        t.HasCheckConstraint("simulation_tasks_sub_status_check", "sub_status IS NULL OR sub_status IN ('changes_requested', 'blocked')");
                     });
             });
 
@@ -660,6 +701,21 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id")
                     .HasDefaultValueSql("gen_random_uuid()");
+
+                b.Property<string>("ActorName")
+                    .HasColumnType("text")
+                    .HasColumnName("actor_name");
+
+                b.Property<string>("ActorRole")
+                    .HasColumnType("text")
+                    .HasColumnName("actor_role");
+
+                b.Property<string>("ChangeSource")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text")
+                    .HasDefaultValue("manual")
+                    .HasColumnName("change_source");
 
                 b.Property<DateTimeOffset>("ChangedAt")
                     .ValueGeneratedOnAdd()
@@ -674,6 +730,10 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Note")
                     .HasColumnType("text")
                     .HasColumnName("note");
+
+                b.Property<string>("SubStatus")
+                    .HasColumnType("text")
+                    .HasColumnName("sub_status");
 
                 b.Property<Guid>("TaskId")
                     .HasColumnType("uuid")
@@ -697,7 +757,11 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("task_status_history", "public", t =>
                     {
+                        t.HasCheckConstraint("task_status_history_change_source_check", "change_source IN ('manual', 'claim', 'auto_draft', 'auto_submission', 'auto_pr', 'auto_chat', 'team_script')");
+
                         t.HasCheckConstraint("task_status_history_from_status_check", "from_status IS NULL OR from_status IN ('todo', 'in_progress', 'in_review', 'done')");
+
+                        t.HasCheckConstraint("task_status_history_sub_status_check", "sub_status IS NULL OR sub_status IN ('changes_requested', 'blocked')");
 
                         t.HasCheckConstraint("task_status_history_to_status_check", "to_status IN ('todo', 'in_progress', 'in_review', 'done')");
                     });

@@ -15,6 +15,38 @@ public static class TeamEventScriptCatalog
         TeamPersonaDto Persona,
         string? KickoffMessage);
 
+    public sealed record CompanionTicketTemplate(
+        string RequirementId,
+        string Title,
+        string Description,
+        TeamPersonaDto Assignee,
+        string InitialStatus);
+
+    public static IReadOnlyList<CompanionTicketTemplate> GetCompanionTickets(
+        ScenarioEntity scenario,
+        ScenarioTeamContextDto teamContext,
+        ScenarioCompanyContextDto companyContext)
+    {
+        var profile = ResolveProfile(scenario, teamContext, companyContext);
+        var ticketId = string.IsNullOrWhiteSpace(teamContext.TicketId) ? scenario.Code : teamContext.TicketId;
+
+        return
+        [
+            new CompanionTicketTemplate(
+                "TEAM-01",
+                $"Review architecture & contract for {ticketId}",
+                $"Teammate task: align interfaces, edge cases, and PR review notes for {scenario.Title}.",
+                profile.TechLead,
+                SimulationTaskStatus.Todo),
+            new CompanionTicketTemplate(
+                "TEAM-02",
+                $"Verify regression suite for {ticketId}",
+                $"Teammate task: run automated verification and check boundary cases once code is ready for review.",
+                profile.QaTester,
+                SimulationTaskStatus.Todo)
+        ];
+    }
+
     public sealed record BlockedHintRule(
         IReadOnlyList<string> Keywords,
         string Reply,
@@ -301,14 +333,14 @@ public static class TeamEventScriptCatalog
                 AllTestsPassedQa:
                     "All {TotalCount}/{TotalCount} payroll tests passed. Regular, overtime, holiday, night diff, and validation checks are all green.",
                 AllTestsPassedLead:
-                    $"All tests are passing on {team.TicketId}. Post a Ready for Review update here when you're ready.",
+                    $"All tests are passing on {team.TicketId}. Open a pull request in the Workspace when you're ready for code review.",
                 ReplyOnTrack:
                 [
                     $"Thanks for the update on {team.TicketId}. Keep going.",
                     $"Noted. Let us know if you hit any blockers."
                 ],
                 ReplyReadyPassed:
-                    $"All {team.TicketId} tests are green. Looks good for final review.",
+                    $"Thanks for the heads-up! Go ahead and open your pull request for {team.TicketId} in the Workspace and I'll review the diff.",
                 ReplyReadyIncomplete:
                     $"Saw your Ready for Review post on {team.TicketId}, but not all unit tests are passing yet. Run `✓ Test` in the workspace first.",
                 BlockedHints:
@@ -352,14 +384,14 @@ public static class TeamEventScriptCatalog
                 AllTestsPassedQa:
                     "All {TotalCount}/{TotalCount} inventory reconciliation tests passed.",
                 AllTestsPassedLead:
-                    $"Tests are green on {team.TicketId}. Post a Ready for Review update when you're done.",
+                    $"Tests are green on {team.TicketId}. Open a pull request in the Workspace when you're ready for review.",
                 ReplyOnTrack:
                 [
                     $"Thanks for the update on {team.TicketId}.",
                     $"Noted. Ping us if you run into any issues."
                 ],
                 ReplyReadyPassed:
-                    $"All {team.TicketId} tests passed. Ready for review.",
+                    $"Awesome, I see the tests are green. Open your pull request for {team.TicketId} in the Workspace and I'll take a look.",
                 ReplyReadyIncomplete:
                     $"Saw your Ready for Review update on {team.TicketId}, but some tests are still failing. Run `✓ Test` in the workspace first.",
                 BlockedHints:
@@ -401,14 +433,14 @@ public static class TeamEventScriptCatalog
                 AllTestsPassedQa:
                     "All {TotalCount}/{TotalCount} checkout tests passed.",
                 AllTestsPassedLead:
-                    $"All tests are green on {team.TicketId}. Post a Ready for Review update when you're ready.",
+                    $"All tests are green on {team.TicketId}. Open a pull request in the Workspace whenever you're ready for review.",
                 ReplyOnTrack:
                 [
                     $"Thanks for the {team.TicketId} update.",
                     $"Noted. Let us know if you hit any blockers."
                 ],
                 ReplyReadyPassed:
-                    $"All {team.TicketId} checkout tests are green. Ready for PR review.",
+                    $"Great, all {team.TicketId} checkout tests look green. Open your pull request in the Workspace and I'll review your changes.",
                 ReplyReadyIncomplete:
                     $"Saw your Ready for Review update on {team.TicketId}, but some tests aren't passing yet. Run `✓ Test` in the workspace first.",
                 BlockedHints:
@@ -450,14 +482,14 @@ public static class TeamEventScriptCatalog
                 AllTestsPassedQa:
                     "All {TotalCount}/{TotalCount} flash-sale concurrency and idempotency tests passed.",
                 AllTestsPassedLead:
-                    $"All tests are green on {team.TicketId}. Post a Ready for Review update when you're ready.",
+                    $"All tests are green on {team.TicketId}. Open a pull request in the Workspace when you're ready for code review.",
                 ReplyOnTrack:
                 [
                     $"Thanks for the update on {team.TicketId}.",
                     $"Noted. Ping Hannah with a Blocked update if you hit any concurrency issues."
                 ],
                 ReplyReadyPassed:
-                    $"All {team.TicketId} tests passed. Ready for review.",
+                    $"Got it, I see all {team.TicketId} tests passing. Open your pull request in the Workspace and I'll review it right away.",
                 ReplyReadyIncomplete:
                     $"Saw your Ready for Review update on {team.TicketId}, but some tests are still failing. Run `✓ Test` in the workspace first.",
                 BlockedHints:
@@ -501,14 +533,14 @@ public static class TeamEventScriptCatalog
                 AllTestsPassedQa:
                     "All {TotalCount}/{TotalCount} unit tests passed for {TicketId}.",
                 AllTestsPassedLead:
-                    $"All tests are green on {team.TicketId}. Post a Ready for Review update when you're ready.",
+                    $"All tests are green on {team.TicketId}. Open a pull request in the Workspace when you're ready for review.",
                 ReplyOnTrack:
                 [
                     $"Thanks for the update on {team.TicketId}.",
                     $"Noted. Let us know if you hit any blockers."
                 ],
                 ReplyReadyPassed:
-                    $"All {team.TicketId} tests are green. Ready for review.",
+                    $"Thanks for the update! Go ahead and open your pull request for {team.TicketId} in the Workspace and I'll review your changes.",
                 ReplyReadyIncomplete:
                     $"Saw your Ready for Review update on {team.TicketId}, but some tests aren't passing yet. Run `✓ Test` in the workspace first.",
                 BlockedHints: [],

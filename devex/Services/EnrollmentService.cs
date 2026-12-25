@@ -151,9 +151,23 @@ public sealed class EnrollmentService : IEnrollmentService
                 existing.UpdatedAt = now;
 
                 await _db.SaveChangesAsync(ct);
-                await _db.SimulatedPullRequests
-                    .Where(p => p.UserId == userId && p.ScenarioId == scenario.Id)
-                    .ExecuteDeleteAsync(ct);
+                if (_db.Database.IsRelational())
+                {
+                    await _db.SimulatedPullRequests
+                        .Where(p => p.UserId == userId && p.ScenarioId == scenario.Id)
+                        .ExecuteDeleteAsync(ct);
+                }
+                else
+                {
+                    var existingPrs = await _db.SimulatedPullRequests
+                        .Where(p => p.UserId == userId && p.ScenarioId == scenario.Id)
+                        .ToListAsync(ct);
+                    if (existingPrs.Count > 0)
+                    {
+                        _db.SimulatedPullRequests.RemoveRange(existingPrs);
+                        await _db.SaveChangesAsync(ct);
+                    }
+                }
                 await _taskService.EnsureTasksAssignedAsync(userId, existing, scenario, resetExisting: true, ct);
                 await _teamFeed.TryTriggerEnrolledAsync(userId, existing, scenario, clearPriorRun: false, ct);
 

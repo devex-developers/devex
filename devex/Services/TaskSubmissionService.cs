@@ -14,6 +14,10 @@ public sealed class SubmissionScenarioNotFoundException(string message) : Except
 public sealed class SubmissionNotFoundException(string message) : Exception(message);
 public sealed class SubmissionValidationException(string message) : Exception(message);
 public sealed class SubmissionPayloadTooLargeException(string message) : Exception(message);
+public sealed class SubmissionConflictException(string message, string reasonCode = "archive_read_only") : Exception(message)
+{
+    public string ReasonCode { get; } = reasonCode;
+}
 
 /// <summary>
 /// Evaluates learner C# task submissions, persists historical submission snapshots and feedback logs (FR-29),
@@ -37,6 +41,7 @@ public sealed partial class TaskSubmissionService
     private readonly ITestRunnerService _testRunnerService;
     private readonly WorkspaceDraftService _draftService;
     private readonly TeamFeedService _teamFeed;
+    private readonly SimulationTaskService _taskService;
     private readonly CodeExecutionOptions _options;
     private readonly ILogger<TaskSubmissionService> _logger;
 
@@ -46,6 +51,7 @@ public sealed partial class TaskSubmissionService
         ITestRunnerService testRunnerService,
         WorkspaceDraftService draftService,
         TeamFeedService teamFeed,
+        SimulationTaskService taskService,
         IOptions<CodeExecutionOptions> options,
         ILogger<TaskSubmissionService> logger)
     {
@@ -54,6 +60,7 @@ public sealed partial class TaskSubmissionService
         _testRunnerService = testRunnerService;
         _draftService = draftService;
         _teamFeed = teamFeed;
+        _taskService = taskService;
         _options = options.Value;
         _logger = logger;
     }
@@ -117,7 +124,8 @@ public sealed partial class TaskSubmissionService
         Guid userId,
         string scenarioIdOrCode,
         SubmitTaskRequest? request,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool skipTaskAutoTransition = false)
     {
         var scenario = await _scenarioService.GetPublishedScenarioAsync(scenarioIdOrCode, userId, ct);
         if (scenario is null)
@@ -130,6 +138,22 @@ public sealed partial class TaskSubmissionService
             throw new SubmissionValidationException("At least one C# file is required to submit.");
         }
 
+        var enrollment = await _db.SimulationEnrollments
+            .FirstOrDefaultAsync(
+                e => e.UserId == userId
+                     && e.ScenarioId == scenario.Id
+                     && e.Status != EnrollmentStatus.Dropped,
+                ct);
+
+        if (enrollment is not null && enrollment.Status == EnrollmentStatus.Completed)
+        {
+            throw new SubmissionConflictException(
+                "This scenario is completed and archived in read-only mode.",
+                "archive_read_only");
+        }
+
+        var resumeUpdate = await _teamFeed.ResumeIfPausedAsync(enrollment, ct);
+
         var revisionNote = NormalizeRevisionNote(request.RevisionNote);
         var starterFiles = _testRunnerService.LoadStarterFiles(scenario);
         var editableSnapshot = ValidateAndExtractEditableSnapshot(scenario.Code, starterFiles, request.Files);
@@ -140,12 +164,7 @@ public sealed partial class TaskSubmissionService
         // Deterministic evaluation (correctness, build/runtime health, code quality & linting)
         var evaluation = EvaluateSubmission(testResult, editableSnapshot, starterFiles, scenario.ProjectBrief);
 
-        // Resolve optional enrollment link
-        var enrollmentId = await _db.SimulationEnrollments
-            .AsNoTracking()
-            .Where(e => e.UserId == userId && e.ScenarioId == scenario.Id && e.Status != EnrollmentStatus.Dropped)
-            .Select(e => (Guid?)e.Id)
-            .FirstOrDefaultAsync(ct);
+        var enrollmentId = enrollment?.Id;
 
         // Resolve parent submission lineage
         Guid? validatedParentId = null;
@@ -241,12 +260,36 @@ public sealed partial class TaskSubmissionService
                 userId,
                 scenario.Code,
                 new SaveWorkspaceDraftRequest(draftFiles, "csharp"),
-                ct);
+                ct,
+                triggerTaskTransition: false);
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Submitted attempt {Attempt} saved, but draft sync failed for {Scenario}.",
                 entity.AttemptNumber, scenario.Code);
+        }
+
+        if (!skipTaskAutoTransition && enrollment is not null)
+        {
+            try
+            {
+                var scenarioEntity = await _db.Scenarios
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(s => s.Id == scenario.Id, ct);
+                if (scenarioEntity is not null)
+                {
+                    await _taskService.AutoTransitionOnSubmissionAsync(
+                        userId,
+                        enrollment,
+                        scenarioEntity,
+                        entity.AttemptNumber,
+                        ct);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Task auto-transition failed after submission for {Scenario}.", scenario.Code);
+            }
         }
 
         TeamUpdateNotificationDto? teamUpdate = null;
@@ -258,6 +301,8 @@ public sealed partial class TaskSubmissionService
         {
             _logger.LogWarning(ex, "Team feed trigger failed after submission for {Scenario}.", scenario.Code);
         }
+
+        teamUpdate ??= resumeUpdate;
 
         var detail = MapDetail(entity, scenario.Code, scoreDelta);
         var history = await BuildHistoryResponseAsync(userId, scenario, ct);
@@ -275,6 +320,22 @@ public sealed partial class TaskSubmissionService
         {
             throw new SubmissionScenarioNotFoundException("Scenario not found.");
         }
+
+        var enrollment = await _db.SimulationEnrollments
+            .FirstOrDefaultAsync(
+                e => e.UserId == userId
+                     && e.ScenarioId == scenario.Id
+                     && e.Status != EnrollmentStatus.Dropped,
+                ct);
+
+        if (enrollment is not null && enrollment.Status == EnrollmentStatus.Completed)
+        {
+            throw new SubmissionConflictException(
+                "This scenario is completed and archived in read-only mode.",
+                "archive_read_only");
+        }
+
+        await _teamFeed.ResumeIfPausedAsync(enrollment, ct);
 
         var entity = await _db.TaskSubmissions
             .AsNoTracking()

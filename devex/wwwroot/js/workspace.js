@@ -122,6 +122,10 @@
   const prTopBtn = document.getElementById('ws-pr-top-btn');
   const prTopLabelEl = document.getElementById('ws-pr-top-label');
   const prErrorEl = document.getElementById('ws-pr-error');
+  const prReviewingEl = document.getElementById('ws-pr-reviewing');
+  const prReviewingSubEl = document.getElementById('ws-pr-reviewing-sub');
+  const prStepCiEl = document.getElementById('ws-pr-step-ci');
+  const prStepReviewEl = document.getElementById('ws-pr-step-review');
   const prLoadingEl = document.getElementById('ws-pr-loading');
   const prOpenViewEl = document.getElementById('ws-pr-open-view');
   const prDefaultBranchEl = document.getElementById('ws-pr-default-branch');
@@ -151,6 +155,7 @@
 
   const boardToggleBtn = document.getElementById('ws-board-toggle');
   const boardCountEl = document.getElementById('ws-board-count');
+  const activeTicketStorageKey = scenarioCode ? `devex_active_ticket_${scenarioCode}` : '';
   const boardBackdropEl = document.getElementById('ws-board-backdrop');
   const boardDrawerEl = document.getElementById('ws-board-drawer');
   const boardSubEl = document.getElementById('ws-board-sub');
@@ -165,13 +170,21 @@
   const boardDetailViewEl = document.getElementById('ws-board-detail-view');
   const boardDetailBackBtn = document.getElementById('ws-board-detail-back');
   const boardDetailKeyEl = document.getElementById('ws-board-detail-key');
+  const boardDetailReqEl = document.getElementById('ws-board-detail-req');
+  const boardDetailSubStatusEl = document.getElementById('ws-board-detail-substatus');
+  const boardDetailMetaEl = document.getElementById('ws-board-detail-meta');
+  const boardDetailStatusControlsEl = document.getElementById('ws-board-detail-status-controls');
+  const boardDetailReadonlyStatusEl = document.getElementById('ws-board-detail-readonly-status');
   const boardDetailStatusBtns = Array.from(document.querySelectorAll('[data-ws-detail-status]'));
+  const boardDetailNoteToggleBtn = document.getElementById('ws-board-note-toggle');
   const boardDetailNoteInput = document.getElementById('ws-board-detail-note');
   const boardDetailTitleEl = document.getElementById('ws-board-detail-title');
-  const boardDetailPillsEl = document.getElementById('ws-board-detail-pills');
   const boardDetailDescEl = document.getElementById('ws-board-detail-desc');
+  const boardDetailCriteriaSecEl = document.getElementById('ws-board-detail-criteria-sec');
   const boardDetailCriteriaEl = document.getElementById('ws-board-detail-criteria');
   const boardDetailHistoryEl = document.getElementById('ws-board-detail-history');
+  const specReqCards = Array.from(document.querySelectorAll('.dx-ws-req-card[data-req-id]'));
+  let initialUrlTaskFocused = false;
   const boardPopoverEl = document.getElementById('ws-board-status-popover');
   const boardPopoverItems = boardPopoverEl
     ? Array.from(boardPopoverEl.querySelectorAll('[data-ws-popover-status]'))
@@ -179,8 +192,10 @@
   const boardEndpoint = `/api/simulations/${encodeURIComponent(scenarioCode)}/tasks`;
   let boardDrawerOpen = false;
   let boardLoaded = false;
+  let boardReadOnly = false;
   let boardTasks = [];
   let boardProgress = bootstrap.taskProgress || null;
+  let activeTicketId = '';
   let activeBoardFilter = 'all';
   let activeBoardTaskId = null;
   let draggedBoardTaskId = null;
@@ -309,15 +324,32 @@
     }
   }
 
+  function hideToast() {
+    if (!toastEl) return;
+    clearTimeout(toastTimer);
+    toastEl.hidden = true;
+  }
+
+  function createToastCloseBtn() {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'dx-ws-toast-close';
+    btn.setAttribute('aria-label', 'Dismiss notification');
+    btn.textContent = '×';
+    btn.addEventListener('click', hideToast);
+    return btn;
+  }
+
   function showToast(message, isPass) {
     if (!toastEl) return;
-    toastEl.textContent = message;
+    toastEl.innerHTML = '';
+    const textSpan = document.createElement('span');
+    textSpan.textContent = message;
+    toastEl.append(textSpan, createToastCloseBtn());
     toastEl.className = 'dx-ws-toast' + (isPass ? ' is-pass' : '');
     toastEl.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      toastEl.hidden = true;
-    }, 2600);
+    toastTimer = setTimeout(hideToast, 3200);
   }
 
   let unreadSquadCount = Number(bootstrap.unreadTeamUpdatesCount) || 0;
@@ -353,17 +385,14 @@
     link.style.cursor = 'pointer';
     link.textContent = 'Open Team';
     link.addEventListener('click', () => {
-      toastEl.hidden = true;
+      hideToast();
       setTeamDrawerOpen(true);
     });
-    toastEl.appendChild(msgSpan);
-    toastEl.appendChild(link);
+    toastEl.append(msgSpan, link, createToastCloseBtn());
     toastEl.className = 'dx-ws-toast is-nudge';
     toastEl.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      toastEl.hidden = true;
-    }, 5500);
+    toastTimer = setTimeout(hideToast, 5500);
   }
 
   function relayoutEditor() {
@@ -618,7 +647,8 @@
     let res = null;
     const savePromise = window.dx.api('PUT', draftEndpoint, {
       files: snapshot.list,
-      language: 'csharp'
+      language: 'csharp',
+      activeTaskId: activeTicketId || null
     });
     inFlightSavePromise = savePromise;
     try {
@@ -662,6 +692,9 @@
       }
 
       setSaveIndicator('saved', 'Saved', lastSavedAtIso);
+      if (res.data.taskUpdate) {
+        syncTaskFromServer(res.data.taskUpdate);
+      }
       if (res.data.teamUpdate) {
         handleTeamUpdateNudge(res.data.teamUpdate);
       }
@@ -2334,6 +2367,7 @@
       renderSubmissionDetail(submission);
       setLeftPaneOpen(true);
       switchLeftTab('history');
+      void loadBoardDrawerData(true);
 
       const showPostSubmitNotice = () => {
         if (teamUpdate) {
@@ -2643,7 +2677,7 @@
 
       teamChannelData = res.data;
       const ch = res.data.channel;
-      if (teamTitleEl) teamTitleEl.textContent = ch.squadName || 'Squad Channel';
+      if (teamTitleEl) teamTitleEl.textContent = ch.squadName || 'Team Channel';
       if (teamSubEl) teamSubEl.textContent = `${ch.companyName || ''} · ${ch.ticketId || scenarioCode}`;
       updateSquadBadge(ch.unreadCount);
       if (teamComposerEl) {
@@ -2818,10 +2852,11 @@
   function updatePrBadges(status) {
     if (prTopBtn) prTopBtn.dataset.prStatus = status || '';
     if (prTopLabelEl) {
-      prTopLabelEl.textContent = status === 'approved' ? 'PR · Approved'
-        : status === 'merged' ? 'PR · Merged'
-        : status === 'changes_requested' ? 'PR · Changes'
-        : 'Open PR';
+      prTopLabelEl.textContent = status === 'in_review' ? 'PR · In Review'
+        : status === 'approved' ? 'PR · Approved'
+          : status === 'merged' ? 'PR · Merged'
+            : status === 'changes_requested' ? 'PR · Changes'
+              : 'Open PR';
     }
   }
 
@@ -3027,10 +3062,10 @@
     if (prHeaderEl) {
       const statusLabel = pr.status === 'merged' ? 'Merged'
         : pr.status === 'approved' ? 'Approved'
-        : 'Changes requested';
+          : 'Changes requested';
       const statusDotClass = pr.status === 'merged' ? 'is-merged'
         : pr.status === 'approved' ? 'is-approved'
-        : 'is-changes_requested';
+          : 'is-changes_requested';
 
       prHeaderEl.innerHTML = '';
 
@@ -3371,15 +3406,67 @@
     }
   }
 
+  function sleepMs(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  function setPrReviewingStage(stage) {
+    if (!prReviewingEl) return;
+    if (!stage) {
+      prReviewingEl.hidden = true;
+      return;
+    }
+    prReviewingEl.hidden = false;
+    const isCodeReview = stage === 'review';
+    if (prReviewingSubEl) {
+      prReviewingSubEl.textContent = isCodeReview
+        ? 'Waiting for Tech Lead code review...'
+        : 'Running CI checks and unit tests...';
+    }
+    if (prStepCiEl) {
+      prStepCiEl.classList.toggle('is-active', !isCodeReview);
+      prStepCiEl.classList.toggle('is-done', isCodeReview);
+    }
+    if (prStepReviewEl) {
+      prStepReviewEl.classList.toggle('is-active', isCodeReview);
+      prStepReviewEl.classList.remove('is-done');
+    }
+  }
+
+  function setOptimisticBoardInReview() {
+    if (!Array.isArray(boardTasks) || boardTasks.length === 0) return;
+    let changed = false;
+    boardTasks.forEach(t => {
+      if (t.isLearnerEligible !== false && t.status !== 'done') {
+        t.status = 'in_review';
+        t.subStatus = null;
+        changed = true;
+      }
+    });
+    if (changed) {
+      renderActiveTicketBar();
+      renderBoardKanban();
+    }
+  }
+
   async function submitOpenOrPushPr(title, description) {
     setPrError('');
     if (hasUnsavedChanges() || retryAttempt > 0) {
       void saveNow();
     }
+    const prevStatus = prData ? prData.status : '';
     const targetBtn = prData ? prPushBtn : prOpenSubmitBtn;
     if (targetBtn) targetBtn.disabled = true;
+    if (prMergeBtn) prMergeBtn.disabled = true;
     const origLabel = targetBtn ? targetBtn.textContent : '';
-    if (targetBtn) targetBtn.textContent = prData ? 'Pushing & reviewing...' : 'Opening PR...';
+    if (targetBtn) targetBtn.textContent = 'In Review...';
+
+    updatePrBadges('in_review');
+    setOptimisticBoardInReview();
+    setPrReviewingStage('ci');
+
+    const startedAt = Date.now();
+    const stageTimer = setTimeout(() => setPrReviewingStage('review'), 700);
 
     try {
       const res = await window.dx.api('POST', prEndpoint, {
@@ -3387,24 +3474,44 @@
         description: description || null,
         files: collectSubmittedFiles()
       });
+
+      clearTimeout(stageTimer);
+
       if (!res.ok || !res.data) {
+        setPrReviewingStage(null);
+        updatePrBadges(prevStatus);
+        void loadBoardDrawerData(true);
         setPrError((res.data && res.data.error) || 'Failed to update pull request.');
         return;
       }
+
+      const elapsed = Date.now() - startedAt;
+      if (elapsed < 700) {
+        await sleepMs(700 - elapsed);
+      }
+      setPrReviewingStage('review');
+      await sleepMs(1100);
+      setPrReviewingStage(null);
+
       prLoaded = true;
       renderPullRequest(res.data.pullRequest);
       if (res.data.submissionHistory && typeof renderHistoryList === 'function') {
         renderHistoryList(res.data.submissionHistory);
       }
+      void loadBoardDrawerData(true);
       if (res.data.teamUpdate) {
         handleTeamUpdateNudge(res.data.teamUpdate);
       }
       showToast(
         res.data.pullRequest.status === 'approved'
           ? 'PR approved and ready to merge!'
-          : 'PR updated — review requested changes.',
+          : 'PR updated. Review requested changes.',
         res.data.pullRequest.status === 'approved');
     } catch {
+      clearTimeout(stageTimer);
+      setPrReviewingStage(null);
+      updatePrBadges(prevStatus);
+      void loadBoardDrawerData(true);
       setPrError('Network error while updating pull request.');
     } finally {
       if (targetBtn) {
@@ -3644,6 +3751,256 @@
     return boardTasks.find(t => t.id === taskId) || null;
   }
 
+  function getLearnerTasks() {
+    return boardTasks.filter(t => t.isLearnerEligible !== false);
+  }
+
+  function findTaskByIdOrKey(tasks, idOrKey) {
+    if (!idOrKey) return null;
+    const needle = String(idOrKey).trim().toLowerCase();
+    return tasks.find(t =>
+      String(t.id || '').toLowerCase() === needle ||
+      String(t.taskKey || '').toLowerCase() === needle
+    ) || null;
+  }
+
+  function pickDefaultActiveTicket(tasks, serverActiveTaskId) {
+    const eligible = tasks.filter(t => t.isLearnerEligible !== false);
+    if (eligible.length === 0) return '';
+
+    const urlParam = new URLSearchParams(window.location.search).get('task');
+    const urlMatch = findTaskByIdOrKey(eligible, urlParam);
+    if (urlMatch) return urlMatch.id;
+
+    if (activeTicketId) {
+      const current = eligible.find(t => t.id === activeTicketId);
+      if (current) return current.id;
+    }
+
+    try {
+      const saved = activeTicketStorageKey ? sessionStorage.getItem(activeTicketStorageKey) : '';
+      const savedMatch = findTaskByIdOrKey(eligible, saved);
+      if (savedMatch) return savedMatch.id;
+    } catch {
+      // Ignore storage errors.
+    }
+
+    if (serverActiveTaskId) {
+      const serverMatch = eligible.find(t => t.id === serverActiveTaskId);
+      if (serverMatch) return serverMatch.id;
+    }
+
+    const firstOpen = eligible.find(t => t.status !== 'done');
+    return (firstOpen || eligible[0]).id;
+  }
+
+  function createStatusIconSvg(status) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    const accent = (BOARD_STATUS_META[status] && BOARD_STATUS_META[status].accent) || 'todo';
+    svg.setAttribute('class', `dx-ws-status-svg dx-ws-status-svg--${accent}`);
+    svg.setAttribute('width', '14');
+    svg.setAttribute('height', '14');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+
+    if (status === 'done') {
+      const circle = document.createElementNS(ns, 'circle');
+      circle.setAttribute('cx', '8');
+      circle.setAttribute('cy', '8');
+      circle.setAttribute('r', '6.5');
+      circle.setAttribute('fill', 'currentColor');
+      const check = document.createElementNS(ns, 'path');
+      check.setAttribute('d', 'M5.2 8.2L7.1 10.1L11 6');
+      check.setAttribute('stroke', 'var(--bd-check-fg)');
+      check.setAttribute('stroke-width', '1.75');
+      check.setAttribute('stroke-linecap', 'round');
+      check.setAttribute('stroke-linejoin', 'round');
+      svg.append(circle, check);
+    } else if (status === 'in_progress') {
+      const circle = document.createElementNS(ns, 'circle');
+      circle.setAttribute('cx', '8');
+      circle.setAttribute('cy', '8');
+      circle.setAttribute('r', '5.75');
+      circle.setAttribute('stroke', 'currentColor');
+      circle.setAttribute('stroke-width', '1.6');
+      const half = document.createElementNS(ns, 'path');
+      half.setAttribute('d', 'M8 2.25A5.75 5.75 0 0 1 8 13.75Z');
+      half.setAttribute('fill', 'currentColor');
+      svg.append(circle, half);
+    } else if (status === 'in_review') {
+      const circle = document.createElementNS(ns, 'circle');
+      circle.setAttribute('cx', '8');
+      circle.setAttribute('cy', '8');
+      circle.setAttribute('r', '5.75');
+      circle.setAttribute('stroke', 'currentColor');
+      circle.setAttribute('stroke-width', '1.6');
+      const dot = document.createElementNS(ns, 'circle');
+      dot.setAttribute('cx', '8');
+      dot.setAttribute('cy', '8');
+      dot.setAttribute('r', '2.6');
+      dot.setAttribute('fill', 'currentColor');
+      svg.append(circle, dot);
+    } else {
+      const circle = document.createElementNS(ns, 'circle');
+      circle.setAttribute('cx', '8');
+      circle.setAttribute('cy', '8');
+      circle.setAttribute('r', '5.75');
+      circle.setAttribute('stroke', 'currentColor');
+      circle.setAttribute('stroke-width', '1.6');
+      svg.append(circle);
+    }
+
+    return svg;
+  }
+
+  function renderActiveTicketBar() {
+    const eligible = getLearnerTasks();
+    if (eligible.length > 0 && !eligible.some(t => t.id === activeTicketId)) {
+      activeTicketId = pickDefaultActiveTicket(boardTasks, null);
+    }
+
+    const byReq = new Map();
+    eligible.forEach(t => {
+      if (t.requirementId) byReq.set(String(t.requirementId).toLowerCase(), t);
+    });
+
+    specReqCards.forEach(card => {
+      const reqId = (card.dataset.reqId || '').toLowerCase();
+      const task = byReq.get(reqId) || null;
+      const isSelected = Boolean(task && task.id === activeTicketId);
+      card.classList.toggle('is-active-ticket', isSelected);
+      card.classList.toggle('is-ticket-selectable', Boolean(task));
+
+      if (task) {
+        card.setAttribute('tabindex', '0');
+        card.setAttribute('aria-pressed', String(isSelected));
+        card.title = isSelected
+          ? `Active ticket (${task.taskKey}). Saving code automatically tracks progress here.`
+          : `Click to set ${task.taskKey} as your active ticket. Saving code moves it to In Progress.`;
+      } else {
+        card.removeAttribute('tabindex');
+        card.removeAttribute('aria-pressed');
+        card.removeAttribute('title');
+      }
+
+      const head = card.querySelector('.dx-ws-req-top') || card.querySelector('.dx-ws-req-head');
+      if (!head) return;
+      let metaWrap = head.querySelector('.dx-ws-req-meta');
+      if (!task) {
+        if (metaWrap) metaWrap.remove();
+        return;
+      }
+      if (!metaWrap) {
+        metaWrap = document.createElement('span');
+        metaWrap.className = 'dx-ws-req-meta';
+        head.appendChild(metaWrap);
+      }
+
+      const meta = BOARD_STATUS_META[task.status] || BOARD_STATUS_META.todo;
+      const label = task.subStatus === 'changes_requested'
+        ? 'Changes Requested'
+        : task.subStatus === 'blocked'
+          ? 'Blocked'
+          : meta.label;
+      const stateCls = task.subStatus === 'changes_requested'
+        ? 'is-changes'
+        : task.subStatus === 'blocked'
+          ? 'is-blocked'
+          : `is-${task.status}`;
+
+      metaWrap.innerHTML = '';
+      if (isSelected) {
+        const activePill = document.createElement('span');
+        activePill.className = 'dx-ws-req-active-pill';
+        activePill.innerHTML = '<i aria-hidden="true"></i>Active';
+        metaWrap.appendChild(activePill);
+      } else if (task.status !== 'done') {
+        const cue = document.createElement('span');
+        cue.className = 'dx-ws-req-set-cue';
+        cue.textContent = 'Set active';
+        metaWrap.appendChild(cue);
+      }
+
+      const statusEl = document.createElement('span');
+      statusEl.className = `dx-ws-req-status ${stateCls}`;
+      statusEl.textContent = label;
+      metaWrap.appendChild(statusEl);
+    });
+  }
+
+  function setActiveTicket(taskId, announce) {
+    const prevId = activeTicketId;
+    activeTicketId = taskId || '';
+    try {
+      if (activeTicketStorageKey && activeTicketId) {
+        sessionStorage.setItem(activeTicketStorageKey, activeTicketId);
+      }
+    } catch {
+      // Ignore storage errors.
+    }
+    renderActiveTicketBar();
+    if (boardLoaded) {
+      renderBoardKanban();
+    }
+    if (announce && activeTicketId && activeTicketId !== prevId) {
+      const task = findBoardTask(activeTicketId);
+      if (task) {
+        showToast(`Active ticket set to ${task.taskKey}. Saving code will track progress here.`, true);
+      }
+    }
+  }
+
+  function syncTaskFromServer(updatedTask) {
+    if (!updatedTask || !updatedTask.id) return;
+    const prev = boardTasks.find(t => t.id === updatedTask.id);
+    const statusChanged = !prev || prev.status !== updatedTask.status;
+
+    const idx = boardTasks.findIndex(t => t.id === updatedTask.id);
+    if (idx >= 0) boardTasks[idx] = updatedTask;
+    else boardTasks.push(updatedTask);
+
+    if (statusChanged) {
+      const eligible = getLearnerTasks();
+      const todoCount = eligible.filter(t => t.status === 'todo').length;
+      const inProgressCount = eligible.filter(t => t.status === 'in_progress').length;
+      const inReviewCount = eligible.filter(t => t.status === 'in_review').length;
+      const doneCount = eligible.filter(t => t.status === 'done').length;
+      const total = eligible.length;
+      updateBoardProgressChrome({
+        totalTasks: total,
+        todoCount,
+        inProgressCount,
+        inReviewCount,
+        doneCount,
+        completionPercent: total > 0 ? Math.round((doneCount / total) * 100) : 0
+      });
+    }
+
+    renderActiveTicketBar();
+    if (boardLoaded) {
+      renderBoardKanban();
+    }
+  }
+
+  function focusActiveTicketCriteria() {
+    const task = findBoardTask(activeTicketId);
+    if (!task || !task.requirementId) return;
+    if (workbenchEl && workbenchEl.classList.contains('is-left-collapsed')) {
+      setLeftPaneOpen(true);
+    }
+    switchLeftTab('brief');
+    const card = Array.from(document.querySelectorAll('.dx-ws-req-card[data-req-id]'))
+      .find(el => (el.dataset.reqId || '').toLowerCase() === String(task.requirementId).toLowerCase());
+    if (!card) return;
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.classList.remove('is-ticket-focus');
+    void card.offsetWidth;
+    card.classList.add('is-ticket-focus');
+    setTimeout(() => card.classList.remove('is-ticket-focus'), 1800);
+  }
+
   function matchesBoardFilters(task) {
     if (!task) return false;
     if (activeBoardFilter === 'open' && task.status === 'done') return false;
@@ -3659,10 +4016,12 @@
     const meta = BOARD_STATUS_META[task.status] || BOARD_STATUS_META.todo;
     const criteria = Array.isArray(task.acceptanceCriteria) ? task.acceptanceCriteria : [];
     const isExpanded = expandedBoardAcIds.has(task.id);
+    const isTeammate = task.ownerKind === 'teammate';
+    const canMove = !boardReadOnly && !isTeammate;
 
     const card = document.createElement('article');
-    card.className = 'dx-ws-task-card';
-    card.draggable = true;
+    card.className = `dx-ws-task-card${isTeammate ? ' is-teammate' : ''}`;
+    card.draggable = canMove;
     card.dataset.taskId = task.id;
     card.dataset.taskStatus = task.status;
 
@@ -3672,14 +4031,20 @@
     const ringBtn = document.createElement('button');
     ringBtn.type = 'button';
     ringBtn.className = 'dx-ws-task-ring-btn';
-    ringBtn.dataset.wsStatusMenu = task.id;
-    ringBtn.setAttribute('aria-haspopup', 'menu');
-    ringBtn.setAttribute('aria-expanded', 'false');
-    ringBtn.setAttribute('aria-label', `Change status for ${task.title || task.taskKey}`);
-    ringBtn.title = `Status: ${meta.label} (click to change)`;
-    const ringIco = document.createElement('span');
-    ringIco.className = `dx-ws-status-ring dx-ws-status-ring--${meta.accent}`;
-    ringBtn.appendChild(ringIco);
+    ringBtn.disabled = !canMove;
+    if (canMove) {
+      ringBtn.dataset.wsStatusMenu = task.id;
+      ringBtn.setAttribute('aria-haspopup', 'menu');
+      ringBtn.setAttribute('aria-expanded', 'false');
+      ringBtn.setAttribute('aria-label', `Change status for ${task.title || task.taskKey}`);
+      ringBtn.title = `Status: ${meta.label} (click to change)`;
+    } else {
+      ringBtn.setAttribute('aria-label', `Status: ${meta.label} (read-only)`);
+      ringBtn.title = isTeammate
+        ? `Assigned to ${task.assigneeName || 'teammate'} · Updates automatically`
+        : `Status: ${meta.label} (read-only)`;
+    }
+    ringBtn.appendChild(createStatusIconSvg(task.status));
 
     const content = document.createElement('div');
     content.className = 'dx-ws-task-content';
@@ -3693,6 +4058,31 @@
     reqPill.className = 'dx-id dx-ws-task-req';
     reqPill.textContent = task.requirementId || 'TASK';
     top.append(keyEl, reqPill);
+
+    if (isTeammate && task.assigneeName) {
+      const mateMeta = document.createElement('span');
+      mateMeta.className = 'dx-ws-task-mate-name';
+      mateMeta.textContent = task.assigneeName;
+      top.appendChild(mateMeta);
+    } else if (!isTeammate && task.id === activeTicketId) {
+      const activeTag = document.createElement('span');
+      activeTag.className = 'dx-ws-task-active-tag';
+      activeTag.textContent = 'Active';
+      activeTag.title = 'Saving code automatically tracks progress on this ticket';
+      top.appendChild(activeTag);
+    }
+
+    if (task.subStatus === 'changes_requested') {
+      const subPill = document.createElement('span');
+      subPill.className = 'dx-ws-task-subpill is-changes';
+      subPill.textContent = 'Changes Requested';
+      top.appendChild(subPill);
+    } else if (task.subStatus === 'blocked') {
+      const subPill = document.createElement('span');
+      subPill.className = 'dx-ws-task-subpill is-blocked';
+      subPill.textContent = 'Blocked';
+      top.appendChild(subPill);
+    }
 
     if (task.dueAt) {
       const overdue = isBoardTaskOverdue(task);
@@ -3724,7 +4114,7 @@
       const chev = document.createElement('span');
       chev.className = 'dx-ws-task-ac-chev';
       chev.setAttribute('aria-hidden', 'true');
-      chev.textContent = '▸';
+      chev.innerHTML = '<svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>';
       const lbl = document.createElement('span');
       lbl.textContent = `${criteria.length} ${criteria.length === 1 ? 'criterion' : 'criteria'}`;
       acToggle.append(chev, lbl);
@@ -3733,18 +4123,18 @@
       subRow.appendChild(document.createElement('span'));
     }
 
-    const quickBtn = document.createElement('button');
-    quickBtn.type = 'button';
-    quickBtn.className = 'dx-ws-task-quick-btn';
-    quickBtn.dataset.wsQuickMove = task.id;
-    quickBtn.dataset.wsTargetStatus = meta.nextStatus;
-    quickBtn.textContent = meta.nextLabel;
-    quickBtn.title = `Move to ${BOARD_STATUS_META[meta.nextStatus].label}`;
-    subRow.appendChild(quickBtn);
+    if (canMove) {
+      const quickBtn = document.createElement('button');
+      quickBtn.type = 'button';
+      quickBtn.className = 'dx-ws-task-quick-btn';
+      quickBtn.dataset.wsQuickMove = task.id;
+      quickBtn.dataset.wsTargetStatus = meta.nextStatus;
+      quickBtn.textContent = meta.nextLabel;
+      quickBtn.title = `Move to ${BOARD_STATUS_META[meta.nextStatus].label}`;
+      subRow.appendChild(quickBtn);
+    }
 
     content.append(top, titleH, subRow);
-    mainRow.append(ringBtn, content);
-    card.appendChild(mainRow);
 
     if (criteria.length > 0 && isExpanded) {
       const peek = document.createElement('ul');
@@ -3754,8 +4144,11 @@
         appendInlineCodeText(li, ac);
         peek.appendChild(li);
       });
-      card.appendChild(peek);
+      content.appendChild(peek);
     }
+
+    mainRow.append(ringBtn, content);
+    card.appendChild(mainRow);
 
     return card;
   }
@@ -3785,9 +4178,7 @@
       const headLeft = document.createElement('div');
       headLeft.className = 'dx-ws-board-group-left';
 
-      const ring = document.createElement('span');
-      ring.className = `dx-ws-status-ring dx-ws-status-ring--${meta.accent}`;
-      ring.setAttribute('aria-hidden', 'true');
+      const ring = createStatusIconSvg(status);
 
       const title = document.createElement('h3');
       title.className = 'dx-ws-board-group-title';
@@ -3845,7 +4236,14 @@
   function showBoardGridView() {
     closeBoardPopover();
     activeBoardTaskId = null;
-    if (boardDetailNoteInput) boardDetailNoteInput.value = '';
+    if (boardDetailNoteInput) {
+      boardDetailNoteInput.value = '';
+      boardDetailNoteInput.hidden = true;
+    }
+    if (boardDetailNoteToggleBtn) {
+      boardDetailNoteToggleBtn.setAttribute('aria-expanded', 'false');
+      boardDetailNoteToggleBtn.textContent = '+ Add note';
+    }
     if (boardDetailViewEl) boardDetailViewEl.hidden = true;
     if (boardGridViewEl) boardGridViewEl.hidden = false;
   }
@@ -3856,48 +4254,106 @@
     closeBoardPopover();
     if (activeBoardTaskId !== task.id && boardDetailNoteInput) {
       boardDetailNoteInput.value = '';
+      boardDetailNoteInput.hidden = true;
+      if (boardDetailNoteToggleBtn) {
+        boardDetailNoteToggleBtn.setAttribute('aria-expanded', 'false');
+        boardDetailNoteToggleBtn.textContent = '+ Add note';
+      }
     }
     activeBoardTaskId = task.id;
 
     if (boardDetailKeyEl) boardDetailKeyEl.textContent = task.taskKey || '';
+    if (boardDetailReqEl) {
+      boardDetailReqEl.textContent = task.requirementId || '';
+      boardDetailReqEl.hidden = !task.requirementId;
+    }
     if (boardDetailTitleEl) boardDetailTitleEl.textContent = task.title || 'Task Details';
+
+    if (boardDetailSubStatusEl) {
+      if (task.subStatus === 'changes_requested') {
+        boardDetailSubStatusEl.textContent = 'Changes Requested';
+        boardDetailSubStatusEl.className = 'dx-ws-task-subpill is-changes';
+        boardDetailSubStatusEl.hidden = false;
+      } else if (task.subStatus === 'blocked') {
+        boardDetailSubStatusEl.textContent = 'Blocked';
+        boardDetailSubStatusEl.className = 'dx-ws-task-subpill is-blocked';
+        boardDetailSubStatusEl.hidden = false;
+      } else {
+        boardDetailSubStatusEl.hidden = true;
+      }
+    }
+
+    const isTeammate = task.ownerKind === 'teammate';
+    const canMove = !boardReadOnly && !isTeammate;
+
+    if (boardDetailStatusControlsEl) boardDetailStatusControlsEl.hidden = !canMove;
+    if (boardDetailNoteToggleBtn) boardDetailNoteToggleBtn.hidden = !canMove;
+    if (boardDetailReadonlyStatusEl) {
+      boardDetailReadonlyStatusEl.hidden = canMove;
+      if (!canMove) {
+        const meta = BOARD_STATUS_META[task.status] || BOARD_STATUS_META.todo;
+        boardDetailReadonlyStatusEl.innerHTML = '';
+        const pill = document.createElement('span');
+        pill.className = 'dx-ws-board-readonly-pill';
+        pill.appendChild(createStatusIconSvg(task.status));
+        const lbl = document.createElement('span');
+        lbl.textContent = meta.label;
+        pill.appendChild(lbl);
+        const caption = document.createElement('span');
+        caption.className = 'dx-ws-board-readonly-caption';
+        caption.textContent = isTeammate
+          ? 'Updates automatically with sprint events'
+          : 'Completed simulation · Read-only';
+        boardDetailReadonlyStatusEl.append(pill, caption);
+      }
+    }
 
     boardDetailStatusBtns.forEach(btn => {
       const isActive = btn.dataset.wsDetailStatus === task.status;
       btn.classList.toggle('is-active', isActive);
       btn.setAttribute('aria-checked', String(isActive));
+      btn.disabled = !canMove;
     });
+    if (boardDetailNoteInput) {
+      boardDetailNoteInput.disabled = !canMove;
+    }
 
-    if (boardDetailPillsEl) {
-      boardDetailPillsEl.innerHTML = '';
-      const req = document.createElement('span');
-      req.className = 'dx-id dx-ws-task-req';
-      req.textContent = task.requirementId || 'TASK';
-      boardDetailPillsEl.appendChild(req);
+    if (boardDetailMetaEl) {
+      boardDetailMetaEl.innerHTML = '';
+      const assigneeLabel = isTeammate && task.assigneeName
+        ? task.assigneeName
+        : task.ownerKind === 'unassigned'
+          ? 'Unassigned'
+          : (bootstrap.playerName || 'You');
 
-      if (task.dueAt) {
-        const overdue = isBoardTaskOverdue(task);
-        const due = document.createElement('span');
-        due.className = `dx-ws-task-pill${overdue ? ' is-overdue' : ''}`;
-        due.textContent = `${formatBoardShortDue(task.dueAt, task)}`;
-        due.title = formatFullTime(task.dueAt);
-        boardDetailPillsEl.appendChild(due);
-      }
+      const entries = [
+        { label: 'Assignee', value: assigneeLabel, title: assigneeLabel, overdue: false },
+        {
+          label: 'Due',
+          value: task.dueAt ? formatBoardShortDue(task.dueAt, task) : '—',
+          title: task.dueAt ? formatFullTime(task.dueAt) : '',
+          overdue: Boolean(task.dueAt && isBoardTaskOverdue(task))
+        },
+        {
+          label: 'Updated',
+          value: task.statusChangedAt ? formatRelativeTime(task.statusChangedAt) : '—',
+          title: task.statusChangedAt ? formatFullTime(task.statusChangedAt) : '',
+          overdue: false
+        }
+      ];
 
-      if (bootstrap.playerName) {
-        const assignee = document.createElement('span');
-        assignee.className = 'dx-ws-task-pill';
-        assignee.textContent = bootstrap.playerName;
-        boardDetailPillsEl.appendChild(assignee);
-      }
-
-      if (task.statusChangedAt) {
-        const upd = document.createElement('span');
-        upd.className = 'dx-ws-task-pill';
-        upd.textContent = `Updated ${formatRelativeTime(task.statusChangedAt)}`;
-        upd.title = formatFullTime(task.statusChangedAt);
-        boardDetailPillsEl.appendChild(upd);
-      }
+      entries.forEach(entry => {
+        const cell = document.createElement('div');
+        cell.className = 'dx-ws-board-meta-item';
+        const dt = document.createElement('dt');
+        dt.textContent = entry.label;
+        const dd = document.createElement('dd');
+        dd.textContent = entry.value;
+        if (entry.title) dd.title = entry.title;
+        if (entry.overdue) dd.classList.add('is-overdue');
+        cell.append(dt, dd);
+        boardDetailMetaEl.appendChild(cell);
+      });
     }
 
     if (boardDetailDescEl) {
@@ -3908,17 +4364,14 @@
     if (boardDetailCriteriaEl) {
       boardDetailCriteriaEl.innerHTML = '';
       const criteria = Array.isArray(task.acceptanceCriteria) ? task.acceptanceCriteria : [];
-      if (criteria.length === 0) {
-        const li = document.createElement('li');
-        li.textContent = 'No acceptance criteria listed.';
-        boardDetailCriteriaEl.appendChild(li);
-      } else {
-        criteria.forEach(ac => {
-          const li = document.createElement('li');
-          appendInlineCodeText(li, ac);
-          boardDetailCriteriaEl.appendChild(li);
-        });
+      if (boardDetailCriteriaSecEl) {
+        boardDetailCriteriaSecEl.hidden = criteria.length === 0;
       }
+      criteria.forEach(ac => {
+        const li = document.createElement('li');
+        appendInlineCodeText(li, ac);
+        boardDetailCriteriaEl.appendChild(li);
+      });
     }
 
     if (boardDetailHistoryEl) {
@@ -3982,7 +4435,9 @@
       const payload = trimmedNote ? { status: targetStatus, note: trimmedNote } : { status: targetStatus };
       const res = await window.dx.api('PATCH', url, payload);
       if (!res.ok || !res.data || !res.data.task) {
-        setBoardError((res.data && res.data.error) || 'Could not update task status.');
+        const msg = (res.data && res.data.error) || 'Could not update task status.';
+        setBoardError(msg);
+        showToast(msg, false);
         return;
       }
 
@@ -3997,6 +4452,7 @@
 
       updateBoardProgressChrome(res.data.progress);
       renderBoardKanban();
+      renderActiveTicketBar();
 
       if (activeBoardTaskId === taskId && boardDetailViewEl && !boardDetailViewEl.hidden) {
         openBoardTaskDetail(taskId);
@@ -4006,6 +4462,7 @@
       showToast(res.data.message || `${updated.taskKey} moved to ${lbl}.`, true);
     } catch {
       setBoardError('Network error while updating task status.');
+      showToast('Network error while updating task status.', false);
     } finally {
       if (card) card.classList.remove('is-saving');
     }
@@ -4033,11 +4490,18 @@
       }
 
       boardLoaded = true;
+      boardReadOnly = Boolean(res.data.isReadOnlyArchive || (res.data.enrollment && res.data.enrollment.status === 'completed'));
       boardTasks = Array.isArray(res.data.tasks) ? res.data.tasks : [];
+      activeTicketId = pickDefaultActiveTicket(boardTasks, res.data.activeTaskId || null);
       if (res.data.progress) {
         updateBoardProgressChrome(res.data.progress);
       }
+      renderActiveTicketBar();
       renderBoardKanban();
+      if (!initialUrlTaskFocused && new URLSearchParams(window.location.search).get('task')) {
+        initialUrlTaskFocused = true;
+        focusActiveTicketCriteria();
+      }
       if (activeBoardTaskId && boardDetailViewEl && !boardDetailViewEl.hidden) {
         if (findBoardTask(activeBoardTaskId)) {
           openBoardTaskDetail(activeBoardTaskId);
@@ -4088,6 +4552,32 @@
 
   if (boardToggleBtn) {
     boardToggleBtn.addEventListener('click', () => setBoardDrawerOpen(!boardDrawerOpen));
+  }
+
+  specReqCards.forEach(card => {
+    const activateCard = () => {
+      const reqId = (card.dataset.reqId || '').toLowerCase();
+      if (!reqId) return;
+      const match = getLearnerTasks().find(t => String(t.requirementId || '').toLowerCase() === reqId);
+      if (match) setActiveTicket(match.id, true);
+    };
+    card.addEventListener('click', activateCard);
+    card.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        activateCard();
+      }
+    });
+  });
+
+  if (boardDetailNoteToggleBtn && boardDetailNoteInput) {
+    boardDetailNoteToggleBtn.addEventListener('click', () => {
+      const willOpen = boardDetailNoteInput.hidden;
+      boardDetailNoteInput.hidden = !willOpen;
+      boardDetailNoteToggleBtn.setAttribute('aria-expanded', String(willOpen));
+      boardDetailNoteToggleBtn.textContent = willOpen ? 'Hide note' : '+ Add note';
+      if (willOpen) boardDetailNoteInput.focus();
+    });
   }
 
   if (boardCloseBtn) {
@@ -4276,5 +4766,21 @@
   renderFileTabs();
   const hydrationPromise = hydrateInitialDrafts();
   void loadSubmissionHistory();
+  if (!isPreviewMode && boardDrawerEl) {
+    void loadBoardDrawerData(true);
+  }
   initMonaco(hydrationPromise);
 })();
+
+document.addEventListener('click', e => {
+  const chip = e.target.closest('[data-ws-quick-badge]');
+  if (!chip) return;
+  const input = document.getElementById('ws-team-summary');
+  const badge = chip.dataset.wsQuickBadge || 'on_track';
+  const text = chip.dataset.wsQuickText || '';
+  if (input) input.value = text;
+  const radio = document.querySelector(`input[name="wsTeamStatus"][value="${badge}"]`);
+  if (radio) radio.checked = true;
+  const form = document.getElementById('ws-team-form');
+  if (form && typeof form.requestSubmit === 'function') form.requestSubmit();
+});

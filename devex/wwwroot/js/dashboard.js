@@ -923,3 +923,34 @@
     scheduleHybridAutoRead(state.selectedScenarioCode);
   }
 })();
+
+(function () {
+  const personaRail = document.getElementById('dash-persona-rail');
+  if (personaRail) {
+    personaRail.addEventListener('click', e => {
+      const btn = e.target.closest('[data-persona-channel]');
+      if (!btn) return;
+      const role = btn.dataset.personaChannel || 'all';
+      personaRail.querySelectorAll('[data-persona-channel]').forEach(el => {
+        const active = el === btn;
+        el.classList.toggle('is-active', active);
+        el.setAttribute('aria-selected', String(active));
+      });
+      const filterBtn = document.querySelector(`[data-feed-filter="${role}"]`);
+      if (filterBtn) filterBtn.click();
+    });
+  }
+
+  document.addEventListener('click', e => {
+    const chip = e.target.closest('[data-quick-badge]');
+    if (!chip) return;
+    const summary = document.getElementById('dash-report-summary');
+    const badge = chip.dataset.quickBadge || 'on_track';
+    const text = chip.dataset.quickText || '';
+    if (summary) summary.value = text;
+    const radio = document.querySelector(`input[name="statusBadge"][value="${badge}"]`);
+    if (radio) radio.checked = true;
+    const form = chip.closest('form');
+    if (form && typeof form.requestSubmit === 'function') form.requestSubmit();
+  });
+})();

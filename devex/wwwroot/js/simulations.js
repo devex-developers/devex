@@ -68,6 +68,10 @@
   const briefWorkspaceBtn = document.getElementById('brief-workspace-btn');
   const briefPrimaryBtn = document.getElementById('brief-primary-btn');
   const briefClose = document.getElementById('brief-close');
+  const dropConfirmDialog = document.getElementById('drop-confirm-dialog');
+  const dropConfirmName = document.getElementById('drop-confirm-name');
+  const dropConfirmCancel = document.getElementById('drop-confirm-cancel');
+  const dropConfirmSubmit = document.getElementById('drop-confirm-submit');
   const toastEl = document.getElementById('quest-toast');
   const toastIcon = document.getElementById('quest-toast-icon');
   const toastTitle = document.getElementById('quest-toast-title');
@@ -180,6 +184,13 @@
     return badge;
   }
 
+  function hideQuestToast() {
+    if (!toastEl) return;
+    clearTimeout(toastTimer);
+    toastEl.classList.remove('is-show');
+    toastEl.hidden = true;
+  }
+
   function showQuestToast(title, msg, icon) {
     if (!toastEl) return;
     if (toastIcon && icon) toastIcon.textContent = icon;
@@ -190,10 +201,12 @@
     void toastEl.offsetWidth;
     toastEl.classList.add('is-show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      toastEl.classList.remove('is-show');
-      toastEl.hidden = true;
-    }, 3400);
+    toastTimer = setTimeout(hideQuestToast, 3400);
+  }
+
+  if (toastEl) {
+    const closeBtn = toastEl.querySelector('[data-toast-close]');
+    if (closeBtn) closeBtn.addEventListener('click', hideQuestToast);
   }
 
   function setDifficulty(value) {
@@ -249,18 +262,20 @@
   }
 
   function updateEnrollmentHud(activeCount, pausedCount, earnedXp) {
-    if (heroActiveNum) heroActiveNum.textContent = String(activeCount);
-    if (heroPausedNum) heroPausedNum.textContent = String(pausedCount);
+    if (heroActiveNum) heroActiveNum.textContent = `(${activeCount})`;
+    if (heroPausedNum) heroPausedNum.textContent = `(${pausedCount})`;
     if (activeCountEl) activeCountEl.textContent = `★ ${activeCount} Active`;
     if (pausedCountEl) pausedCountEl.textContent = `⏸ ${pausedCount} Paused`;
 
     const xp = Math.max(0, Number(earnedXp) || 0);
     const level = 1 + Math.floor(xp / 500);
+    const xpToNext = 500 - (xp % 500);
     const levelProgress = Math.round(((xp % 500) / 500) * 100);
     if (hudXpFill) hudXpFill.style.width = `${levelProgress}%`;
     if (hudXpLabel) hudXpLabel.textContent = `${xp} XP`;
     if (hudPlayerLvl) hudPlayerLvl.textContent = `LVL ${level}`;
     if (hudAvatarLvl) hudAvatarLvl.textContent = String(level);
+    if (xpEl) xpEl.textContent = `${xpToNext} XP to LVL ${level + 1}`;
   }
 
   function buildScenarioCard(s, index) {
@@ -428,7 +443,6 @@
     const activeCount = res.data.activeEnrollmentCount ?? 0;
     const pausedCount = res.data.pausedEnrollmentCount ?? 0;
     const earnedXp = res.data.earnedXp ?? 0;
-    const totalXp = scenarios.reduce((sum, s) => sum + (s.xpReward || 0), 0);
 
     gridEl.innerHTML = '';
     scenarios.forEach((s, idx) => gridEl.appendChild(buildScenarioCard(s, idx)));
@@ -437,7 +451,6 @@
     updateCarouselControls();
 
     countEl.textContent = `${scenarios.length} / ${totalCount}`;
-    if (xpEl) xpEl.textContent = `+${totalXp} XP Available`;
     emptyEl.hidden = scenarios.length > 0;
   }
 
@@ -471,6 +484,7 @@
     const maxScroll = Math.max(0, gridEl.scrollWidth - gridEl.clientWidth);
     const hasPrev = gridEl.scrollLeft > 4;
     const hasNext = gridEl.scrollLeft < maxScroll - 4;
+    gridEl.classList.toggle('is-draggable', maxScroll > 4);
     if (carouselViewport) {
       carouselViewport.classList.toggle('has-prev', hasPrev);
       carouselViewport.classList.toggle('has-next', hasNext);
@@ -867,9 +881,6 @@
       const teamBlock = el('div', 'dx-spec-rail-block');
       teamBlock.appendChild(el('h3', 'dx-spec-label', 'Team & Sprint'));
       teamBlock.appendChild(el('div', 'dx-spec-rail-title', s.teamContext.squadName || 'Engineering team'));
-      if (s.teamContext.leadRole) {
-        teamBlock.appendChild(el('div', 'dx-spec-rail-sub', `Lead: ${s.teamContext.leadRole}`));
-      }
       if (s.teamContext.sprintGoal) {
         teamBlock.appendChild(el('p', 'dx-spec-rail-desc', s.teamContext.sprintGoal));
       }
@@ -1111,7 +1122,84 @@
     });
   }
 
+  let dragPointerDown = false;
+  let dragActive = false;
+  let dragStartX = 0;
+  let dragStartScrollLeft = 0;
+  let suppressNextGridClick = false;
+
+  gridEl.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    if (gridEl.scrollWidth <= gridEl.clientWidth + 4) return;
+    if (e.target instanceof Element && e.target.closest('button, a, input, select, textarea')) return;
+
+    dragPointerDown = true;
+    dragActive = false;
+    dragStartX = e.clientX;
+    dragStartScrollLeft = gridEl.scrollLeft;
+  });
+
+  window.addEventListener('pointermove', e => {
+    if (!dragPointerDown) return;
+    const dx = e.clientX - dragStartX;
+    if (!dragActive && Math.abs(dx) >= 6) {
+      dragActive = true;
+      gridEl.classList.add('is-dragging');
+      const sel = window.getSelection && window.getSelection();
+      if (sel && sel.rangeCount > 0) sel.removeAllRanges();
+    }
+    if (dragActive) {
+      gridEl.scrollLeft = dragStartScrollLeft - dx;
+    }
+  });
+
+  function finishCarouselDrag() {
+    if (!dragPointerDown) return;
+    const wasDragging = dragActive;
+    dragPointerDown = false;
+    dragActive = false;
+
+    if (!wasDragging) return;
+
+    gridEl.classList.remove('is-dragging');
+    suppressNextGridClick = true;
+    setTimeout(() => { suppressNextGridClick = false; }, 0);
+
+    const firstCard = gridEl.querySelector('.dx-scenario-card:not([hidden])');
+    const gap = parseFloat(getComputedStyle(gridEl).gap) || 24;
+    const cardStep = firstCard ? firstCard.offsetWidth + gap : 0;
+    const maxScroll = Math.max(0, gridEl.scrollWidth - gridEl.clientWidth);
+
+    if (cardStep > 0 && maxScroll > 0) {
+      const moved = gridEl.scrollLeft - dragStartScrollLeft;
+      let targetIndex;
+      if (Math.abs(moved) > 40 && Math.abs(moved) < cardStep * 0.5) {
+        targetIndex = moved > 0
+          ? Math.ceil(gridEl.scrollLeft / cardStep)
+          : Math.floor(gridEl.scrollLeft / cardStep);
+      } else {
+        targetIndex = Math.round(gridEl.scrollLeft / cardStep);
+      }
+      const targetLeft = Math.min(maxScroll, Math.max(0, targetIndex * cardStep));
+      gridEl.scrollTo({ left: targetLeft, behavior: 'smooth' });
+    }
+  }
+
+  window.addEventListener('pointerup', finishCarouselDrag);
+  window.addEventListener('pointercancel', finishCarouselDrag);
+
+  gridEl.addEventListener('dragstart', e => {
+    if (dragPointerDown || dragActive) e.preventDefault();
+  });
+
   gridEl.addEventListener('click', e => {
+    if (suppressNextGridClick) {
+      suppressNextGridClick = false;
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+
     const skillBtn = e.target.closest('[data-filter-skill]');
     if (skillBtn) {
       const skill = skillBtn.dataset.filterSkill.toLowerCase();
@@ -1150,8 +1238,47 @@
   if (briefDropBtn) {
     briefDropBtn.addEventListener('click', () => {
       if (!currentModalScenario) return;
-      runEnrollmentTransition('drop', currentModalScenario.code, briefDropBtn);
+      if (dropConfirmDialog && typeof dropConfirmDialog.showModal === 'function') {
+        if (dropConfirmName) {
+          dropConfirmName.textContent = currentModalScenario.title || 'this simulation';
+        }
+        dropConfirmDialog.showModal();
+        if (dropConfirmCancel) dropConfirmCancel.focus();
+      } else {
+        runEnrollmentTransition('drop', currentModalScenario.code, briefDropBtn);
+      }
     });
+  }
+
+  if (dropConfirmDialog) {
+    if (dropConfirmCancel) {
+      dropConfirmCancel.addEventListener('click', () => {
+        if (!mutationInFlight) dropConfirmDialog.close();
+      });
+    }
+
+    dropConfirmDialog.addEventListener('click', e => {
+      if (e.target === dropConfirmDialog && !mutationInFlight) {
+        dropConfirmDialog.close();
+      }
+    });
+
+    dropConfirmDialog.addEventListener('cancel', e => {
+      if (mutationInFlight) e.preventDefault();
+    });
+
+    if (dropConfirmSubmit) {
+      dropConfirmSubmit.addEventListener('click', async () => {
+        if (!currentModalScenario || mutationInFlight) return;
+        if (dropConfirmCancel) dropConfirmCancel.disabled = true;
+        try {
+          await runEnrollmentTransition('drop', currentModalScenario.code, dropConfirmSubmit);
+        } finally {
+          if (dropConfirmCancel) dropConfirmCancel.disabled = false;
+          if (dropConfirmDialog.open) dropConfirmDialog.close();
+        }
+      });
+    }
   }
 
   if (briefPauseBtn) {
@@ -1192,6 +1319,7 @@
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (dialog && dialog.open) return;
+    if (dropConfirmDialog && dropConfirmDialog.open) return;
     if (skillsMenu && !skillsMenu.hidden) return;
     if (carouselNav && carouselNav.hidden) return;
     const target = e.target;

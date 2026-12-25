@@ -17,10 +17,16 @@
 @if (!hasBoard)
 {
     <div class="dx-board-page">
-        <header class="dx-board-header">
-            <div class="dx-board-header-main">
-                <span class="dx-board-eyebrow">Kanban Task Board</span>
-                <h1 class="dx-board-title">Your Sprint Board</h1>
+        <header class="dx-quest-hero dx-board-hero">
+            <div class="dx-pixel-strip" aria-hidden="true"></div>
+            <partial name="_HeroSparkles" />
+            <div class="dx-quest-hero-inner dx-skills-hero-inner">
+                <div class="dx-quest-hero-main">
+                    <h1 class="dx-h1">Sprint Board</h1>
+                    <p class="dx-quest-sub">
+                        Track your assigned requirements across To Do, In Progress, In Review, and Done as you work through each simulation.
+                    </p>
+                </div>
             </div>
         </header>
 
@@ -44,6 +50,8 @@ else
         "advanced" => "Advanced",
         _ => "Beginner"
     };
+
+    var isReadOnly = Model.Board.IsReadOnlyArchive || enrollment.Status == "completed";
 
     var enrollmentLabel = enrollment.Status switch
     {
@@ -71,18 +79,24 @@ else
     var bootstrapJson = JsonSerializer.Serialize(Model.Board, jsonOptions);
 
 <div class="dx-board-page" id="task-board-root" data-scenario-code="@scenario.Code">
-    <header class="dx-board-header">
-        <div class="dx-board-header-main">
-            <div class="dx-board-breadcrumb">
-                <span class="dx-id dx-board-eyebrow">@scenario.TeamContext.TicketId</span>
-                <span class="dx-board-status-pill dx-board-status-pill--@enrollment.Status">@enrollmentLabel</span>
-                <span class="dx-badge dx-badge--@scenario.DifficultyLevel">@diffLabel</span>
-                <span class="dx-board-squad-meta">@scenario.TeamContext.SquadName · @scenario.CompanyContext.Name</span>
+    <header class="dx-quest-hero dx-board-hero">
+        <div class="dx-pixel-strip" aria-hidden="true"></div>
+        <partial name="_HeroSparkles" />
+        <div class="dx-quest-hero-inner dx-skills-hero-inner">
+            <div class="dx-quest-hero-main">
+                <div class="dx-board-breadcrumb">
+                    <span class="dx-id dx-board-eyebrow">@scenario.TeamContext.TicketId</span>
+                    <span class="dx-board-status-pill dx-board-status-pill--@enrollment.Status" id="board-enrollment-pill">@enrollmentLabel</span>
+                    <span class="dx-badge dx-badge--@scenario.DifficultyLevel">@diffLabel</span>
+                    <span class="dx-board-squad-meta">@scenario.TeamContext.SquadName · @scenario.CompanyContext.Name</span>
+                </div>
+                <h1 class="dx-h1">@scenario.Title</h1>
+                <p class="dx-quest-sub">
+                    Manage your sprint tasks from backlog to completion and jump straight into the workspace whenever you're ready to code.
+                </p>
             </div>
-            <h1 class="dx-board-title">@scenario.Title</h1>
-        </div>
 
-        <div class="dx-board-header-right">
+            <div class="dx-board-header-right">
             <div class="dx-board-hud" aria-label="Project progress">
                 <div class="dx-board-hud-top">
                     <span class="dx-board-hud-summary" id="board-progress-summary" role="status" aria-live="polite">
@@ -96,31 +110,10 @@ else
             </div>
 
             <div class="dx-hero-actions dx-board-actions">
-                @if (enrolledBoards.Count > 1)
-                {
-                    <button
-                        type="button"
-                        class="dx-board-btn dx-board-btn--secondary dx-board-switch-trigger"
-                        id="board-switcher-btn"
-                        aria-haspopup="menu"
-                        aria-expanded="false"
-                        aria-controls="board-switcher-menu"
-                        title="Switch between your enrolled simulation boards">
-                        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                            <rect x="2" y="2.5" width="3.2" height="11" rx="0.8" stroke="currentColor" stroke-width="1.35" />
-                            <rect x="6.4" y="2.5" width="3.2" height="7.5" rx="0.8" stroke="currentColor" stroke-width="1.35" />
-                            <rect x="10.8" y="2.5" width="3.2" height="9.2" rx="0.8" stroke="currentColor" stroke-width="1.35" />
-                        </svg>
-                        <span>Switch Board</span>
-                        <span class="dx-num dx-board-switch-count">@enrolledBoards.Count</span>
-                        <svg class="dx-board-switch-caret" width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                            <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
-                    </button>
-                }
                 <a class="dx-board-btn dx-board-btn--primary" id="board-open-workspace" href="/simulations/@Uri.EscapeDataString(scenario.Code)/workspace">
                     Open Workspace →
                 </a>
+                </div>
             </div>
         </div>
     </header>
@@ -141,6 +134,8 @@ else
                     autocomplete="off" />
             </div>
 
+            <div class="dx-owner-strip" id="board-owner-filter" role="group" aria-label="Filter by owner"></div>
+
             <div class="dx-board-legend" aria-label="Task counts by status">
                 <span class="dx-board-legend-item dx-board-legend-item--todo">
                     <i aria-hidden="true"></i>To Do <strong class="dx-num" id="stat-count-todo">@progress.TodoCount</strong>
@@ -157,6 +152,13 @@ else
             </div>
         </div>
     </section>
+
+    @if (isReadOnly)
+    {
+        <div class="dx-board-archive-bar" role="status">
+            Completed simulation - tickets are read-only.
+        </div>
+    }
 
     <p class="dx-form-error dx-board-error" id="board-error" role="alert"></p>
 
@@ -177,9 +179,24 @@ else
                     @foreach (var task in colTasks)
                     {
                         var isOverdue = task.Status != "done" && task.DueAt < DateTimeOffset.UtcNow;
+                        var isTeammate = task.OwnerKind == "teammate";
+                        var isUnassigned = task.OwnerKind == "unassigned";
+                        var canMove = !isReadOnly && !isTeammate;
+                        var avatarText = isTeammate && !string.IsNullOrWhiteSpace(task.AssigneeInitials)
+                            ? task.AssigneeInitials
+                            : isUnassigned ? "--" : initials;
+                        var avatarTitle = isTeammate && !string.IsNullOrWhiteSpace(task.AssigneeName)
+                            ? task.AssigneeName
+                            : isUnassigned ? "Unassigned" : Model.PlayerName;
+                        var avatarMod = isTeammate
+                            ? $" dx-jira-card-avatar--{task.AssigneePersonaId ?? "teammate"}"
+                            : isUnassigned ? " dx-jira-card-avatar--unassigned" : "";
+                        var mateFirstName = isTeammate && !string.IsNullOrWhiteSpace(task.AssigneeName)
+                            ? task.AssigneeName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "Teammate"
+                            : "Teammate";
                         <article
-                            class="dx-task-card"
-                            draggable="true"
+                            class="dx-task-card@(isTeammate ? " is-teammate" : "")"
+                            draggable="@(canMove ? "true" : "false")"
                             data-task-id="@task.Id"
                             data-task-status="@task.Status"
                             data-search-text="@($"{task.TaskKey} {task.RequirementId} {task.Title} {task.Description}".ToLowerInvariant())">
@@ -188,8 +205,19 @@ else
                             </h3>
 
                             <div class="dx-task-tags">
+                                @if (task.SubStatus == "changes_requested")
+                                {
+                                    <span class="dx-task-subbadge dx-task-subbadge--changes">Changes Requested</span>
+                                }
+                                else if (task.SubStatus == "blocked")
+                                {
+                                    <span class="dx-task-subbadge dx-task-subbadge--blocked">Blocked</span>
+                                }
                                 <span class="dx-id dx-task-req-pill">@task.RequirementId</span>
-                                <span class="dx-task-ac-pill">@task.AcceptanceCriteria.Count @(task.AcceptanceCriteria.Count == 1 ? "criterion" : "criteria")</span>
+                                @if (task.AcceptanceCriteria.Count > 0)
+                                {
+                                    <span class="dx-task-ac-pill">@task.AcceptanceCriteria.Count @(task.AcceptanceCriteria.Count == 1 ? "criterion" : "criteria")</span>
+                                }
                                 <span class="dx-task-due @(isOverdue ? "is-overdue" : "")" data-due-iso="@task.DueAt.ToString("O")" title="Deadline">
                                     Due <span data-due-text>@task.DueAt.ToString("MMM dd, HH:mm") UTC</span>
                                 </span>
@@ -197,24 +225,28 @@ else
 
                             <div class="dx-task-card-foot">
                                 <div class="dx-task-foot-left">
-                                    <span class="dx-jira-type-ico" aria-hidden="true" title="Task">
-                                        <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-                                            <rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="#1A55C8" />
-                                            <path d="M4.8 8.2L7 10.4L11.4 5.8" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
-                                        </svg>
-                                    </span>
                                     <button type="button" class="dx-id dx-task-key-btn" data-open-task="@task.Id">@task.TaskKey</button>
                                 </div>
 
                                 <div class="dx-task-foot-right">
-                                    <label class="dx-sr-only" for="status-select-@task.Id">Move @task.TaskKey to status</label>
-                                    <select class="dx-task-select" id="status-select-@task.Id" data-status-select="@task.Id" aria-label="Update status for @task.Title">
-                                        <option value="todo" selected="@(task.Status == "todo")">To Do</option>
-                                        <option value="in_progress" selected="@(task.Status == "in_progress")">In Progress</option>
-                                        <option value="in_review" selected="@(task.Status == "in_review")">In Review</option>
-                                        <option value="done" selected="@(task.Status == "done")">Done</option>
-                                    </select>
-                                    <span class="dx-jira-card-avatar" title="Assigned to @Model.PlayerName" aria-hidden="true">@initials</span>
+                                    @if (isTeammate)
+                                    {
+                                        <span class="dx-task-mate-assignee" title="Assigned to @avatarTitle · Updates automatically with sprint events">
+                                            <span class="dx-jira-card-avatar dx-jira-card-avatar--mate" aria-hidden="true">@avatarText</span>
+                                            <span class="dx-task-mate-name">@mateFirstName</span>
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <label class="dx-sr-only" for="status-select-@task.Id">Move @task.TaskKey to status</label>
+                                        <select class="dx-task-select" id="status-select-@task.Id" data-status-select="@task.Id" aria-label="Update status for @task.Title" disabled="@(!canMove)">
+                                            <option value="todo" selected="@(task.Status == "todo")">To Do</option>
+                                            <option value="in_progress" selected="@(task.Status == "in_progress")">In Progress</option>
+                                            <option value="in_review" selected="@(task.Status == "in_review")">In Review</option>
+                                            <option value="done" selected="@(task.Status == "done")">Done</option>
+                                        </select>
+                                        <span class="dx-jira-card-avatar@(avatarMod)" title="Assigned to @avatarTitle" aria-hidden="true">@avatarText</span>
+                                    }
                                 </div>
                             </div>
                         </article>
@@ -226,67 +258,29 @@ else
     </section>
 </div>
 
-@if (enrolledBoards.Count > 1)
-{
-    <div class="dx-board-switch-menu" id="board-switcher-menu" role="menu" aria-label="Switch simulation board" hidden>
-        <div class="dx-board-switch-menu-head">
-            <span>Simulation Boards</span>
-            <span class="dx-num dx-board-switch-menu-count">@enrolledBoards.Count</span>
-        </div>
-        <div class="dx-board-switch-menu-list">
-            @foreach (var item in enrolledBoards)
-            {
-                var isSelected = string.Equals(item.ScenarioCode, scenario.Code, StringComparison.OrdinalIgnoreCase);
-                var statusText = item.EnrollmentStatus switch
-                {
-                    "paused" => "Paused",
-                    "completed" => "Completed",
-                    _ => "Active"
-                };
-                <a
-                    class="dx-board-switch-opt @(isSelected ? "is-active" : "")"
-                    href="/simulations/@Uri.EscapeDataString(item.ScenarioCode)/board"
-                    role="menuitem"
-                    aria-current="@(isSelected ? "page" : null)">
-                    <span class="dx-board-switch-dot dx-board-switch-dot--@item.EnrollmentStatus" aria-hidden="true"></span>
-                    <span class="dx-board-switch-opt-body">
-                        <span class="dx-board-switch-opt-top">
-                            <span class="dx-id dx-board-switch-opt-ticket">@item.TicketId</span>
-                            <span class="dx-board-switch-opt-status dx-board-switch-opt-status--@item.EnrollmentStatus">@statusText</span>
-                        </span>
-                        <span class="dx-board-switch-opt-title">@item.ScenarioTitle</span>
-                    </span>
-                    @if (isSelected)
-                    {
-                        <svg class="dx-board-switch-check" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                            <path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
-                    }
-                </a>
-            }
-        </div>
-    </div>
-}
+<div class="dx-task-drawer-backdrop" id="task-drawer-backdrop" hidden></div>
 
-<dialog id="task-detail-dialog" class="dx-dialog dx-jira-dialog" aria-labelledby="task-modal-title">
-    <header class="dx-jira-modal-head">
+<aside
+    class="dx-task-drawer"
+    id="task-detail-drawer"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="task-modal-title"
+    aria-hidden="true"
+    data-player-name="@Model.PlayerName"
+    data-player-initials="@initials"
+    hidden>
+    <header class="dx-task-drawer-head">
         <div class="dx-jira-modal-crumb">
-            <span class="dx-jira-type-ico" aria-hidden="true">
-                <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
-                    <rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="#1A55C8" />
-                    <path d="M4.8 8.2L7 10.4L11.4 5.8" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-            </span>
-            <span class="dx-id dx-jira-crumb-parent">@scenario.TeamContext.TicketId</span>
-            <span class="dx-jira-crumb-sep" aria-hidden="true">/</span>
-            <span class="dx-id dx-jira-crumb-key" id="task-modal-key"></span>
+            <span class="dx-id dx-task-drawer-key" id="task-modal-key"></span>
+            <span class="dx-id dx-task-req-pill" id="task-modal-req"></span>
         </div>
 
         <div class="dx-jira-modal-head-actions">
-            <a class="dx-spec-btn dx-spec-btn--primary dx-jira-modal-ws-btn" href="/simulations/@Uri.EscapeDataString(scenario.Code)/workspace">
-                Open Workspace
+            <a class="dx-spec-btn dx-spec-btn--primary dx-jira-modal-ws-btn" id="task-modal-workspace-link" href="/simulations/@Uri.EscapeDataString(scenario.Code)/workspace">
+                Open Workspace →
             </a>
-            <button type="button" class="dx-jira-close-btn" id="task-modal-close" aria-label="Close issue details">
+            <button type="button" class="dx-jira-close-btn" id="task-modal-close" aria-label="Close ticket details">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                     <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
                 </svg>
@@ -294,81 +288,86 @@ else
         </div>
     </header>
 
-    <div class="dx-jira-modal-grid">
-        <div class="dx-jira-modal-main">
-            <h2 class="dx-jira-modal-title" id="task-modal-title">Task Details</h2>
-
-            <section class="dx-jira-modal-sec">
-                <h3 class="dx-jira-sec-title">Description</h3>
-                <p class="dx-jira-modal-desc" id="task-modal-desc"></p>
-            </section>
-
-            <section class="dx-jira-modal-sec">
-                <h3 class="dx-jira-sec-title">Acceptance Criteria</h3>
-                <ul class="dx-jira-ac-list" id="task-modal-criteria"></ul>
-            </section>
-
-            <section class="dx-jira-modal-sec">
-                <div class="dx-jira-activity-head">
-                    <h3 class="dx-jira-sec-title">Activity</h3>
-                    <span class="dx-jira-activity-tab">History</span>
-                </div>
-                <ol class="dx-history-timeline" id="task-modal-history"></ol>
-            </section>
+    <div class="dx-task-drawer-body">
+        <div class="dx-task-drawer-title-block">
+            <span class="dx-task-drawer-parent dx-id">@scenario.TeamContext.TicketId · @scenario.TeamContext.SquadName</span>
+            <h2 class="dx-task-drawer-title" id="task-modal-title">Ticket Details</h2>
         </div>
 
-        <aside class="dx-jira-modal-side" aria-label="Issue details">
-            <div class="dx-jira-status-row">
-                <label class="dx-sr-only" for="task-modal-status">Status</label>
-                <select class="dx-jira-status-select" id="task-modal-status" data-status="todo">
-                    <option value="todo">To Do</option>
-                    <option value="in_progress">In Progress</option>
-                    <option value="in_review">In Review</option>
-                    <option value="done">Done</option>
-                </select>
+        <div class="dx-task-drawer-controls">
+            <div class="dx-drawer-status-seg" id="task-modal-status" role="radiogroup" aria-label="Ticket status">
+                <button type="button" class="dx-drawer-status-opt" role="radio" aria-checked="false" data-drawer-status="todo">
+                    <i class="dx-drawer-status-dot dx-drawer-status-dot--todo" aria-hidden="true"></i>
+                    <span>To Do</span>
+                </button>
+                <button type="button" class="dx-drawer-status-opt" role="radio" aria-checked="false" data-drawer-status="in_progress">
+                    <i class="dx-drawer-status-dot dx-drawer-status-dot--in_progress" aria-hidden="true"></i>
+                    <span>In Progress</span>
+                </button>
+                <button type="button" class="dx-drawer-status-opt" role="radio" aria-checked="false" data-drawer-status="in_review">
+                    <i class="dx-drawer-status-dot dx-drawer-status-dot--in_review" aria-hidden="true"></i>
+                    <span>In Review</span>
+                </button>
+                <button type="button" class="dx-drawer-status-opt" role="radio" aria-checked="false" data-drawer-status="done">
+                    <i class="dx-drawer-status-dot dx-drawer-status-dot--done" aria-hidden="true"></i>
+                    <span>Done</span>
+                </button>
             </div>
 
-            <div class="dx-jira-details-box">
-                <div class="dx-jira-details-head">Details</div>
-                <dl class="dx-jira-details-dl">
-                    <div class="dx-jira-details-row">
-                        <dt>Assignee</dt>
-                        <dd class="dx-jira-details-assignee">
-                            <span class="dx-jira-card-avatar" aria-hidden="true">@initials</span>
-                            <span>@Model.PlayerName</span>
-                        </dd>
-                    </div>
-                    <div class="dx-jira-details-row">
-                        <dt>Requirement</dt>
-                        <dd><span class="dx-id dx-task-req-pill" id="task-modal-req"></span></dd>
-                    </div>
-                    <div class="dx-jira-details-row">
-                        <dt>Due date</dt>
-                        <dd><span class="dx-jira-due-val" id="task-modal-due"></span></dd>
-                    </div>
-                    <div class="dx-jira-details-row">
-                        <dt>Squad</dt>
-                        <dd>@scenario.TeamContext.SquadName</dd>
-                    </div>
-                    <div class="dx-jira-details-row">
-                        <dt>Assigned</dt>
-                        <dd class="dx-num dx-jira-time-val" id="task-modal-assigned"></dd>
-                    </div>
-                    <div class="dx-jira-details-row">
-                        <dt>Updated</dt>
-                        <dd class="dx-num dx-jira-time-val" id="task-modal-updated"></dd>
-                    </div>
-                </dl>
+            <div class="dx-drawer-readonly-status" id="task-modal-readonly-status" hidden></div>
+
+            <div class="dx-task-drawer-status-bar" id="task-modal-actions-row">
+                <span class="dx-task-subbadge" id="task-modal-substatus" hidden></span>
+                <button type="button" class="dx-drawer-action-btn dx-drawer-action-btn--claim" id="task-modal-claim-btn" hidden>Assign to me</button>
+                <button type="button" class="dx-drawer-action-btn dx-drawer-action-btn--neutral" id="task-modal-unassign-btn" hidden>Unassign</button>
+                <button type="button" class="dx-drawer-action-btn dx-drawer-action-btn--block" id="task-modal-block-btn" hidden>Flag as blocked</button>
             </div>
-        </aside>
+        </div>
+
+        <div class="dx-task-meta-grid">
+            <div class="dx-task-meta-cell">
+                <span class="dx-task-meta-label">Assignee</span>
+                <span class="dx-task-meta-assignee">
+                    <span class="dx-jira-card-avatar dx-task-meta-avatar" id="task-modal-assignee-avatar" aria-hidden="true">@initials</span>
+                    <span class="dx-task-meta-val" id="task-modal-assignee">@Model.PlayerName</span>
+                </span>
+            </div>
+            <div class="dx-task-meta-cell">
+                <span class="dx-task-meta-label">Due</span>
+                <span class="dx-task-meta-val" id="task-modal-due">-</span>
+            </div>
+            <div class="dx-task-meta-cell">
+                <span class="dx-task-meta-label">Updated</span>
+                <span class="dx-task-meta-val dx-num" id="task-modal-updated">-</span>
+            </div>
+        </div>
+
+        <section class="dx-jira-modal-sec">
+            <h3 class="dx-jira-sec-title">Description</h3>
+            <p class="dx-jira-modal-desc" id="task-modal-desc"></p>
+        </section>
+
+        <section class="dx-jira-modal-sec" id="task-modal-criteria-sec">
+            <h3 class="dx-jira-sec-title">Acceptance Criteria</h3>
+            <ul class="dx-jira-ac-list" id="task-modal-criteria"></ul>
+        </section>
+
+        <section class="dx-jira-modal-sec">
+            <div class="dx-jira-activity-head">
+                <h3 class="dx-jira-sec-title">Activity</h3>
+                <span class="dx-task-timeline-hint" id="task-modal-timeline-status" hidden>Loading...</span>
+            </div>
+            <ol class="dx-history-timeline" id="task-modal-history"></ol>
+        </section>
     </div>
-</dialog>
+</aside>
 
 <div class="dx-quest-toast" id="board-toast" role="status" aria-live="polite" hidden>
-    <div>
+    <div class="dx-toast-body">
         <strong id="board-toast-title">Status Updated</strong>
         <p id="board-toast-msg"></p>
     </div>
+    <button type="button" class="dx-toast-close" data-toast-close aria-label="Dismiss notification">×</button>
 </div>
 
 <script id="task-board-bootstrap" type="application/json">@Html.Raw(bootstrapJson)</script>

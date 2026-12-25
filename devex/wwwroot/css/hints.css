@@ -1,6 +1,6 @@
 /* Tips drawer (DEVEX-121). Docked like the Team and Pull Request drawers: matching border, shadow, slide transition and palette. */
 .gd-tips{--g-bg:#fff;--g-surface:#F7F9FD;--g-border:#E2E7F0;--g-fg:#0B1220;--g-body:#34405A;--g-muted:#5E6A82;--g-link:#1A55C8;
-  position:fixed;top:48px;right:0;bottom:0;z-index:46;width:min(360px,calc(100vw - 16px));display:flex;flex-direction:column;
+  position:fixed;top:48px;right:0;bottom:0;z-index:115;width:min(360px,calc(100vw - 16px));display:flex;flex-direction:column;
   background:var(--g-bg);color:var(--g-fg);border-left:1px solid var(--g-border);box-shadow:-12px 0 36px rgba(8,15,36,.22);font-family:inherit;
   transform:translateX(104%);visibility:hidden;transition:transform .22s cubic-bezier(.22,1,.36,1),visibility 0s linear .22s}
 .gd-tips.is-open{transform:translateX(0);visibility:visible;transition:transform .22s cubic-bezier(.22,1,.36,1),visibility 0s}
