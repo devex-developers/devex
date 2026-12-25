@@ -3466,7 +3466,7 @@
     setPrReviewingStage('ci');
 
     const startedAt = Date.now();
-    const stageTimer = setTimeout(() => setPrReviewingStage('review'), 1100);
+    const stageTimer = setTimeout(() => setPrReviewingStage('review'), 700);
 
     try {
       const res = await window.dx.api('POST', prEndpoint, {
@@ -3486,11 +3486,11 @@
       }
 
       const elapsed = Date.now() - startedAt;
-      if (elapsed < 1100) {
-        await sleepMs(1100 - elapsed);
+      if (elapsed < 700) {
+        await sleepMs(700 - elapsed);
       }
       setPrReviewingStage('review');
-      await sleepMs(2200);
+      await sleepMs(1100);
       setPrReviewingStage(null);
 
       prLoaded = true;
