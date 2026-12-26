@@ -1,8 +1,11 @@
 /* DevEx UI: auth + profile. Self-contained; does not depend on Bootstrap. */
 :root {
   --ink: #0B1220;
-  --blue: #1A55C8;
-  --blue-soft: #E6EEFF;
+  --blue: #1800AD;
+  --blue-hover: #120085;
+  --blue-soft: rgba(24, 0, 173, .08);
+  --accent: #FFBD59;
+  --accent-soft: rgba(255, 189, 89, .18);
   --line: #8792A8;
   --line-soft: #DDE3EF;
   --hairline: rgba(11, 18, 32, .08);
@@ -103,9 +106,10 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-weight: 600;
+  font-family: "Poppins", "DM Sans", system-ui, sans-serif;
+  font-weight: 700;
   font-size: 19px;
-  color: var(--ink) !important;
+  color: var(--blue) !important;
   text-decoration: none !important
 }
 
@@ -166,7 +170,7 @@
 .dx-in:focus {
   outline: none;
   border: 2px solid var(--blue);
-  box-shadow: 0 0 0 4px #DCE8FF;
+  box-shadow: 0 0 0 4px var(--blue-soft);
   padding: 0 11px
 }
 
@@ -311,7 +315,7 @@
 .dx-ghost:focus-visible,
 .dx-link:focus-visible,
 .dx-eye:focus-visible {
-  outline: 3px solid #9DBDF5;
+  outline: 3px solid var(--blue-soft);
   outline-offset: 2px
 }
 
@@ -363,7 +367,7 @@
 }
 
 .dx-seg i.on {
-  background: var(--blue)
+  background: var(--accent)
 }
 
 /* sliding auth card */
