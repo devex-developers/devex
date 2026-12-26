@@ -3129,7 +3129,7 @@
         dashLink.href = pr.scenarioCode
           ? `/dashboard/results/${encodeURIComponent(pr.scenarioCode)}`
           : '/dashboard';
-        dashLink.textContent = 'View Results →';
+        dashLink.textContent = 'View Results';
 
         prMergedBannerEl.appendChild(textWrap);
         prMergedBannerEl.appendChild(dashLink);
@@ -3216,7 +3216,7 @@
         const testsLink = document.createElement('button');
         testsLink.type = 'button';
         testsLink.className = 'dx-ws-pr-inline-link';
-        testsLink.textContent = 'Open Tests tab →';
+        testsLink.textContent = 'Open Tests tab';
         testsLink.addEventListener('click', () => {
           setPrDrawerOpen(false);
           setLeftPaneOpen(true);
@@ -3659,8 +3659,8 @@
 
   // Slide-Over Linear-Style Task Board Drawer
   const BOARD_STATUS_META = {
-    todo: { label: 'To Do', accent: 'todo', nextStatus: 'in_progress', nextLabel: 'Start →', emptyHint: 'Nothing queued' },
-    in_progress: { label: 'In Progress', accent: 'in-progress', nextStatus: 'in_review', nextLabel: 'Review →', emptyHint: 'Drop here to start' },
+    todo: { label: 'To Do', accent: 'todo', nextStatus: 'in_progress', nextLabel: 'Start', emptyHint: 'Nothing queued' },
+    in_progress: { label: 'In Progress', accent: 'in-progress', nextStatus: 'in_review', nextLabel: 'Review', emptyHint: 'Drop here to start' },
     in_review: { label: 'In Review', accent: 'in-review', nextStatus: 'done', nextLabel: 'Done ✓', emptyHint: 'Drop when ready for review' },
     done: { label: 'Done', accent: 'done', nextStatus: 'todo', nextLabel: 'Reopen ↺', emptyHint: 'Completed tasks appear here' }
   };

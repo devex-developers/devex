@@ -169,8 +169,8 @@
     if (heroWorkspaceCtaEl && primaryActive) {
       heroWorkspaceCtaEl.href = `/simulations/${encodeURIComponent(primaryActive.scenarioCode)}/workspace`;
       heroWorkspaceCtaEl.textContent = primaryActive.enrollmentStatus === 'paused'
-        ? `Resume ${primaryActive.ticketId} →`
-        : `Continue ${primaryActive.ticketId} →`;
+        ? `Resume ${primaryActive.ticketId}`
+        : `Continue ${primaryActive.ticketId}`;
     }
   }
 

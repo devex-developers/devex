@@ -2659,13 +2659,13 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: var(--ink);
+  background: var(--blue);
   height: 36px;
   border-radius: 10px
 }
 
 .dx-btn-mission:hover {
-  background: #1A2540
+  background: var(--blue-hover)
 }
 
 .dx-btn-mission.is-pinned,
@@ -2701,7 +2701,7 @@ a.dx-btn-workspace {
   border: 1px solid #ffbd59;
   color: #0f172a !important;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 700;
   text-decoration: none !important;
   white-space: nowrap;
   transition: background .14s ease, border-color .14s ease

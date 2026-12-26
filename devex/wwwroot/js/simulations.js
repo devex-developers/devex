@@ -693,7 +693,7 @@
       briefPrimaryBtn.classList.add('is-enrolled-active');
     } else {
       briefPrimaryBtn.hidden = false;
-      briefPrimaryBtn.textContent = 'Start Simulation →';
+      briefPrimaryBtn.textContent = 'Start Simulation';
       briefPrimaryBtn.disabled = false;
       briefPrimaryBtn.dataset.action = 'enroll';
     }

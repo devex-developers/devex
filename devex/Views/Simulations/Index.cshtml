@@ -257,21 +257,21 @@
                                 </button>
                             </div>
                             <div class="dx-card-actions-pri">
-                                <button type="button" class="dx-btn-brief-ghost" data-view-brief="@s.Code">Details</button>
+                                
                                 <a class="dx-btn-workspace" href="/simulations/@Uri.EscapeDataString(s.Code)/workspace">Continue Coding</a>
                             </div>
                         }
                         else if (Model.CanEnroll && enrollmentStatus == "paused")
                         {
                             <div class="dx-card-actions-pri dx-card-actions-pri--solo">
-                                <button type="button" class="dx-btn-brief-ghost" data-view-brief="@s.Code">Details</button>
+                                
                                 <button type="button" class="dx-btn dx-btn--sm dx-btn-state-resume" data-enrollment-action="resume" data-code="@s.Code">Resume</button>
                             </div>
                         }
                         else if (Model.CanEnroll && enrollmentStatus == "completed")
                         {
                             <div class="dx-card-actions-pri dx-card-actions-pri--solo">
-                                <button type="button" class="dx-btn-brief-ghost" data-view-brief="@s.Code">Details</button>
+                                
                                 <a class="dx-btn-workspace" href="/dashboard/results/@Uri.EscapeDataString(s.Code)">View Results</a>
                             </div>
                         }
@@ -324,7 +324,7 @@
     <div id="brief-body" class="dx-spec-modal-body"></div>
     <footer class="dx-spec-modal-foot">
         <div class="dx-spec-foot-left">
-            <span class="dx-num dx-spec-reward" id="brief-reward"></span>
+            
             <button type="button" class="dx-spec-btn dx-spec-btn--danger-ghost" id="brief-drop-btn" hidden>Drop</button>
             <button type="button" class="dx-spec-btn dx-spec-btn--pause-ghost" id="brief-pause-btn" hidden>
                 <svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>
