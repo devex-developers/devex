@@ -1,5 +1,6 @@
 using System.Text;
 using devex.Data;
+using devex.Data.Entities;
 using devex.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -9,6 +10,10 @@ namespace devex.Services;
 public sealed class DraftScenarioNotFoundException(string message) : Exception(message);
 public sealed class DraftValidationException(string message) : Exception(message);
 public sealed class DraftPayloadTooLargeException(string message) : Exception(message);
+public sealed class DraftConflictException(string message, string reasonCode = "archive_read_only") : Exception(message)
+{
+    public string ReasonCode { get; } = reasonCode;
+}
 
 /// <summary>
 /// Persists and loads per-user, per-scenario workspace code drafts in PostgreSQL.
@@ -19,20 +24,26 @@ public sealed class WorkspaceDraftService
     private const int DefaultMaxTotalCodeBytes = 131_072; // 128 KB
 
     private readonly AppDbContext _db;
-    private readonly ScenarioService _scenarioService;
-    private readonly TestRunnerService _testRunnerService;
+    private readonly IScenarioService _scenarioService;
+    private readonly ITestRunnerService _testRunnerService;
     private readonly CodeExecutionOptions _options;
+    private readonly TeamFeedService _teamFeed;
+    private readonly SimulationTaskService _taskService;
 
     public WorkspaceDraftService(
         AppDbContext db,
-        ScenarioService scenarioService,
-        TestRunnerService testRunnerService,
-        IOptions<CodeExecutionOptions> options)
+        IScenarioService scenarioService,
+        ITestRunnerService testRunnerService,
+        IOptions<CodeExecutionOptions> options,
+        TeamFeedService teamFeed,
+        SimulationTaskService taskService)
     {
         _db = db;
         _scenarioService = scenarioService;
         _testRunnerService = testRunnerService;
         _options = options.Value;
+        _teamFeed = teamFeed;
+        _taskService = taskService;
     }
 
     public async Task<WorkspaceDraftLoadResponse?> GetDraftAsync(
@@ -89,7 +100,8 @@ public sealed class WorkspaceDraftService
         Guid userId,
         string scenarioIdOrCode,
         SaveWorkspaceDraftRequest? request,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool triggerTaskTransition = true)
     {
         var scenario = await _scenarioService.GetPublishedScenarioAsync(scenarioIdOrCode, userId, ct);
         if (scenario is null)
@@ -101,6 +113,23 @@ public sealed class WorkspaceDraftService
         {
             throw new DraftValidationException("At least one workspace file is required.");
         }
+
+        var enrollment = await _db.SimulationEnrollments
+            .FirstOrDefaultAsync(
+                e => e.UserId == userId
+                     && e.ScenarioId == scenario.Id
+                     && e.Status != EnrollmentStatus.Dropped,
+                ct);
+
+        if (enrollment is not null && enrollment.Status == EnrollmentStatus.Completed)
+        {
+            throw new DraftConflictException(
+                "This scenario is completed and archived in read-only mode.",
+                "archive_read_only");
+        }
+
+        var autoResumed = enrollment?.Status == EnrollmentStatus.Paused;
+        var resumeUpdate = await _teamFeed.ResumeIfPausedAsync(enrollment, ct);
 
         var maxFileCount = Math.Max(DefaultMaxFileCount, _options.MaxFileCount);
         if (request.Files.Count > maxFileCount)
@@ -158,25 +187,36 @@ public sealed class WorkspaceDraftService
         }
 
         var now = DateTimeOffset.UtcNow;
+        var hadExistingDraft = await _db.WorkspaceCodeDrafts
+            .AsNoTracking()
+            .AnyAsync(d => d.UserId == userId && d.ScenarioId == scenario.Id, ct);
 
-        await using var tx = await _db.Database.BeginTransactionAsync(ct);
-        foreach (var item in editableFiles)
+        await UpsertDraftRowsAsync(userId, scenario.Id, editableFiles, now, ct);
+
+        TeamUpdateNotificationDto? teamUpdate = null;
+        if (!hadExistingDraft)
         {
-            var newId = Guid.NewGuid();
-            await _db.Database.ExecuteSqlAsync($"""
-                INSERT INTO public.workspace_code_drafts
-                    (id, user_id, scenario_id, file_path, code_content, language, created_at, updated_at)
-                VALUES
-                    ({newId}, {userId}, {scenario.Id}, {item.Path}, {item.Content}, {item.Language}, {now}, {now})
-                ON CONFLICT (user_id, scenario_id, file_path)
-                DO UPDATE SET
-                    code_content = EXCLUDED.code_content,
-                    language = EXCLUDED.language,
-                    updated_at = EXCLUDED.updated_at;
-                """, ct);
+            teamUpdate = await _teamFeed.TryTriggerDraftSavedAsync(userId, scenario.Id, ct);
         }
 
-        await tx.CommitAsync(ct);
+        teamUpdate ??= resumeUpdate;
+
+        SimulationTaskDto? taskUpdate = null;
+        if (triggerTaskTransition && enrollment is not null)
+        {
+            var scenarioEntity = await _db.Scenarios
+                .AsNoTracking()
+                .FirstOrDefaultAsync(s => s.Id == scenario.Id, ct);
+            if (scenarioEntity is not null)
+            {
+                taskUpdate = await _taskService.AutoTransitionOnDraftSavedAsync(
+                    userId,
+                    enrollment,
+                    scenarioEntity,
+                    request.ActiveTaskId,
+                    ct);
+            }
+        }
 
         var persistedUpdatedAt = await _db.WorkspaceCodeDrafts
             .AsNoTracking()
@@ -188,7 +228,10 @@ public sealed class WorkspaceDraftService
             Status: "saved",
             ScenarioCode: scenario.Code,
             SavedFileCount: editableFiles.Count,
-            UpdatedAt: (persistedUpdatedAt ?? now).ToUniversalTime());
+            UpdatedAt: (persistedUpdatedAt ?? now).ToUniversalTime(),
+            TeamUpdate: teamUpdate,
+            TaskUpdate: taskUpdate,
+            AutoResumed: autoResumed);
     }
 
     public async Task<WorkspaceDraftResetResponse?> ResetDraftAsync(
@@ -202,9 +245,41 @@ public sealed class WorkspaceDraftService
             return null;
         }
 
-        var deletedCount = await _db.WorkspaceCodeDrafts
-            .Where(d => d.UserId == userId && d.ScenarioId == scenario.Id)
-            .ExecuteDeleteAsync(ct);
+        var enrollment = await _db.SimulationEnrollments
+            .FirstOrDefaultAsync(
+                e => e.UserId == userId
+                     && e.ScenarioId == scenario.Id
+                     && e.Status != EnrollmentStatus.Dropped,
+                ct);
+
+        if (enrollment is not null && enrollment.Status == EnrollmentStatus.Completed)
+        {
+            throw new DraftConflictException(
+                "This scenario is completed and archived in read-only mode.",
+                "archive_read_only");
+        }
+
+        await _teamFeed.ResumeIfPausedAsync(enrollment, ct);
+
+        int deletedCount;
+        if (_db.Database.IsRelational())
+        {
+            deletedCount = await _db.WorkspaceCodeDrafts
+                .Where(d => d.UserId == userId && d.ScenarioId == scenario.Id)
+                .ExecuteDeleteAsync(ct);
+        }
+        else
+        {
+            var rows = await _db.WorkspaceCodeDrafts
+                .Where(d => d.UserId == userId && d.ScenarioId == scenario.Id)
+                .ToListAsync(ct);
+            deletedCount = rows.Count;
+            if (deletedCount > 0)
+            {
+                _db.WorkspaceCodeDrafts.RemoveRange(rows);
+                await _db.SaveChangesAsync(ct);
+            }
+        }
 
         return new WorkspaceDraftResetResponse(
             Reset: true,
@@ -212,6 +287,68 @@ public sealed class WorkspaceDraftService
             ScenarioCode: scenario.Code,
             DeletedCount: deletedCount,
             UpdatedAt: DateTimeOffset.UtcNow);
+    }
+
+    private async Task UpsertDraftRowsAsync(
+        Guid userId,
+        Guid scenarioId,
+        List<(string Path, string Content, string Language)> files,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        if (_db.Database.IsRelational())
+        {
+            await using var tx = await _db.Database.BeginTransactionAsync(ct);
+            foreach (var item in files)
+            {
+                var newId = Guid.NewGuid();
+                await _db.Database.ExecuteSqlAsync($"""
+                    INSERT INTO public.workspace_code_drafts
+                        (id, user_id, scenario_id, file_path, code_content, language, created_at, updated_at)
+                    VALUES
+                        ({newId}, {userId}, {scenarioId}, {item.Path}, {item.Content}, {item.Language}, {now}, {now})
+                    ON CONFLICT (user_id, scenario_id, file_path)
+                    DO UPDATE SET
+                        code_content = EXCLUDED.code_content,
+                        language = EXCLUDED.language,
+                        updated_at = EXCLUDED.updated_at;
+                    """, ct);
+            }
+
+            await tx.CommitAsync(ct);
+            return;
+        }
+
+        var existingRows = await _db.WorkspaceCodeDrafts
+            .Where(d => d.UserId == userId && d.ScenarioId == scenarioId)
+            .ToListAsync(ct);
+        var byPath = existingRows.ToDictionary(d => d.FilePath, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var item in files)
+        {
+            if (byPath.TryGetValue(item.Path, out var existing))
+            {
+                existing.CodeContent = item.Content;
+                existing.Language = item.Language;
+                existing.UpdatedAt = now;
+            }
+            else
+            {
+                _db.WorkspaceCodeDrafts.Add(new WorkspaceCodeDraftEntity
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = userId,
+                    ScenarioId = scenarioId,
+                    FilePath = item.Path,
+                    CodeContent = item.Content,
+                    Language = item.Language,
+                    CreatedAt = now,
+                    UpdatedAt = now
+                });
+            }
+        }
+
+        await _db.SaveChangesAsync(ct);
     }
 
     private static string NormalizeLanguage(string? rawLanguage)

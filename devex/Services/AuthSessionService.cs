@@ -20,21 +20,38 @@ public sealed class AuthResolutionResult
 /// Resolves the active Neon Auth session + DevEx developer profile (FR-02, FR-03, FR-37, FR-38).
 /// Direct port of `lib/auth/session.ts`.
 /// </summary>
-public sealed class AuthSessionService
+public sealed class AuthSessionService : IAuthSessionService
 {
     private readonly NeonAuthService _neonAuth;
-    private readonly DeveloperProfileService _profileService;
+    private readonly IDeveloperProfileService _profileService;
+    private readonly AuthSessionCache? _sessionCache;
 
-    public AuthSessionService(NeonAuthService neonAuth, DeveloperProfileService profileService)
+    public AuthSessionService(
+        NeonAuthService neonAuth,
+        IDeveloperProfileService profileService,
+        AuthSessionCache? sessionCache = null)
     {
         _neonAuth = neonAuth;
         _profileService = profileService;
+        _sessionCache = sessionCache;
     }
 
     public async Task<AuthResolutionResult> GetAuthenticatedUserAsync(
         HttpContext httpContext,
         CancellationToken ct = default)
     {
+        if (!AuthSessionCache.HasAuthCookie(httpContext.Request))
+        {
+            return AuthResolutionResult.Failure(401, "Authentication required. Please sign in.");
+        }
+
+        if (_sessionCache is not null &&
+            _sessionCache.TryGet(httpContext, out var cachedAuth) &&
+            cachedAuth is not null)
+        {
+            return AuthResolutionResult.Success(cachedAuth);
+        }
+
         var sessionResult = await _neonAuth.GetSessionAsync(httpContext, ct);
 
         if (!sessionResult.IsSuccess ||
@@ -63,16 +80,20 @@ public sealed class AuthSessionService
 
         if (!profile.IsActive)
         {
+            _sessionCache?.InvalidateUser(user.Id);
             return AuthResolutionResult.Failure(
                 403,
                 "This account has been deactivated by an administrator.");
         }
 
-        return AuthResolutionResult.Success(new AuthenticatedContext
+        var authContext = new AuthenticatedContext
         {
             User = user,
             Session = session,
             Profile = profile
-        });
+        };
+        _sessionCache?.Set(httpContext, authContext);
+
+        return AuthResolutionResult.Success(authContext);
     }
 }

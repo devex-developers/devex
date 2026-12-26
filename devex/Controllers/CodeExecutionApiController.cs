@@ -12,20 +12,24 @@ namespace devex.Controllers;
 [ApiController]
 [Route("api/workspace")]
 [RequireAuth]
+[AutoValidateAntiforgeryToken]
 public sealed class CodeExecutionApiController : ControllerBase
 {
-    private readonly ScenarioService _scenarioService;
-    private readonly TestRunnerService _testRunnerService;
-    private readonly CodeExecutionService _executionService;
+    private readonly IScenarioService _scenarioService;
+    private readonly ITestRunnerService _testRunnerService;
+    private readonly ICodeExecutionService _executionService;
+    private readonly TeamFeedService _teamFeed;
 
     public CodeExecutionApiController(
-        ScenarioService scenarioService,
-        TestRunnerService testRunnerService,
-        CodeExecutionService executionService)
+        IScenarioService scenarioService,
+        ITestRunnerService testRunnerService,
+        ICodeExecutionService executionService,
+        TeamFeedService teamFeed)
     {
         _scenarioService = scenarioService;
         _testRunnerService = testRunnerService;
         _executionService = executionService;
+        _teamFeed = teamFeed;
     }
 
     [HttpGet("status")]
@@ -38,16 +42,19 @@ public sealed class CodeExecutionApiController : ControllerBase
     public async Task<IActionResult> GetWorkspace(string idOrCode, CancellationToken ct)
     {
         var auth = HttpContext.GetDevExAuth()!;
+        var isLearner = string.Equals(auth.Profile.Role, UserRoles.Learner, StringComparison.Ordinal);
         Guid? userId = Guid.TryParse(auth.User.Id, out var parsed) ? parsed : null;
 
-        var scenario = await _scenarioService.GetPublishedScenarioAsync(idOrCode, userId, ct);
+        var scenario = isLearner
+            ? await _scenarioService.GetPublishedScenarioAsync(idOrCode, userId, ct)
+            : await _scenarioService.GetScenarioForPreviewAsync(idOrCode, ct);
         if (scenario is null)
         {
             return NotFound(new { error = "Scenario not found." });
         }
 
         var files = _testRunnerService.LoadStarterFiles(scenario);
-        var tests = _testRunnerService.GetScenarioTestMetadata(scenario.Code);
+        var tests = _testRunnerService.GetScenarioTestMetadata(scenario);
         var status = _executionService.GetStatus();
 
         return Ok(new WorkspaceBootstrapResponse(scenario, files, tests, status));
@@ -65,9 +72,12 @@ public sealed class CodeExecutionApiController : ControllerBase
         }
 
         var auth = HttpContext.GetDevExAuth()!;
+        var isLearner = string.Equals(auth.Profile.Role, UserRoles.Learner, StringComparison.Ordinal);
         Guid? userId = Guid.TryParse(auth.User.Id, out var parsed) ? parsed : null;
 
-        var scenario = await _scenarioService.GetPublishedScenarioAsync(idOrCode, userId, ct);
+        var scenario = isLearner
+            ? await _scenarioService.GetPublishedScenarioAsync(idOrCode, userId, ct)
+            : await _scenarioService.GetScenarioForPreviewAsync(idOrCode, ct);
         if (scenario is null)
         {
             return NotFound(new { error = "Scenario not found." });
@@ -76,6 +86,15 @@ public sealed class CodeExecutionApiController : ControllerBase
         try
         {
             var result = await _testRunnerService.RunScenarioCodeAsync(scenario, request.Files, ct);
+            if (isLearner && userId.HasValue)
+            {
+                var teamUpdate = await _teamFeed.TryTriggerCodeRunResultAsync(userId.Value, scenario, result, ct);
+                if (teamUpdate is not null)
+                {
+                    result = result with { TeamUpdate = teamUpdate };
+                }
+            }
+
             return Ok(result);
         }
         catch (InvalidCodeSubmissionException ex)
@@ -104,9 +123,12 @@ public sealed class CodeExecutionApiController : ControllerBase
         }
 
         var auth = HttpContext.GetDevExAuth()!;
+        var isLearner = string.Equals(auth.Profile.Role, UserRoles.Learner, StringComparison.Ordinal);
         Guid? userId = Guid.TryParse(auth.User.Id, out var parsed) ? parsed : null;
 
-        var scenario = await _scenarioService.GetPublishedScenarioAsync(idOrCode, userId, ct);
+        var scenario = isLearner
+            ? await _scenarioService.GetPublishedScenarioAsync(idOrCode, userId, ct)
+            : await _scenarioService.GetScenarioForPreviewAsync(idOrCode, ct);
         if (scenario is null)
         {
             return NotFound(new { error = "Scenario not found." });
@@ -115,6 +137,15 @@ public sealed class CodeExecutionApiController : ControllerBase
         try
         {
             var result = await _testRunnerService.RunScenarioTestsAsync(scenario, request.Files, ct);
+            if (isLearner && userId.HasValue)
+            {
+                var teamUpdate = await _teamFeed.TryTriggerTestRunResultAsync(userId.Value, scenario, result, ct);
+                if (teamUpdate is not null)
+                {
+                    result = result with { TeamUpdate = teamUpdate };
+                }
+            }
+
             return Ok(result);
         }
         catch (InvalidCodeSubmissionException ex)

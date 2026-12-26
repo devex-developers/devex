@@ -10,9 +10,9 @@ namespace devex.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/workspace/{idOrCode}/draft")]
-[RequireAuth]
+[RequireAuth(UserRoles.Learner)]
 [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-public sealed class WorkspaceDraftsApiController : ControllerBase
+public sealed class WorkspaceDraftsApiController : DevExApiControllerBase
 {
     private readonly WorkspaceDraftService _draftService;
     private readonly ILogger<WorkspaceDraftsApiController> _logger;
@@ -23,12 +23,6 @@ public sealed class WorkspaceDraftsApiController : ControllerBase
     {
         _draftService = draftService;
         _logger = logger;
-    }
-
-    private static bool TryGetUserGuid(HttpContext httpContext, out Guid userId)
-    {
-        var raw = httpContext.GetDevExAuth()?.User.Id;
-        return Guid.TryParse(raw, out userId);
     }
 
     [HttpGet]
@@ -87,6 +81,10 @@ public sealed class WorkspaceDraftsApiController : ControllerBase
         {
             return BadRequest(new { error = ex.Message });
         }
+        catch (DraftConflictException ex)
+        {
+            return Conflict(new { error = ex.Message, reasonCode = ex.ReasonCode });
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to save workspace draft for {Scenario} and user {UserId}.", idOrCode, userId);
@@ -112,6 +110,10 @@ public sealed class WorkspaceDraftsApiController : ControllerBase
             }
 
             return Ok(result);
+        }
+        catch (DraftConflictException ex)
+        {
+            return Conflict(new { error = ex.Message, reasonCode = ex.ReasonCode });
         }
         catch (Exception ex)
         {

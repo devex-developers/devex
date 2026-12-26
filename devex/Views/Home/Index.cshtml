@@ -1,6 +1,20 @@
-﻿@{
+@using devex.Filters
+@{
     ViewData["Title"] = "Practice the job before you have the job";
     Layout = "_PublicLayout";
+
+    var devexAuth = Context.GetDevExAuth();
+    var isSignedIn = devexAuth is not null;
+    var isStaff = devexAuth?.Profile.Role is UserRoles.Admin or UserRoles.ContentCreator;
+    var (primaryHref, primaryLabel) = devexAuth?.Profile.Role switch
+    {
+        UserRoles.Admin => ("/admin", "Open Admin Console"),
+        UserRoles.ContentCreator => ("/content", "Open Content Studio"),
+        _ => ("/dashboard", "Go to Dashboard")
+    };
+    var (secondaryHref, secondaryLabel) = isStaff
+        ? ("/profile", "Your profile")
+        : ("/simulations", "Browse simulations");
 
     var pillars = new (string N, string T, string D, string Tone)[]
     {
@@ -12,7 +26,7 @@
     var steps = new (string T, string D)[]
     {
         ("Pick a scenario", "Browse by difficulty and skill."),
-        ("Read the brief", "Meet the company, squad and sprint goal."),
+        ("Read the brief", "Meet the company, team and sprint goal."),
         ("Write the code", "Run, debug and test C# in the browser."),
         ("Get feedback", "Earn XP and see where to improve.")
     };
@@ -27,48 +41,61 @@
 
 <section class="hm-hero">
     <div class="hm-hero-text">
-        <span class="dx-chip">Simulated work experience for C# and .NET</span>
         <h1>Practice the job before you have the job.</h1>
-        <p>Join a simulated dev squad, work real tickets in your browser, and get feedback from automated tests and team personas.</p>
+        <p>Join a simulated dev squad, work real tickets in your browser, and get feedback on your work.</p>
         <div class="hm-cta">
-            <span data-cta-guest>
-                <a class="hm-btn" href="/auth/sign-up">Create your account</a>
-                <a class="hm-btn hm-btn--ghost" href="#how">See how it works</a>
-            </span>
-            <span data-cta-user hidden>
-                <a class="hm-btn" href="/simulations">Browse simulations</a>
-                <a class="hm-btn hm-btn--ghost" href="/profile">Your profile</a>
-            </span>
+            @if (isSignedIn)
+            {
+                <span>
+                    <a class="hm-btn" href="@primaryHref">@primaryLabel</a>
+                    <a class="hm-btn hm-btn--accent" href="@secondaryHref">@secondaryLabel</a>
+                </span>
+            }
+            else
+            {
+                <span>
+                    <a class="hm-btn" href="/auth/sign-up">Create your account</a>
+                    <a class="hm-btn hm-btn--ghost" href="#how">See how it works</a>
+                </span>
+            }
         </div>
         <p class="hm-fine">Free to start. Not a job placement or internship.</p>
     </div>
     <div class="hm-hero-art" aria-hidden="true">
-        <div class="hm-float" style="left:40px;top:60px;width:340px">
+        <div class="hm-float hm-float--a">
             <div class="dx-mono hm-cap">Task 3 · Fix the cart total</div>
             <div class="dx-mono hm-tests"><div><b class="dx-pass">PASS</b> Total_EmptyCart_ReturnsZero</div><div><b class="dx-fail">FAIL</b> Total_WithQuantity_ReturnsSum</div></div>
         </div>
-        <div class="hm-float" style="left:170px;top:250px;width:360px">
+        <div class="hm-float hm-float--b">
             <div class="hm-cap">Your assignment · Core HR Systems Squad</div>
             <div class="hm-ft">Daily Payroll &amp; Overtime Engine</div>
             <span class="hm-lvl hm-lvl--beginner">Beginner</span> <span class="dx-chip">+100 XP</span> <span class="dx-chip">45 min</span>
+        </div>
+        <div class="hm-float hm-float--c">
+            <div class="hm-cap">Up next · KahaLogistics</div>
+            <div class="hm-ft">Legacy Order Parser &amp; Inventory Reconciler</div>
+            <span class="hm-lvl hm-lvl--intermediate">Intermediate</span> <span class="dx-chip">+250 XP</span> <span class="dx-chip">60 min</span>
+        </div>
+        <div class="hm-float hm-float--d">
+            <div class="hm-cap">In review · SariCart</div>
+            <div class="hm-ft">Broken Checkout &amp; Promo-Code Controller</div>
+            <span class="hm-lvl hm-lvl--intermediate">Intermediate</span> <span class="dx-chip">+250 XP</span> <span class="dx-chip">60 min</span>
         </div>
     </div>
 </section>
 
 <section class="hm-sec" id="why">
-    <p class="hm-eyebrow">Why DevEx</p>
-    <h2 class="hm-h2">Everything a junior dev team does, without the risk.</h2>
+    <h2 class="hm-h2">Why DevEx?</h2>
     <div class="hm-grid4">
         @foreach (var p in pillars)
         {
-            <article class="hm-pillar hm-tone-@p.Tone"><b>@p.N</b><h3>@p.T</h3><p>@p.D</p></article>
+            <article class="hm-pillar hm-tone-@p.Tone"><h3>@p.T</h3><p>@p.D</p></article>
         }
     </div>
 </section>
 
 <section class="hm-sec" id="how">
-    <p class="hm-eyebrow">How it works</p>
-    <h2 class="hm-h2">From sign-up to your first pull request.</h2>
+    <h2 class="hm-h2">How does it work?</h2>
     <ol class="hm-grid4 hm-steps">
         @for (var i = 0; i < steps.Length; i++)
         {
@@ -78,17 +105,24 @@
 </section>
 
 <section class="hm-sec" id="simulations">
-    <p class="hm-eyebrow">Simulations</p>
-    <h2 class="hm-h2">Start with a built-in scenario.</h2>
+    <h2 class="hm-h2">Start with a scenario.</h2>
     <div class="hm-grid2">
         @foreach (var s in scenarios)
         {
             <article class="hm-scn">
-                <span class="hm-lvl hm-lvl--@s.Level.ToLowerInvariant()">@s.Level</span>
-                <h3>@s.Title</h3>
-                <p class="dx-muted">@s.Company</p>
-                <div>@foreach (var k in s.Skills) { <span class="dx-chip">@k</span> }</div>
-                <p class="hm-meta"><b>@s.Xp XP</b><span>@s.Min min</span></p>
+                <div class="hm-scn-top">
+                    <div class="hm-scn-head">
+                        <h3>@s.Title</h3>
+                        <p class="dx-muted">@s.Company</p>
+                    </div>
+                    <div class="hm-scn-side">
+                        <span class="hm-lvl hm-lvl--@s.Level.ToLowerInvariant()">@s.Level</span>
+                        <span class="hm-scn-min dx-mono">@s.Min min</span>
+                    </div>
+                </div>
+                <div class="hm-scn-foot">
+                    <div class="hm-scn-skills">@foreach (var k in s.Skills) { <span class="dx-chip">@k</span> }</div>
+                </div>
             </article>
         }
     </div>
@@ -97,6 +131,12 @@
 <section class="hm-banner">
     <h2>Ready for your first sprint?</h2>
     <p>Create a free account and start your first simulated project.</p>
-    <span data-cta-guest><a class="hm-btn hm-btn--light" href="/auth/sign-up">Create your account</a></span>
-    <span data-cta-user hidden><a class="hm-btn hm-btn--light" href="/simulations">Browse simulations</a></span>
+    @if (isSignedIn)
+    {
+        <span><a class="hm-btn hm-btn--light" href="@primaryHref">@primaryLabel</a></span>
+    }
+    else
+    {
+        <span><a class="hm-btn hm-btn--light" href="/auth/sign-up">Create your account</a></span>
+    }
 </section>

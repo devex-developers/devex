@@ -18,7 +18,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215143000_AddWorkspaceCodeDrafts";
+    public override string LastMigrationId => "20261225130048_AddTaskOwnershipAndLifecycleUpgrades";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -131,11 +131,117 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<string>("Email")
+                    .HasColumnType("text")
+                    .HasColumnName("email");
+
+                b.Property<string>("Name")
+                    .HasColumnType("text")
+                    .HasColumnName("name");
+
                 b.HasKey("Id");
 
                 b.ToTable("user", "neon_auth", t =>
                     {
                         t.ExcludeFromMigrations();
+                    });
+            });
+
+        modelBuilder.Entity("devex.Data.Entities.PullRequestCommentEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id")
+                    .HasDefaultValueSql("gen_random_uuid()");
+
+                b.Property<string>("AuthorName")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("author_name");
+
+                b.Property<string>("AuthorRole")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("author_role");
+
+                b.Property<string>("AuthorTitle")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("author_title");
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("body");
+
+                b.Property<string>("CodeSnippet")
+                    .HasColumnType("text")
+                    .HasColumnName("code_snippet");
+
+                b.Property<string>("CommentKind")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("comment_kind");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<string>("FilePath")
+                    .HasColumnType("text")
+                    .HasColumnName("file_path");
+
+                b.Property<bool>("IsResolved")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("is_resolved");
+
+                b.Property<int?>("LineNumber")
+                    .HasColumnType("integer")
+                    .HasColumnName("line_number");
+
+                b.Property<Guid?>("ParentCommentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("parent_comment_id");
+
+                b.Property<Guid>("PullRequestId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("pull_request_id");
+
+                b.Property<string>("Severity")
+                    .HasColumnType("text")
+                    .HasColumnName("severity");
+
+                b.Property<Guid?>("SubmissionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("submission_id");
+
+                b.Property<string>("Verdict")
+                    .HasColumnType("text")
+                    .HasColumnName("verdict");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ParentCommentId");
+
+                b.HasIndex("SubmissionId");
+
+                b.HasIndex("PullRequestId", "CreatedAt")
+                    .HasDatabaseName("idx_pull_request_comments_pr_created");
+
+                b.ToTable("pull_request_comments", "public", t =>
+                    {
+                        t.HasCheckConstraint("pull_request_comments_author_role_check", "author_role IN ('tech_lead', 'qa_tester', 'project_manager', 'teammate', 'learner')");
+
+                        t.HasCheckConstraint("pull_request_comments_kind_check", "comment_kind IN ('review_summary', 'inline', 'reply')");
+
+                        t.HasCheckConstraint("pull_request_comments_severity_check", "severity IS NULL OR severity IN ('blocking', 'suggestion', 'praise')");
+
+                        t.HasCheckConstraint("pull_request_comments_verdict_check", "verdict IS NULL OR verdict IN ('approved', 'changes_requested', 'commented')");
                     });
             });
 
@@ -248,6 +354,105 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("scenarios", "public");
             });
 
+        modelBuilder.Entity("devex.Data.Entities.SimulatedPullRequestEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id")
+                    .HasDefaultValueSql("gen_random_uuid()");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<string>("Description")
+                    .HasColumnType("text")
+                    .HasColumnName("description");
+
+                b.Property<Guid?>("EnrollmentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("enrollment_id");
+
+                b.Property<Guid>("HeadSubmissionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("head_submission_id");
+
+                b.Property<DateTimeOffset?>("MergedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("merged_at");
+
+                b.Property<int>("PrNumber")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(1)
+                    .HasColumnName("pr_number");
+
+                b.Property<int>("PushCount")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(1)
+                    .HasColumnName("push_count");
+
+                b.Property<Guid>("ScenarioId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("scenario_id");
+
+                b.Property<string>("SourceBranch")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("source_branch");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("status");
+
+                b.Property<string>("TargetBranch")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text")
+                    .HasDefaultValue("main")
+                    .HasColumnName("target_branch");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("title");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EnrollmentId");
+
+                b.HasIndex("HeadSubmissionId");
+
+                b.HasIndex("ScenarioId")
+                    .HasDatabaseName("idx_simulated_pull_requests_scenario_id");
+
+                b.HasIndex("UserId", "ScenarioId")
+                    .IsUnique()
+                    .HasDatabaseName("simulated_pull_requests_user_scenario_key");
+
+                b.ToTable("simulated_pull_requests", "public", t =>
+                    {
+                        t.HasCheckConstraint("simulated_pull_requests_push_count_positive", "push_count >= 1");
+
+                        t.HasCheckConstraint("simulated_pull_requests_status_check", "status IN ('changes_requested', 'approved', 'merged')");
+                    });
+            });
+
         modelBuilder.Entity("devex.Data.Entities.SimulationEnrollmentEntity", b =>
             {
                 b.Property<Guid>("Id")
@@ -336,6 +541,486 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("devex.Data.Entities.SimulationTaskEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id")
+                    .HasDefaultValueSql("gen_random_uuid()");
+
+                b.Property<string>("AcceptanceCriteria")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("acceptance_criteria")
+                    .HasDefaultValueSql("'[]'::jsonb");
+
+                b.Property<DateTimeOffset>("AssignedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("assigned_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<string>("AssigneeInitials")
+                    .HasColumnType("text")
+                    .HasColumnName("assignee_initials");
+
+                b.Property<string>("AssigneeName")
+                    .HasColumnType("text")
+                    .HasColumnName("assignee_name");
+
+                b.Property<string>("AssigneePersonaId")
+                    .HasColumnType("text")
+                    .HasColumnName("assignee_persona_id");
+
+                b.Property<string>("AssigneeTitle")
+                    .HasColumnType("text")
+                    .HasColumnName("assignee_title");
+
+                b.Property<DateTimeOffset?>("CompletedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("completed_at");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<string>("Description")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("description");
+
+                b.Property<DateTimeOffset>("DueAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("due_at");
+
+                b.Property<Guid>("EnrollmentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("enrollment_id");
+
+                b.Property<bool>("IsLearnerEligible")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(true)
+                    .HasColumnName("is_learner_eligible");
+
+                b.Property<string>("OwnerKind")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text")
+                    .HasDefaultValue("learner")
+                    .HasColumnName("owner_kind");
+
+                b.Property<string>("RequirementId")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("requirement_id");
+
+                b.Property<Guid>("ScenarioId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("scenario_id");
+
+                b.Property<string>("ScriptStage")
+                    .HasColumnType("text")
+                    .HasColumnName("script_stage");
+
+                b.Property<int>("SortOrder")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("sort_order");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text")
+                    .HasDefaultValue("todo")
+                    .HasColumnName("status");
+
+                b.Property<DateTimeOffset>("StatusChangedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("status_changed_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<string>("SubStatus")
+                    .HasColumnType("text")
+                    .HasColumnName("sub_status");
+
+                b.Property<string>("TaskKey")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("task_key");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("title");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ScenarioId");
+
+                b.HasIndex("EnrollmentId", "RequirementId")
+                    .IsUnique()
+                    .HasDatabaseName("simulation_tasks_enrollment_requirement_key");
+
+                b.HasIndex("EnrollmentId", "Status")
+                    .HasDatabaseName("idx_simulation_tasks_enrollment_status");
+
+                b.HasIndex("UserId", "ScenarioId", "SortOrder")
+                    .HasDatabaseName("idx_simulation_tasks_user_scenario_sort");
+
+                b.ToTable("simulation_tasks", "public", t =>
+                    {
+                        t.HasCheckConstraint("simulation_tasks_owner_kind_check", "owner_kind IN ('unassigned', 'learner', 'teammate')");
+
+                        t.HasCheckConstraint("simulation_tasks_status_check", "status IN ('todo', 'in_progress', 'in_review', 'done')");
+
+                        t.HasCheckConstraint("simulation_tasks_sub_status_check", "sub_status IS NULL OR sub_status IN ('changes_requested', 'blocked')");
+                    });
+            });
+
+        modelBuilder.Entity("devex.Data.Entities.TaskStatusHistoryEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id")
+                    .HasDefaultValueSql("gen_random_uuid()");
+
+                b.Property<string>("ActorName")
+                    .HasColumnType("text")
+                    .HasColumnName("actor_name");
+
+                b.Property<string>("ActorRole")
+                    .HasColumnType("text")
+                    .HasColumnName("actor_role");
+
+                b.Property<string>("ChangeSource")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text")
+                    .HasDefaultValue("manual")
+                    .HasColumnName("change_source");
+
+                b.Property<DateTimeOffset>("ChangedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("changed_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<string>("FromStatus")
+                    .HasColumnType("text")
+                    .HasColumnName("from_status");
+
+                b.Property<string>("Note")
+                    .HasColumnType("text")
+                    .HasColumnName("note");
+
+                b.Property<string>("SubStatus")
+                    .HasColumnType("text")
+                    .HasColumnName("sub_status");
+
+                b.Property<Guid>("TaskId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("task_id");
+
+                b.Property<string>("ToStatus")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("to_status");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.HasIndex("TaskId", "ChangedAt")
+                    .HasDatabaseName("idx_task_status_history_task_changed");
+
+                b.ToTable("task_status_history", "public", t =>
+                    {
+                        t.HasCheckConstraint("task_status_history_change_source_check", "change_source IN ('manual', 'claim', 'auto_draft', 'auto_submission', 'auto_pr', 'auto_chat', 'team_script')");
+
+                        t.HasCheckConstraint("task_status_history_from_status_check", "from_status IS NULL OR from_status IN ('todo', 'in_progress', 'in_review', 'done')");
+
+                        t.HasCheckConstraint("task_status_history_sub_status_check", "sub_status IS NULL OR sub_status IN ('changes_requested', 'blocked')");
+
+                        t.HasCheckConstraint("task_status_history_to_status_check", "to_status IN ('todo', 'in_progress', 'in_review', 'done')");
+                    });
+            });
+
+        modelBuilder.Entity("devex.Data.Entities.TaskSubmissionEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id")
+                    .HasDefaultValueSql("gen_random_uuid()");
+
+                b.Property<int>("AttemptNumber")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempt_number");
+
+                b.Property<string>("CodeSnapshotJson")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("code_snapshot_json")
+                    .HasDefaultValueSql("'[]'::jsonb");
+
+                b.Property<long>("CompileMs")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasDefaultValue(0L)
+                    .HasColumnName("compile_ms");
+
+                b.Property<bool>("Compiled")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("compiled");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<Guid?>("EnrollmentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("enrollment_id");
+
+                b.Property<long>("ExecutionMs")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint")
+                    .HasDefaultValue(0L)
+                    .HasColumnName("execution_ms");
+
+                b.Property<string>("FeedbackJson")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("feedback_json")
+                    .HasDefaultValueSql("'{}'::jsonb");
+
+                b.Property<bool>("MemoryExceeded")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("memory_exceeded");
+
+                b.Property<Guid?>("ParentSubmissionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("parent_submission_id");
+
+                b.Property<int>("PassedTests")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("passed_tests");
+
+                b.Property<string>("Rating")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("rating");
+
+                b.Property<string>("RevisionNote")
+                    .HasColumnType("text")
+                    .HasColumnName("revision_note");
+
+                b.Property<Guid>("ScenarioId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("scenario_id");
+
+                b.Property<int>("Score")
+                    .HasColumnType("integer")
+                    .HasColumnName("score");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("status");
+
+                b.Property<bool>("TimedOut")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("timed_out");
+
+                b.Property<int>("TotalTests")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("total_tests");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("EnrollmentId");
+
+                b.HasIndex("ParentSubmissionId");
+
+                b.HasIndex("ScenarioId")
+                    .HasDatabaseName("idx_task_submissions_scenario_id");
+
+                b.HasIndex("UserId", "ScenarioId", "AttemptNumber")
+                    .IsUnique()
+                    .HasDatabaseName("task_submissions_user_scenario_attempt_key");
+
+                b.HasIndex("UserId", "ScenarioId", "CreatedAt")
+                    .HasDatabaseName("idx_task_submissions_user_scenario_created");
+
+                b.ToTable("task_submissions", "public", t =>
+                    {
+                        t.HasCheckConstraint("task_submissions_attempt_positive", "attempt_number >= 1");
+
+                        t.HasCheckConstraint("task_submissions_score_range", "score >= 0 AND score <= 100");
+
+                        t.HasCheckConstraint("task_submissions_status_check", "status IN ('passed', 'needs_revision', 'compile_error', 'runtime_error')");
+
+                        t.HasCheckConstraint("task_submissions_tests_non_negative", "passed_tests >= 0 AND total_tests >= 0 AND passed_tests <= total_tests");
+                    });
+            });
+
+        modelBuilder.Entity("devex.Data.Entities.TeamFeedMessageEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid")
+                    .HasColumnName("id")
+                    .HasDefaultValueSql("gen_random_uuid()");
+
+                b.Property<string>("AuthorName")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("author_name");
+
+                b.Property<string>("AuthorTitle")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("author_title");
+
+                b.Property<string>("Blockers")
+                    .HasColumnType("text")
+                    .HasColumnName("blockers");
+
+                b.Property<string>("Body")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("body");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<string>("DedupeKey")
+                    .HasColumnType("text")
+                    .HasColumnName("dedupe_key");
+
+                b.Property<Guid>("EnrollmentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("enrollment_id");
+
+                b.Property<bool>("IsRead")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("is_read");
+
+                b.Property<string>("MessageKind")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("message_kind");
+
+                b.Property<string>("MetadataJson")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("metadata_json")
+                    .HasDefaultValueSql("'{}'::jsonb");
+
+                b.Property<string>("PersonaRole")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("persona_role");
+
+                b.Property<Guid>("ScenarioId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("scenario_id");
+
+                b.Property<string>("StatusBadge")
+                    .HasColumnType("text")
+                    .HasColumnName("status_badge");
+
+                b.Property<string>("TriggerType")
+                    .HasColumnType("text")
+                    .HasColumnName("trigger_type");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at")
+                    .HasDefaultValueSql("NOW()");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ScenarioId");
+
+                b.HasIndex("EnrollmentId", "CreatedAt")
+                    .HasDatabaseName("idx_team_feed_messages_enrollment_created");
+
+                b.HasIndex("EnrollmentId", "DedupeKey")
+                    .IsUnique()
+                    .HasDatabaseName("team_feed_messages_enrollment_dedupe_key")
+                    .HasFilter("dedupe_key IS NOT NULL");
+
+                b.HasIndex("UserId", "IsRead")
+                    .HasDatabaseName("idx_team_feed_messages_user_unread")
+                    .HasFilter("is_read = FALSE");
+
+                b.ToTable("team_feed_messages", "public", t =>
+                    {
+                        t.HasCheckConstraint("team_feed_messages_kind_check", "message_kind IN ('team_update', 'status_report')");
+
+                        t.HasCheckConstraint("team_feed_messages_persona_check", "persona_role IN ('project_manager', 'tech_lead', 'qa_tester', 'teammate', 'learner')");
+
+                        t.HasCheckConstraint("team_feed_messages_status_badge_check", "status_badge IS NULL OR status_badge IN ('on_track', 'blocked', 'ready_for_review')");
+                    });
+            });
+
         modelBuilder.Entity("devex.Data.Entities.WorkspaceCodeDraftEntity", b =>
             {
                 b.Property<Guid>("Id")
@@ -405,6 +1090,34 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("AuthUser");
             });
 
+        modelBuilder.Entity("devex.Data.Entities.PullRequestCommentEntity", b =>
+            {
+                b.HasOne("devex.Data.Entities.PullRequestCommentEntity", "ParentComment")
+                    .WithMany()
+                    .HasForeignKey("ParentCommentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .HasConstraintName("pull_request_comments_parent_comment_id_fkey");
+
+                b.HasOne("devex.Data.Entities.SimulatedPullRequestEntity", "PullRequest")
+                    .WithMany()
+                    .HasForeignKey("PullRequestId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("pull_request_comments_pull_request_id_fkey");
+
+                b.HasOne("devex.Data.Entities.TaskSubmissionEntity", "Submission")
+                    .WithMany()
+                    .HasForeignKey("SubmissionId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("pull_request_comments_submission_id_fkey");
+
+                b.Navigation("ParentComment");
+
+                b.Navigation("PullRequest");
+
+                b.Navigation("Submission");
+            });
+
         modelBuilder.Entity("devex.Data.Entities.ScenarioEntity", b =>
             {
                 b.HasOne("devex.Data.Entities.NeonAuthUser", "Creator")
@@ -414,6 +1127,44 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("scenarios_created_by_fkey");
 
                 b.Navigation("Creator");
+            });
+
+        modelBuilder.Entity("devex.Data.Entities.SimulatedPullRequestEntity", b =>
+            {
+                b.HasOne("devex.Data.Entities.SimulationEnrollmentEntity", "Enrollment")
+                    .WithMany()
+                    .HasForeignKey("EnrollmentId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("simulated_pull_requests_enrollment_id_fkey");
+
+                b.HasOne("devex.Data.Entities.TaskSubmissionEntity", "HeadSubmission")
+                    .WithMany()
+                    .HasForeignKey("HeadSubmissionId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("simulated_pull_requests_head_submission_id_fkey");
+
+                b.HasOne("devex.Data.Entities.ScenarioEntity", "Scenario")
+                    .WithMany()
+                    .HasForeignKey("ScenarioId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("simulated_pull_requests_scenario_id_fkey");
+
+                b.HasOne("devex.Data.Entities.NeonAuthUser", "AuthUser")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("simulated_pull_requests_user_id_fkey");
+
+                b.Navigation("AuthUser");
+
+                b.Navigation("Enrollment");
+
+                b.Navigation("HeadSubmission");
+
+                b.Navigation("Scenario");
             });
 
         modelBuilder.Entity("devex.Data.Entities.SimulationEnrollmentEntity", b =>
@@ -433,6 +1184,124 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("simulation_enrollments_user_id_fkey");
 
                 b.Navigation("AuthUser");
+
+                b.Navigation("Scenario");
+            });
+
+        modelBuilder.Entity("devex.Data.Entities.SimulationTaskEntity", b =>
+            {
+                b.HasOne("devex.Data.Entities.SimulationEnrollmentEntity", "Enrollment")
+                    .WithMany()
+                    .HasForeignKey("EnrollmentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("simulation_tasks_enrollment_id_fkey");
+
+                b.HasOne("devex.Data.Entities.ScenarioEntity", "Scenario")
+                    .WithMany()
+                    .HasForeignKey("ScenarioId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("simulation_tasks_scenario_id_fkey");
+
+                b.HasOne("devex.Data.Entities.NeonAuthUser", "AuthUser")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("simulation_tasks_user_id_fkey");
+
+                b.Navigation("AuthUser");
+
+                b.Navigation("Enrollment");
+
+                b.Navigation("Scenario");
+            });
+
+        modelBuilder.Entity("devex.Data.Entities.TaskStatusHistoryEntity", b =>
+            {
+                b.HasOne("devex.Data.Entities.SimulationTaskEntity", "Task")
+                    .WithMany()
+                    .HasForeignKey("TaskId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("task_status_history_task_id_fkey");
+
+                b.HasOne("devex.Data.Entities.NeonAuthUser", "AuthUser")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("task_status_history_user_id_fkey");
+
+                b.Navigation("AuthUser");
+
+                b.Navigation("Task");
+            });
+
+        modelBuilder.Entity("devex.Data.Entities.TaskSubmissionEntity", b =>
+            {
+                b.HasOne("devex.Data.Entities.SimulationEnrollmentEntity", "Enrollment")
+                    .WithMany()
+                    .HasForeignKey("EnrollmentId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("task_submissions_enrollment_id_fkey");
+
+                b.HasOne("devex.Data.Entities.TaskSubmissionEntity", "ParentSubmission")
+                    .WithMany()
+                    .HasForeignKey("ParentSubmissionId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("task_submissions_parent_submission_id_fkey");
+
+                b.HasOne("devex.Data.Entities.ScenarioEntity", "Scenario")
+                    .WithMany()
+                    .HasForeignKey("ScenarioId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("task_submissions_scenario_id_fkey");
+
+                b.HasOne("devex.Data.Entities.NeonAuthUser", "AuthUser")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("task_submissions_user_id_fkey");
+
+                b.Navigation("AuthUser");
+
+                b.Navigation("Enrollment");
+
+                b.Navigation("ParentSubmission");
+
+                b.Navigation("Scenario");
+            });
+
+        modelBuilder.Entity("devex.Data.Entities.TeamFeedMessageEntity", b =>
+            {
+                b.HasOne("devex.Data.Entities.SimulationEnrollmentEntity", "Enrollment")
+                    .WithMany()
+                    .HasForeignKey("EnrollmentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("team_feed_messages_enrollment_id_fkey");
+
+                b.HasOne("devex.Data.Entities.ScenarioEntity", "Scenario")
+                    .WithMany()
+                    .HasForeignKey("ScenarioId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("team_feed_messages_scenario_id_fkey");
+
+                b.HasOne("devex.Data.Entities.NeonAuthUser", "AuthUser")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("team_feed_messages_user_id_fkey");
+
+                b.Navigation("AuthUser");
+
+                b.Navigation("Enrollment");
 
                 b.Navigation("Scenario");
             });

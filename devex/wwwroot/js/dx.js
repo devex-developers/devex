@@ -38,7 +38,10 @@
       const slot = form.querySelector('[data-error-for="' + name + '"]');
       if (slot) {
         slot.textContent = msgs.join(' ');
-        const input = form.querySelector('[name="' + name + '"]');
+        const pascalName = name ? name.charAt(0).toUpperCase() + name.slice(1) : '';
+        const input = form.querySelector('[name="' + name + '"]')
+          || (pascalName ? form.querySelector('[name="Form.' + pascalName + '"]') : null)
+          || (slot.parentElement ? slot.parentElement.querySelector('input, select, textarea') : null);
         if (input) input.setAttribute('aria-invalid', 'true');
       } else {
         unmatched.push(...msgs);
@@ -86,7 +89,7 @@
     });
   }
 
-  let setSideCollapsedImpl = () => {};
+  let setSideCollapsedImpl = () => { };
 
   function bindSidebar() {
     const shell = document.getElementById('dx-app-shell');
@@ -130,6 +133,53 @@
     });
   }
 
+  function setNavUnreadCount(count) {
+    const badge = document.getElementById('dx-nav-unread-badge');
+    if (!badge) return;
+    const numeric = Math.max(0, Number(count) || 0);
+    badge.dataset.hydrated = '1';
+    badge.dataset.count = String(numeric);
+    badge.textContent = numeric > 99 ? '99+' : String(numeric);
+    badge.hidden = numeric <= 0;
+  }
+
+  async function refreshNavUnreadCount() {
+    const badge = document.getElementById('dx-nav-unread-badge');
+    if (!badge) return;
+    try {
+      const res = await api('GET', '/api/team-feed/unread-count');
+      if (res.ok && res.data && typeof res.data.unreadCount === 'number') {
+        setNavUnreadCount(res.data.unreadCount);
+      }
+    } catch { /* none happens */ }
+  }
+
+  function incrementNavUnreadCount(delta) {
+    const badge = document.getElementById('dx-nav-unread-badge');
+    if (!badge) return;
+    const step = Number(delta) || 0;
+    if (step <= 0) return;
+    if (badge.dataset.hydrated === '1') {
+      const current = Number(badge.dataset.count) || 0;
+      setNavUnreadCount(current + step);
+    } else {
+      void refreshNavUnreadCount();
+    }
+  }
+
+  async function hydrateNavUnreadBadge() {
+    const badge = document.getElementById('dx-nav-unread-badge');
+    if (!badge || badge.dataset.hydrated === '1') return;
+    try {
+      const res = await api('GET', '/api/team-feed/unread-count');
+      if (res.ok && res.data && typeof res.data.unreadCount === 'number') {
+        if (badge.dataset.hydrated !== '1') {
+          setNavUnreadCount(res.data.unreadCount);
+        }
+      }
+    } catch { /* none happens */ }
+  }
+
   window.dx = {
     api,
     getCsrfToken,
@@ -139,7 +189,10 @@
     safeReturnUrl,
     bindPasswordToggles,
     bindLogout,
+    setNavUnreadCount,
+    incrementNavUnreadCount,
+    refreshNavUnreadCount,
     setSideCollapsed: collapsed => setSideCollapsedImpl(collapsed)
   };
-  document.addEventListener('DOMContentLoaded', () => { bindPasswordToggles(); bindLogout(); bindSidebar(); });
+  document.addEventListener('DOMContentLoaded', () => { bindPasswordToggles(); bindLogout(); bindSidebar(); void hydrateNavUnreadBadge(); });
 })();

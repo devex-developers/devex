@@ -1,0 +1,590 @@
+@using System.Text.Json
+@model devex.Models.ContentStudioViewModel
+@{
+    ViewData["Title"] = "Content Studio";
+    ViewData["Nav"] = "content";
+    Layout = "_AppLayout";
+
+    var jsonOptions = new JsonSerializerOptions
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
+    var bootstrapJson = JsonSerializer.Serialize(new
+    {
+        catalog = Model.InitialCatalog,
+        templates = Model.Templates,
+        runnerSpec = Model.RunnerSpec
+    }, jsonOptions);
+
+    var stats = Model.InitialCatalog.Stats;
+    var rs = Model.RunnerSpec;
+}
+
+<link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+
+<section class="dx-adm" id="content-studio-root">
+    <header class="dx-adm-head" id="cm-page-head">
+        <div>
+            <h1 class="dx-h1">Content Studio</h1>
+            <p class="dx-muted">Create, edit, validate, publish, and archive C# simulation scenarios.</p>
+        </div>
+        <button type="button" class="dx-btn dx-btn--inline dx-adm-cta" id="cm-new-scenario-btn">+ New Scenario</button>
+    </header>
+
+    <div class="dx-adm-banner dx-adm-banner--err" id="cm-global-err" role="alert" hidden></div>
+    <div class="dx-adm-banner dx-adm-banner--ok" id="cm-global-ok" role="status" hidden></div>
+
+    <!-- VIEW 1: CATALOG -->
+    <div id="cm-catalog-view" class="dx-cm-catalog">
+        <div class="dx-adm-kpis" aria-label="Scenario counts">
+            <div class="dx-adm-kpi">
+                <span class="dx-adm-kpi-lbl">Total</span>
+                <span class="dx-adm-kpi-val dx-num" id="cm-stat-total">@stats.TotalScenarios</span>
+                <span class="dx-adm-kpi-sub">All scenarios</span>
+            </div>
+            <div class="dx-adm-kpi">
+                <span class="dx-adm-kpi-lbl">Published</span>
+                <span class="dx-adm-kpi-val dx-num" id="cm-stat-published">@stats.PublishedCount</span>
+                <span class="dx-adm-kpi-sub">Live to learners</span>
+            </div>
+            <div class="dx-adm-kpi">
+                <span class="dx-adm-kpi-lbl">Drafts</span>
+                <span class="dx-adm-kpi-val dx-num" id="cm-stat-drafts">@stats.DraftCount</span>
+                <span class="dx-adm-kpi-sub">In authoring</span>
+            </div>
+            <div class="dx-adm-kpi">
+                <span class="dx-adm-kpi-lbl">Archived</span>
+                <span class="dx-adm-kpi-val dx-num" id="cm-stat-archived">@stats.ArchivedCount</span>
+                <span class="dx-adm-kpi-sub">Hidden from catalog</span>
+            </div>
+        </div>
+
+        <section class="dx-panel" aria-label="Scenarios">
+            <div class="dx-adm-toolbar">
+                <div class="dx-adm-toolbar-left">
+                    <div class="dx-adm-search">
+                        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                            <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.7" />
+                            <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                        </svg>
+                        <input type="search" id="cm-search" class="dx-in" placeholder="Search code, title, or skill..." aria-label="Search scenarios" autocomplete="off" />
+                    </div>
+
+                    <div class="dx-adm-pills" role="group" aria-label="Filter by status">
+                        <button type="button" class="dx-adm-pill is-active" data-status-filter="" aria-pressed="true">All</button>
+                        <button type="button" class="dx-adm-pill" data-status-filter="published" aria-pressed="false">Published</button>
+                        <button type="button" class="dx-adm-pill" data-status-filter="draft" aria-pressed="false">Draft</button>
+                        <button type="button" class="dx-adm-pill" data-status-filter="archived" aria-pressed="false">Archived</button>
+                    </div>
+
+                    <select id="cm-diff-filter" class="dx-in dx-adm-select" aria-label="Filter by difficulty">
+                        <option value="">All levels</option>
+                        <option value="beginner">Beginner</option>
+                        <option value="intermediate">Intermediate</option>
+                        <option value="advanced">Advanced</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="dx-adm-table-wrap">
+                <table class="dx-adm-table">
+                    <thead>
+                        <tr>
+                            <th>Scenario</th>
+                            <th>Difficulty</th>
+                            <th>Status</th>
+                            <th>Tests</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cm-scenarios-tbody"></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <!-- VIEW 2: SCENARIO EDITOR -->
+    <section class="dx-panel" id="cm-editor-view" hidden aria-label="Scenario editor">
+        <div class="dx-cm-breadcrumb">
+            <button type="button" class="dx-cm-back-link" id="cm-back-btn">← Back to Scenarios</button>
+        </div>
+
+        <div class="dx-cm-editor-head">
+            <div class="dx-cm-editor-title-wrap">
+                <h2 id="cm-editor-title">New Scenario</h2>
+                <span class="dx-adm-tag dx-adm-tag--draft" id="cm-editor-status-tag">Draft</span>
+            </div>
+            <div class="dx-adm-row-actions">
+                <a class="dx-adm-btn-sm" id="cm-preview-link" href="#" target="_blank" rel="noopener" hidden>Preview</a>
+                <button type="button" class="dx-adm-btn-sm dx-adm-btn-sm--primary" id="cm-save-btn">Save Draft</button>
+                <button type="button" class="dx-adm-btn-sm dx-adm-btn-sm--ok" id="cm-publish-btn">Publish</button>
+                <button type="button" class="dx-adm-btn-sm" id="cm-restore-btn" hidden>Restore Draft</button>
+                <button type="button" class="dx-adm-btn-sm dx-adm-btn-sm--danger" id="cm-archive-btn" hidden>Archive</button>
+            </div>
+        </div>
+
+        <div class="dx-adm-banner dx-adm-banner--err" id="cm-editor-err" role="alert" style="margin-top:14px" hidden></div>
+        <div class="dx-adm-banner dx-adm-banner--ok" id="cm-editor-ok" role="status" style="margin-top:14px" hidden></div>
+
+        <div class="dx-cm-editor-tabs" role="tablist" aria-label="Scenario sections">
+            <button type="button" class="dx-cm-tab is-active" role="tab" aria-selected="true" data-cm-tab="general">Overview</button>
+            <button type="button" class="dx-cm-tab" role="tab" aria-selected="false" data-cm-tab="brief">Brief &amp; Tasks <span class="dx-cm-tab-count" id="cm-tab-brief-count">0</span></button>
+            <button type="button" class="dx-cm-tab" role="tab" aria-selected="false" data-cm-tab="starter">Starter Code <span class="dx-cm-tab-count" id="cm-tab-files-count">0</span></button>
+            <button type="button" class="dx-cm-tab" role="tab" aria-selected="false" data-cm-tab="tests">Tests &amp; Runner <span class="dx-cm-tab-count" id="cm-tab-tests-count">0</span></button>
+            <button type="button" class="dx-cm-tab" role="tab" aria-selected="false" data-cm-tab="team">Team &amp; Chat <span class="dx-cm-tab-count" id="cm-tab-team-count">3</span></button>
+            <button type="button" class="dx-cm-tab" role="tab" aria-selected="false" data-cm-tab="criteria">Criteria</button>
+        </div>
+
+        <form id="cm-editor-form" novalidate>
+            <!-- TAB 1: OVERVIEW & CONTEXT -->
+            <div data-cm-panel="general" class="dx-cm-stack">
+                <div class="dx-cm-card">
+                    <div class="dx-cm-card-head">
+                        <div>
+                            <h3>Scenario Details</h3>
+                            <p class="dx-cm-card-sub">Core metadata shown on the Simulations catalog card.</p>
+                        </div>
+                    </div>
+                    <div class="dx-cm-grid3">
+                        <div>
+                            <label class="dx-lbl" for="cm-code">Code</label>
+                            <input type="text" id="cm-code" class="dx-in dx-num" placeholder="SCEN-CS-005" maxlength="32" required />
+                        </div>
+                        <div>
+                            <label class="dx-lbl" for="cm-difficulty">Difficulty</label>
+                            <select id="cm-difficulty" class="dx-in">
+                                <option value="beginner">Beginner</option>
+                                <option value="intermediate">Intermediate</option>
+                                <option value="advanced">Advanced</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="dx-lbl" for="cm-source">Source</label>
+                            <select id="cm-source" class="dx-in">
+                                <option value="built_in">Built-in</option>
+                                <option value="community">Community</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="dx-cm-grid2">
+                        <div>
+                            <label class="dx-lbl" for="cm-title">Title</label>
+                            <input type="text" id="cm-title" class="dx-in" placeholder="Invoice Billing & VAT Engine" maxlength="140" required />
+                        </div>
+                        <div>
+                            <label class="dx-lbl" for="cm-track">Role track</label>
+                            <input type="text" id="cm-track" class="dx-in" placeholder="Backend C# Developer" maxlength="80" required />
+                        </div>
+                    </div>
+
+                    <div class="dx-cm-grid3">
+                        <div>
+                            <label class="dx-lbl" for="cm-xp">XP reward</label>
+                            <input type="number" id="cm-xp" class="dx-in dx-num" min="10" max="5000" value="100" />
+                        </div>
+                        <div>
+                            <label class="dx-lbl" for="cm-minutes">Duration (min)</label>
+                            <input type="number" id="cm-minutes" class="dx-in dx-num" min="5" max="480" value="45" />
+                        </div>
+                        <div>
+                            <label class="dx-lbl" for="cm-skills">Skills (comma-separated)</label>
+                            <input type="text" id="cm-skills" class="dx-in" placeholder="C#, LINQ, Unit Testing" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dx-cm-grid2">
+                    <div class="dx-cm-card">
+                        <div class="dx-cm-card-head"><h3>Company Context</h3></div>
+                        <div class="dx-cm-grid2">
+                            <div>
+                                <label class="dx-lbl" for="cm-co-name">Company name</label>
+                                <input type="text" id="cm-co-name" class="dx-in" placeholder="Baybayin Fintech" />
+                            </div>
+                            <div>
+                                <label class="dx-lbl" for="cm-co-industry">Industry</label>
+                                <input type="text" id="cm-co-industry" class="dx-in" placeholder="Financial Services" />
+                            </div>
+                        </div>
+                        <div>
+                            <label class="dx-lbl" for="cm-co-location">Location</label>
+                            <input type="text" id="cm-co-location" class="dx-in" placeholder="Makati City" />
+                        </div>
+                        <div>
+                            <label class="dx-lbl" for="cm-co-summary">Summary</label>
+                            <textarea id="cm-co-summary" class="dx-in dx-textarea" rows="3"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="dx-cm-card">
+                        <div class="dx-cm-card-head"><h3>Team Setting</h3></div>
+                        <div class="dx-cm-grid2">
+                            <div>
+                                <label class="dx-lbl" for="cm-team-squad">Squad name</label>
+                                <input type="text" id="cm-team-squad" class="dx-in" placeholder="Billing Core Squad" />
+                            </div>
+                            <div>
+                                <label class="dx-lbl" for="cm-team-ticket">Ticket ID</label>
+                                <input type="text" id="cm-team-ticket" class="dx-in dx-num" placeholder="BILL-101" />
+                            </div>
+                        </div>
+                        <div>
+                            <label class="dx-lbl" for="cm-team-lead">Lead role</label>
+                            <input type="text" id="cm-team-lead" class="dx-in" placeholder="Senior .NET Engineer" />
+                        </div>
+                        <div>
+                            <label class="dx-lbl" for="cm-team-goal">Sprint goal</label>
+                            <textarea id="cm-team-goal" class="dx-in dx-textarea" rows="3"></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: BRIEF & TASKS -->
+            <div data-cm-panel="brief" class="dx-cm-stack" hidden>
+                <div class="dx-cm-card">
+                    <div class="dx-cm-card-head">
+                        <div>
+                            <h3>Project Brief</h3>
+                            <p class="dx-cm-card-sub">Displayed in the learner's Spec panel before coding.</p>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="dx-lbl" for="cm-overview">Overview</label>
+                        <textarea id="cm-overview" class="dx-in dx-textarea" rows="3" placeholder="Summarize what the learner will implement or debug..."></textarea>
+                    </div>
+                    <div>
+                        <label class="dx-lbl" for="cm-constraints">Technical constraints (one per line)</label>
+                        <textarea id="cm-constraints" class="dx-in dx-textarea" rows="3" placeholder="Use decimal for monetary calculations.&#10;Do not alter public method signatures."></textarea>
+                    </div>
+                </div>
+
+                <div class="dx-cm-card">
+                    <div class="dx-cm-card-head">
+                        <div>
+                            <h3>Functional Requirements</h3>
+                            <p class="dx-cm-card-sub">Click a requirement to expand or edit its acceptance criteria.</p>
+                        </div>
+                        <button type="button" class="dx-adm-btn-sm" id="cm-add-req-btn">+ Add requirement</button>
+                    </div>
+                    <div class="dx-cm-acc-list" id="cm-req-list"></div>
+                </div>
+
+                <div class="dx-cm-card">
+                    <div class="dx-cm-card-head">
+                        <div>
+                            <h3>Tasks</h3>
+                            <p class="dx-cm-card-sub">Structured milestones and acceptance criteria for the sprint.</p>
+                        </div>
+                        <button type="button" class="dx-adm-btn-sm" id="cm-add-task-btn">+ Add task</button>
+                    </div>
+                    <div class="dx-cm-acc-list" id="cm-task-list"></div>
+                </div>
+            </div>
+
+            <!-- TAB 3: STARTER CODE -->
+            <div data-cm-panel="starter" class="dx-cm-stack" hidden>
+                <div class="dx-cm-dropzone" id="cm-starter-dropzone">
+                    <div class="dx-cm-dropzone-copy">
+                        <div class="dx-cm-dropzone-ico" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
+                                <path d="M10 13V4m0 0L6.5 7.5M10 4l3.5 3.5M4 13.5v1.5A1.5 1.5 0 0 0 5.5 16.5h9a1.5 1.5 0 0 0 1.5-1.5v-1.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                        </div>
+                        <div>
+                            <strong>Upload or drop .cs starter files</strong>
+                            <span id="cm-files-usage">0 / @rs.MaxFileCount files · 0 / @(rs.MaxTotalCodeBytes / 1024) KB</span>
+                        </div>
+                    </div>
+                    <div class="dx-adm-row-actions">
+                        <input type="file" id="cm-starter-upload-input" accept=".cs,text/plain" multiple hidden />
+                        <button type="button" class="dx-adm-btn-sm dx-adm-btn-sm--primary" id="cm-starter-upload-btn">Upload .cs files</button>
+                        <button type="button" class="dx-adm-btn-sm" id="cm-add-file-btn">+ Blank .cs</button>
+                        <button type="button" class="dx-adm-btn-sm" id="cm-toggle-all-files-btn">Collapse all</button>
+                    </div>
+                </div>
+
+                <div class="dx-cm-acc-list" id="cm-files-list"></div>
+            </div>
+
+            <!-- TAB 4: TESTS & RUNNER -->
+            <div data-cm-panel="tests" class="dx-cm-stack" hidden>
+                <div class="dx-cm-runner-bar" aria-label="Isolated runner limits">
+                    <div class="dx-cm-spec-chips">
+                        <span class="dx-cm-spec-chip">@rs.TargetFramework</span>
+                        <span class="dx-cm-spec-chip">--network=none</span>
+                        <span class="dx-cm-spec-chip">@rs.ActiveBackend</span>
+                    </div>
+                    <div class="dx-cm-limit-inputs">
+                        <label>Timeout (s)
+                            <input type="number" id="cm-rs-timeout" class="dx-in dx-num" min="1" max="@rs.MaxTimeoutSeconds" value="@rs.MaxTimeoutSeconds" />
+                        </label>
+                        <label>RAM (MB)
+                            <input type="number" id="cm-rs-mem" class="dx-in dx-num" min="64" max="@rs.MaxMemoryLimitMb" value="@rs.MaxMemoryLimitMb" />
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Collapsible Tests.cs Card -->
+                <div class="dx-cm-acc is-open" id="cm-tests-card">
+                    <div class="dx-cm-acc-head" data-acc-toggle="cm-tests-card" role="button" tabindex="0" aria-expanded="true">
+                        <div class="dx-cm-acc-left">
+                            <svg class="dx-cm-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <path d="M6 3.5L10.5 8 6 12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                            <span class="dx-cm-acc-title dx-mono">Tests.cs</span>
+                            <span class="dx-cm-pill-mini dx-cm-pill-mini--entry dx-num" id="cm-parsed-tests-count">0 tests</span>
+                            <span class="dx-cm-acc-meta dx-num" id="cm-tests-meta">0 lines</span>
+                        </div>
+                        <div class="dx-adm-row-actions" data-stop-toggle>
+                            <input type="file" id="cm-tests-upload-input" accept=".cs,text/plain" hidden />
+                            <button type="button" class="dx-adm-btn-sm dx-adm-btn-xs" id="cm-tests-upload-btn">Upload .cs</button>
+                            <button type="button" class="dx-adm-btn-sm dx-adm-btn-xs" id="cm-tests-download-btn">Download</button>
+                            <button type="button" class="dx-adm-btn-sm dx-adm-btn-xs" id="cm-tests-expand-btn">Expand</button>
+                        </div>
+                    </div>
+                    <div class="dx-cm-test-chips" id="cm-parsed-test-chips"></div>
+                    <div class="dx-cm-acc-body">
+                        <textarea id="cm-tests-source" class="dx-cm-code-area" spellcheck="false" placeholder="// Upload Tests.cs or write DevEx.TestHarness.ScenarioTests here..."></textarea>
+                    </div>
+                </div>
+
+                <!-- Collapsible SampleRunner.cs Card -->
+                <div class="dx-cm-acc" id="cm-sample-card">
+                    <div class="dx-cm-acc-head" data-acc-toggle="cm-sample-card" role="button" tabindex="0" aria-expanded="false">
+                        <div class="dx-cm-acc-left">
+                            <svg class="dx-cm-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <path d="M6 3.5L10.5 8 6 12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                            <span class="dx-cm-acc-title dx-mono">SampleRunner.cs</span>
+                            <span class="dx-cm-pill-mini dx-cm-pill-mini--ro">Optional · Run harness</span>
+                            <span class="dx-cm-acc-meta dx-num" id="cm-sample-meta">0 lines</span>
+                        </div>
+                        <div class="dx-adm-row-actions" data-stop-toggle>
+                            <input type="file" id="cm-sample-upload-input" accept=".cs,text/plain" hidden />
+                            <button type="button" class="dx-adm-btn-sm dx-adm-btn-xs" id="cm-sample-upload-btn">Upload .cs</button>
+                            <button type="button" class="dx-adm-btn-sm dx-adm-btn-xs" id="cm-sample-download-btn">Download</button>
+                            <button type="button" class="dx-adm-btn-sm dx-adm-btn-xs" id="cm-sample-expand-btn">Expand</button>
+                        </div>
+                    </div>
+                    <div class="dx-cm-acc-body">
+                        <textarea id="cm-sample-source" class="dx-cm-code-area" style="min-height:200px" spellcheck="false" placeholder="// Upload SampleRunner.cs or write DevEx.TestHarness.ScenarioEntry.Run() here..."></textarea>
+                    </div>
+                </div>
+
+                <!-- Sandbox Dry-Run Validation -->
+                <div class="dx-cm-validation-box">
+                    <div class="dx-cm-card-head">
+                        <div>
+                            <h3>Sandbox Verification</h3>
+                            <p class="dx-cm-card-sub">Compiles your starter code and executes Tests.cs in the isolated .NET 11 runner.</p>
+                        </div>
+                        <div class="dx-adm-row-actions">
+                            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)">
+                                <input type="checkbox" id="cm-run-sample-chk" checked /> Run SampleRunner
+                            </label>
+                            <button type="button" class="dx-adm-btn-sm dx-adm-btn-sm--primary" id="cm-run-dry-btn">Validate in Runner</button>
+                        </div>
+                    </div>
+                    <div id="cm-validation-output">
+                        <p class="dx-muted" style="margin:0;font-size:12.5px">Click <strong>Validate in Runner</strong> to check alignment and run tests.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 5: TEAM & CHAT PERSONAS -->
+            <div data-cm-panel="team" class="dx-cm-stack" hidden>
+                <div class="dx-cm-card">
+                    <div class="dx-cm-card-head">
+                        <div>
+                            <h3>Simulated Squad Personas</h3>
+                            <p class="dx-cm-card-sub">Core roles drive automated sprint, test, and PR events. Add custom teammates for specialists or stakeholders.</p>
+                        </div>
+                        <button type="button" class="dx-adm-btn-sm dx-adm-btn-sm--primary" id="cm-add-persona-btn">+ Add persona</button>
+                    </div>
+
+                    <div class="dx-cm-section-kicker">Core squad · required for automated events</div>
+                    <div class="dx-cm-grid3">
+                        <div class="dx-cm-persona-card">
+                            <div class="dx-cm-persona-head">
+                                <span class="dx-cm-avatar dx-cm-avatar--pm" id="cm-av-pm" aria-hidden="true">PM</span>
+                                <span class="dx-cm-pill-mini dx-cm-pill-mini--entry">Project Manager</span>
+                            </div>
+                            <div>
+                                <label class="dx-lbl" for="cm-ts-pm-name">Name</label>
+                                <input type="text" id="cm-ts-pm-name" class="dx-in" maxlength="80" placeholder="Janice Marie Revilla" />
+                            </div>
+                            <div>
+                                <label class="dx-lbl" for="cm-ts-pm-title">Title</label>
+                                <input type="text" id="cm-ts-pm-title" class="dx-in" maxlength="80" placeholder="Project Manager" />
+                            </div>
+                        </div>
+
+                        <div class="dx-cm-persona-card">
+                            <div class="dx-cm-persona-head">
+                                <span class="dx-cm-avatar dx-cm-avatar--lead" id="cm-av-lead" aria-hidden="true">TL</span>
+                                <span class="dx-cm-pill-mini dx-cm-pill-mini--edit">Tech Lead</span>
+                            </div>
+                            <div>
+                                <label class="dx-lbl" for="cm-ts-lead-name">Name</label>
+                                <input type="text" id="cm-ts-lead-name" class="dx-in" maxlength="80" placeholder="Patty Ting" />
+                            </div>
+                            <div>
+                                <label class="dx-lbl" for="cm-ts-lead-role-mirror">Title</label>
+                                <input type="text" id="cm-ts-lead-role-mirror" class="dx-in" maxlength="80" placeholder="Senior .NET Engineer" />
+                            </div>
+                        </div>
+
+                        <div class="dx-cm-persona-card">
+                            <div class="dx-cm-persona-head">
+                                <span class="dx-cm-avatar dx-cm-avatar--qa" id="cm-av-qa" aria-hidden="true">QA</span>
+                                <span class="dx-cm-pill-mini dx-cm-pill-mini--ro">QA Tester</span>
+                            </div>
+                            <div>
+                                <label class="dx-lbl" for="cm-ts-qa-name">Name</label>
+                                <input type="text" id="cm-ts-qa-name" class="dx-in" maxlength="80" placeholder="Miguel Ramos" />
+                            </div>
+                            <div>
+                                <label class="dx-lbl" for="cm-ts-qa-title">Title</label>
+                                <input type="text" id="cm-ts-qa-title" class="dx-in" maxlength="80" placeholder="QA Automation Engineer" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="dx-cm-custom-personas-wrap">
+                        <div class="dx-cm-section-kicker" id="cm-custom-personas-kicker">Custom teammates · 0 / 6</div>
+                        <div id="cm-custom-personas-list"></div>
+                    </div>
+                </div>
+
+                <div class="dx-cm-card">
+                    <div class="dx-cm-card-head">
+                        <div>
+                            <h3>Scripted Milestone Messages</h3>
+                            <p class="dx-cm-card-sub">Sent automatically as the learner progresses through the sprint.</p>
+                        </div>
+                        <div class="dx-cm-spec-chips" aria-label="Available placeholders">
+                            <span class="dx-cm-spec-chip">{TicketId}</span>
+                            <span class="dx-cm-spec-chip">{CompanyName}</span>
+                            <span class="dx-cm-spec-chip">{SprintGoal}</span>
+                        </div>
+                    </div>
+
+                    <div class="dx-cm-grid2">
+                        <div>
+                            <label class="dx-lbl" for="cm-ts-kickoff-pm">PM kickoff (on enrollment)</label>
+                            <textarea id="cm-ts-kickoff-pm" class="dx-in dx-textarea" rows="3" maxlength="600" placeholder="Assign the ticket and sprint goal..."></textarea>
+                        </div>
+                        <div>
+                            <label class="dx-lbl" for="cm-ts-kickoff-lead">Tech Lead kickoff (on enrollment)</label>
+                            <textarea id="cm-ts-kickoff-lead" class="dx-in dx-textarea" rows="3" maxlength="600" placeholder="Point learners to starter files and key edge cases..."></textarea>
+                        </div>
+                    </div>
+
+                    <div class="dx-cm-grid2">
+                        <div>
+                            <label class="dx-lbl" for="cm-ts-first-save">First draft saved</label>
+                            <textarea id="cm-ts-first-save" class="dx-in dx-textarea" rows="3" maxlength="600" placeholder="Helpful reminder after the learner's first save..."></textarea>
+                        </div>
+                        <div>
+                            <label class="dx-lbl" for="cm-ts-all-passed">All tests passed</label>
+                            <textarea id="cm-ts-all-passed" class="dx-in dx-textarea" rows="3" maxlength="600" placeholder="Prompt learner to open a Pull Request or post Ready for Review..."></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dx-cm-card">
+                    <div class="dx-cm-card-head">
+                        <div>
+                            <h3>Blocker &amp; PR Reply Hints</h3>
+                            <p class="dx-cm-card-sub">When a learner mentions any keyword in a Blocked update or PR comment, the selected persona replies automatically.</p>
+                        </div>
+                        <button type="button" class="dx-adm-btn-sm" id="cm-add-hint-btn">+ Add hint</button>
+                    </div>
+                    <div class="dx-cm-acc-list" id="cm-hints-list"></div>
+                </div>
+            </div>
+
+            <!-- TAB 6: EVALUATION CRITERIA -->
+            <div data-cm-panel="criteria" class="dx-cm-stack" hidden>
+                <div class="dx-cm-card">
+                    <div class="dx-cm-card-head">
+                        <div>
+                            <h3>Scoring Rubric</h3>
+                            <p class="dx-cm-card-sub">Weights must total 100 points.</p>
+                        </div>
+                        <span class="dx-num dx-cm-weight-pill" id="cm-weight-sum">100 / 100</span>
+                    </div>
+
+                    <div class="dx-cm-rubric-bar" aria-hidden="true">
+                        <i class="dx-cm-rubric-c" id="cm-bar-c" style="width:75%"></i>
+                        <i class="dx-cm-rubric-b" id="cm-bar-b" style="width:15%"></i>
+                        <i class="dx-cm-rubric-q" id="cm-bar-q" style="width:10%"></i>
+                    </div>
+
+                    <div class="dx-cm-grid3">
+                        <div>
+                            <label class="dx-lbl" for="cm-w-correctness">Test correctness</label>
+                            <input type="number" id="cm-w-correctness" class="dx-in dx-num" min="0" max="100" value="75" />
+                        </div>
+                        <div>
+                            <label class="dx-lbl" for="cm-w-build">Build &amp; runtime</label>
+                            <input type="number" id="cm-w-build" class="dx-in dx-num" min="0" max="100" value="15" />
+                        </div>
+                        <div>
+                            <label class="dx-lbl" for="cm-w-quality">Code quality</label>
+                            <input type="number" id="cm-w-quality" class="dx-in dx-num" min="0" max="100" value="10" />
+                        </div>
+                    </div>
+
+                    <div class="dx-cm-grid2">
+                        <div>
+                            <label class="dx-lbl" for="cm-pass-threshold">Pass threshold (score / 100)</label>
+                            <input type="number" id="cm-pass-threshold" class="dx-in dx-num" min="1" max="100" value="75" />
+                        </div>
+                        <div style="display:flex;align-items:flex-end;padding-bottom:10px">
+                            <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600">
+                                <input type="checkbox" id="cm-require-all-tests" checked />
+                                Require all unit tests to pass
+                            </label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="dx-lbl" for="cm-custom-checks">Rubric checklist notes (one per line)</label>
+                        <textarea id="cm-custom-checks" class="dx-in dx-textarea" rows="3"></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dx-cm-editor-foot">
+                <button type="button" class="dx-adm-btn-sm dx-adm-btn-sm--danger" id="cm-delete-btn" hidden>Delete draft</button>
+                <span class="dx-muted" id="cm-editor-enroll-note" style="font-size:12.5px"></span>
+            </div>
+        </form>
+    </section>
+</section>
+
+<!-- New Scenario / Template Picker Dialog -->
+<dialog id="cm-new-dialog" class="dx-adm-dialog dx-adm-dialog--wide" aria-labelledby="cm-new-dlg-title">
+    <header class="dx-adm-dialog-head">
+        <h2 id="cm-new-dlg-title">Create Scenario</h2>
+        <button type="button" class="dx-adm-dialog-close" id="cm-new-dlg-close" aria-label="Close">×</button>
+    </header>
+    <div class="dx-adm-dialog-body">
+        <p class="dx-muted" style="margin:0;font-size:13px">Pick a ready-made C# / .NET template or start blank.</p>
+        <div class="dx-cm-templates" id="cm-template-grid"></div>
+    </div>
+    <footer class="dx-adm-dialog-foot">
+        <button type="button" class="dx-adm-btn-sm" id="cm-new-blank-btn">Start blank</button>
+        <button type="button" class="dx-adm-btn-sm" id="cm-new-dlg-cancel">Cancel</button>
+    </footer>
+</dialog>
+
+<script type="application/json" id="content-studio-bootstrap">@Html.Raw(bootstrapJson)</script>
+
+@section Scripts {
+    <script src="~/js/content-manager.js" asp-append-version="true"></script>
+}

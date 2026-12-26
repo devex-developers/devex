@@ -8,29 +8,27 @@ namespace devex.Controllers;
 
 [Route("api/profile")]
 [RequireAuth]
-public sealed class ProfileApiController : ControllerBase
+[AutoValidateAntiforgeryToken]
+public sealed class ProfileApiController : DevExApiControllerBase
 {
-    private readonly DeveloperProfileService _profileService;
+    private readonly IDeveloperProfileService _profileService;
+    private readonly AdminUserService _adminUserService;
     private readonly NeonAuthService _neonAuth;
+    private readonly AuthSessionCache _sessionCache;
     private readonly ILogger<ProfileApiController> _logger;
 
     public ProfileApiController(
-        DeveloperProfileService profileService,
+        IDeveloperProfileService profileService,
+        AdminUserService adminUserService,
         NeonAuthService neonAuth,
+        AuthSessionCache sessionCache,
         ILogger<ProfileApiController> logger)
     {
         _profileService = profileService;
+        _adminUserService = adminUserService;
         _neonAuth = neonAuth;
+        _sessionCache = sessionCache;
         _logger = logger;
-    }
-
-    private static IActionResult JsonError(string message, int statusCode, object? details = null)
-    {
-        object payload = details is not null
-            ? new { error = message, details }
-            : new { error = message };
-
-        return new JsonResult(payload) { StatusCode = statusCode };
     }
 
     /// <summary>
@@ -171,6 +169,14 @@ public sealed class ProfileApiController : ControllerBase
             return JsonError("Current password is required to delete your account.", StatusCodes.Status400BadRequest);
         }
 
+        if (Guid.TryParse(auth.User.Id, out var userGuid)
+            && await _adminUserService.IsLastActiveAdminAsync(userGuid, ct))
+        {
+            return JsonError(
+                "You cannot delete the last active administrator account. Promote another administrator first.",
+                StatusCodes.Status400BadRequest);
+        }
+
         try
         {
             var origin = _neonAuth.ResolveOrigin(Request);
@@ -186,6 +192,9 @@ public sealed class ProfileApiController : ControllerBase
             {
                 return JsonError("Incorrect password. Account deletion cancelled.", StatusCodes.Status401Unauthorized);
             }
+
+            _sessionCache.InvalidateRequest(HttpContext);
+            _sessionCache.InvalidateUser(auth.User.Id);
 
             try
             {

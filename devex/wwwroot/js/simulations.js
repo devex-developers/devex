@@ -5,6 +5,22 @@
   const heroEl = document.querySelector('.dx-quest-hero');
   const canEnroll = heroEl ? heroEl.dataset.canEnroll === 'true' : true;
 
+  const previewBanner = document.getElementById('sim-preview-banner');
+  const previewCloseBtn = document.getElementById('sim-preview-close');
+  if (previewBanner) {
+    try {
+      if (sessionStorage.getItem('devex:previewBannerDismissed') === '1') {
+        previewBanner.hidden = true;
+      }
+    } catch { /* ignore */ }
+    if (previewCloseBtn) {
+      previewCloseBtn.addEventListener('click', () => {
+        previewBanner.hidden = true;
+        try { sessionStorage.setItem('devex:previewBannerDismissed', '1'); } catch { /* ignore */ }
+      });
+    }
+  }
+
   const searchInput = document.getElementById('catalog-search');
   const difficultyInput = document.getElementById('catalog-difficulty');
   const statusInput = document.getElementById('catalog-status');
@@ -19,8 +35,6 @@
   const clearBtn = document.getElementById('catalog-clear');
   const emptyResetBtn = document.getElementById('catalog-empty-reset');
   const countEl = document.getElementById('catalog-count');
-  const activeCountEl = document.getElementById('catalog-active-count');
-  const pausedCountEl = document.getElementById('catalog-paused-count');
   const heroRandomBtn = document.getElementById('hero-random-quest');
   const heroActiveNum = document.getElementById('hero-active-num');
   const heroPausedNum = document.getElementById('hero-paused-num');
@@ -28,7 +42,6 @@
   const hudXpFill = document.getElementById('hud-xp-fill');
   const hudXpLabel = document.getElementById('hud-xp-label');
   const hudPlayerLvl = document.getElementById('hud-player-lvl');
-  const hudAvatarLvl = document.getElementById('hud-avatar-lvl');
   const xpEl = document.getElementById('catalog-xp');
   const errorEl = document.getElementById('catalog-error');
   const gridEl = document.getElementById('catalog-grid');
@@ -36,20 +49,23 @@
   const carouselHead = document.querySelector('.dx-carousel-head');
   const carouselViewport = document.getElementById('carousel-viewport');
   const carouselRange = document.getElementById('carousel-range');
-  const carouselHint = document.getElementById('carousel-hint');
   const carouselPage = document.getElementById('carousel-page');
 
   const dialog = document.getElementById('brief-dialog');
   const briefTitle = document.getElementById('brief-title');
   const briefSubtitle = document.getElementById('brief-subtitle');
   const briefBadges = document.getElementById('brief-badges');
-  const briefStateBanner = document.getElementById('brief-state-banner');
   const briefBody = document.getElementById('brief-body');
-  const briefReward = document.getElementById('brief-reward');
   const briefDropBtn = document.getElementById('brief-drop-btn');
+  const briefPauseBtn = document.getElementById('brief-pause-btn');
+  const briefBoardBtn = document.getElementById('brief-board-btn');
   const briefWorkspaceBtn = document.getElementById('brief-workspace-btn');
   const briefPrimaryBtn = document.getElementById('brief-primary-btn');
   const briefClose = document.getElementById('brief-close');
+  const dropConfirmDialog = document.getElementById('drop-confirm-dialog');
+  const dropConfirmName = document.getElementById('drop-confirm-name');
+  const dropConfirmCancel = document.getElementById('drop-confirm-cancel');
+  const dropConfirmSubmit = document.getElementById('drop-confirm-submit');
   const toastEl = document.getElementById('quest-toast');
   const toastIcon = document.getElementById('quest-toast-icon');
   const toastTitle = document.getElementById('quest-toast-title');
@@ -162,6 +178,13 @@
     return badge;
   }
 
+  function hideQuestToast() {
+    if (!toastEl) return;
+    clearTimeout(toastTimer);
+    toastEl.classList.remove('is-show');
+    toastEl.hidden = true;
+  }
+
   function showQuestToast(title, msg, icon) {
     if (!toastEl) return;
     if (toastIcon && icon) toastIcon.textContent = icon;
@@ -172,10 +195,12 @@
     void toastEl.offsetWidth;
     toastEl.classList.add('is-show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      toastEl.classList.remove('is-show');
-      toastEl.hidden = true;
-    }, 3400);
+    toastTimer = setTimeout(hideQuestToast, 3400);
+  }
+
+  if (toastEl) {
+    const closeBtn = toastEl.querySelector('[data-toast-close]');
+    if (closeBtn) closeBtn.addEventListener('click', hideQuestToast);
   }
 
   function setDifficulty(value) {
@@ -231,18 +256,17 @@
   }
 
   function updateEnrollmentHud(activeCount, pausedCount, earnedXp) {
-    if (heroActiveNum) heroActiveNum.textContent = String(activeCount);
-    if (heroPausedNum) heroPausedNum.textContent = String(pausedCount);
-    if (activeCountEl) activeCountEl.textContent = `★ ${activeCount} Active`;
-    if (pausedCountEl) pausedCountEl.textContent = `⏸ ${pausedCount} Paused`;
+    if (heroActiveNum) heroActiveNum.textContent = `(${activeCount})`;
+    if (heroPausedNum) heroPausedNum.textContent = `(${pausedCount})`;
 
     const xp = Math.max(0, Number(earnedXp) || 0);
     const level = 1 + Math.floor(xp / 500);
+    const xpToNext = 500 - (xp % 500);
     const levelProgress = Math.round(((xp % 500) / 500) * 100);
     if (hudXpFill) hudXpFill.style.width = `${levelProgress}%`;
-    if (hudXpLabel) hudXpLabel.textContent = `${xp} XP`;
+    if (hudXpLabel) hudXpLabel.textContent = `${xp} / ${level * 500} XP`;
     if (hudPlayerLvl) hudPlayerLvl.textContent = `LVL ${level}`;
-    if (hudAvatarLvl) hudAvatarLvl.textContent = String(level);
+    if (xpEl) xpEl.textContent = `${xpToNext} XP to LVL ${level + 1}`;
   }
 
   function buildScenarioCard(s, index) {
@@ -258,28 +282,28 @@
     article.dataset.resumed = String(isResumed);
     article.style.setProperty('--card-i', String(index));
 
-    const pips = difficultyPips(s.difficultyLevel);
-    const tier = pips === 2 ? 'II' : (pips === 3 ? 'III' : 'I');
-    const rail = el('div', 'dx-quest-rail');
-    rail.setAttribute('aria-hidden', 'true');
-    rail.appendChild(el('span', 'dx-quest-box', '✦'.repeat(pips)));
-    rail.appendChild(el('span', 'dx-rail-tier', `TIER ${tier}`));
-    article.appendChild(rail);
-
     const content = el('div', 'dx-quest-content');
 
     const top = el('div', 'dx-card-top');
     const badges = el('div', 'dx-card-badges');
-    badges.appendChild(createDifficultyBadge(s.difficultyLevel));
-    badges.appendChild(el('span', 'dx-time-pill', `⏱ ${s.estimatedMinutes} min`));
+    if (s.teamContext && s.teamContext.ticketId) {
+      badges.appendChild(el('span', 'dx-id dx-ticket-id', s.teamContext.ticketId));
+      const sep1 = el('span', 'dx-meta-sep', '·');
+      sep1.setAttribute('aria-hidden', 'true');
+      badges.appendChild(sep1);
+    }
+    badges.appendChild(el('span', `dx-badge dx-badge--${s.difficultyLevel}`, formatDifficulty(s.difficultyLevel)));
+    const sep2 = el('span', 'dx-meta-sep', '·');
+    sep2.setAttribute('aria-hidden', 'true');
+    badges.appendChild(sep2);
+    badges.appendChild(el('span', 'dx-time-pill', `${s.estimatedMinutes} min`));
 
     top.appendChild(badges);
-    top.appendChild(el('span', 'dx-xp-pill', `+ ${s.xpReward} XP`));
+    top.appendChild(el('span', 'dx-xp-pill', `+${s.xpReward} XP`));
     content.appendChild(top);
 
     const head = el('div', 'dx-card-head');
     head.appendChild(el('h2', 'dx-card-title', s.title));
-    head.appendChild(el('p', 'dx-role-track', s.roleTrack));
     if (s.overview) {
       head.appendChild(el('p', 'dx-scenario-overview', s.overview));
     }
@@ -300,10 +324,15 @@
     tRow.appendChild(el('span', 'dx-context-k', 'Team'));
     const tVal = el('span', 'dx-context-v');
     tVal.appendChild(el('strong', null, s.teamContext.squadName));
-    tVal.appendChild(el('span', 'dx-dot', '·'));
-    tVal.appendChild(el('span', 'dx-mono dx-ticket-pill', s.teamContext.ticketId));
     tRow.appendChild(tVal);
     strip.appendChild(tRow);
+
+    const rRow = el('div', 'dx-context-row');
+    rRow.appendChild(el('span', 'dx-context-k', 'Role'));
+    const rVal = el('span', 'dx-context-v');
+    rVal.appendChild(el('strong', null, s.roleTrack || ''));
+    rRow.appendChild(rVal);
+    strip.appendChild(rRow);
 
     content.appendChild(strip);
 
@@ -321,49 +350,47 @@
 
     const foot = el('div', 'dx-card-foot');
 
-    const actions = el('div', 'dx-card-actions');
     if (canEnroll && status === 'active') {
-      const pauseBtn = el('button', 'dx-btn-outline dx-btn--sm dx-btn-state-pause', '⏸ Pause');
+      const sec = el('div', 'dx-card-actions-sec');
+      const pauseBtn = el('button', 'dx-btn-state-pause');
       pauseBtn.type = 'button';
       pauseBtn.dataset.enrollmentAction = 'pause';
       pauseBtn.dataset.code = s.code;
-      actions.appendChild(pauseBtn);
+      pauseBtn.innerHTML = '<svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>Pause';
+      sec.appendChild(pauseBtn);
 
-      const briefBtn = el('button', 'dx-btn-brief-ghost', 'Brief');
-      briefBtn.type = 'button';
-      briefBtn.dataset.viewBrief = s.code;
-      actions.appendChild(briefBtn);
-
-      const ideLink = el('a', 'dx-btn-workspace');
+      const pri = el('div', 'dx-card-actions-pri');
+      const ideLink = el('a', 'dx-btn-workspace', 'Continue Coding');
       ideLink.href = `/simulations/${encodeURIComponent(s.code)}/workspace`;
-      ideLink.appendChild(document.createTextNode('Continue Coding '));
-      const arrow = el('span', 'dx-arrow', '→');
-      arrow.setAttribute('aria-hidden', 'true');
-      ideLink.appendChild(arrow);
-      actions.appendChild(ideLink);
+      pri.appendChild(ideLink);
+
+      foot.appendChild(sec);
+      foot.appendChild(pri);
     } else if (canEnroll && status === 'paused') {
-      const resumeBtn = el('button', 'dx-btn dx-btn--sm dx-btn-state-resume', '▶ Resume');
+      const pri = el('div', 'dx-card-actions-pri dx-card-actions-pri--solo');
+      const resumeBtn = el('button', 'dx-btn dx-btn--sm dx-btn-state-resume', 'Resume');
       resumeBtn.type = 'button';
       resumeBtn.dataset.enrollmentAction = 'resume';
       resumeBtn.dataset.code = s.code;
-      actions.appendChild(resumeBtn);
+      pri.appendChild(resumeBtn);
 
-      const briefBtn = el('button', 'dx-btn-brief-ghost', 'Brief');
-      briefBtn.type = 'button';
-      briefBtn.dataset.viewBrief = s.code;
-      actions.appendChild(briefBtn);
+      foot.appendChild(pri);
+    } else if (canEnroll && status === 'completed') {
+      const pri = el('div', 'dx-card-actions-pri dx-card-actions-pri--solo');
+      const resultsLink = el('a', 'dx-btn-workspace', 'View Results');
+      resultsLink.href = `/dashboard/results/${encodeURIComponent(s.code)}`;
+      pri.appendChild(resultsLink);
+
+      foot.appendChild(pri);
     } else {
-      const viewBtn = el('button', 'dx-btn dx-btn--sm dx-btn-mission');
+      const pri = el('div', 'dx-card-actions-pri dx-card-actions-pri--solo');
+      const viewBtn = el('button', 'dx-btn dx-btn--sm dx-btn-mission', !canEnroll ? 'Preview' : 'Start Simulation');
       viewBtn.type = 'button';
       viewBtn.dataset.viewBrief = s.code;
-      viewBtn.appendChild(document.createTextNode(status === 'completed' ? 'Review ' : 'Accept quest '));
-      const arrow = el('span', 'dx-arrow', '→');
-      arrow.setAttribute('aria-hidden', 'true');
-      viewBtn.appendChild(arrow);
-      actions.appendChild(viewBtn);
+      pri.appendChild(viewBtn);
+      foot.appendChild(pri);
     }
 
-    foot.appendChild(actions);
     content.appendChild(foot);
     article.appendChild(content);
     return article;
@@ -404,7 +431,6 @@
     const activeCount = res.data.activeEnrollmentCount ?? 0;
     const pausedCount = res.data.pausedEnrollmentCount ?? 0;
     const earnedXp = res.data.earnedXp ?? 0;
-    const totalXp = scenarios.reduce((sum, s) => sum + (s.xpReward || 0), 0);
 
     gridEl.innerHTML = '';
     scenarios.forEach((s, idx) => gridEl.appendChild(buildScenarioCard(s, idx)));
@@ -413,43 +439,70 @@
     updateCarouselControls();
 
     countEl.textContent = `${scenarios.length} / ${totalCount}`;
-    if (xpEl) xpEl.textContent = `+ ${totalXp} XP Bounty`;
     emptyEl.hidden = scenarios.length > 0;
+  }
+
+  function getPerView() {
+    if (window.innerWidth <= 1020) return 1;
+    const width = (carouselViewport && carouselViewport.clientWidth)
+      || (gridEl && gridEl.clientWidth)
+      || window.innerWidth;
+    if (width < 760) return 1;
+    if (width >= 1320) return 3;
+    return 2;
   }
 
   function getCarouselStep() {
     const first = gridEl.querySelector('.dx-scenario-card:not([hidden])');
     if (!first) return gridEl.clientWidth;
     const gap = parseFloat(getComputedStyle(gridEl).gap) || 24;
-    const perView = window.innerWidth <= 1020 ? 1 : 2;
+    const perView = getPerView();
     return (first.offsetWidth + gap) * perView;
   }
 
   function updateCarouselControls() {
     if (!carouselNav || !carouselDots || !carouselPrev || !carouselNext) return;
     const cards = gridEl.querySelectorAll('.dx-scenario-card:not([hidden])').length;
-    const perView = window.innerWidth <= 1020 ? 1 : 2;
+    const perView = getPerView();
     const pages = Math.max(1, Math.ceil(cards / perView));
 
     if (carouselHead) carouselHead.hidden = cards === 0;
-    if (carouselHint) carouselHint.hidden = cards <= perView;
 
     const maxScroll = Math.max(0, gridEl.scrollWidth - gridEl.clientWidth);
     const hasPrev = gridEl.scrollLeft > 4;
     const hasNext = gridEl.scrollLeft < maxScroll - 4;
+    gridEl.classList.toggle('is-draggable', maxScroll > 4);
     if (carouselViewport) {
       carouselViewport.classList.toggle('has-prev', hasPrev);
       carouselViewport.classList.toggle('has-next', hasNext);
     }
 
     const step = getCarouselStep();
-    const activePage = step > 0 ? Math.min(pages - 1, Math.round(gridEl.scrollLeft / step)) : 0;
+    const firstCard = gridEl.querySelector('.dx-scenario-card:not([hidden])');
+    const gap = parseFloat(getComputedStyle(gridEl).gap) || 24;
+    const cardStep = firstCard ? firstCard.offsetWidth + gap : 0;
+
+    let activePage = 0;
+    if (pages > 1 && maxScroll > 0) {
+      if (!hasPrev) {
+        activePage = 0;
+      } else if (!hasNext) {
+        activePage = pages - 1;
+      } else if (pages === 2) {
+        activePage = gridEl.scrollLeft >= maxScroll / 2 ? 1 : 0;
+      } else if (step > 0) {
+        activePage = Math.min(pages - 2, Math.max(1, Math.round(gridEl.scrollLeft / step)));
+      }
+    }
 
     if (carouselRange) {
       if (cards === 0) {
         carouselRange.textContent = '';
       } else {
-        const start = activePage * perView + 1;
+        const firstVisibleIdx = cardStep > 0
+          ? Math.min(Math.max(0, cards - perView), Math.round(gridEl.scrollLeft / cardStep))
+          : activePage * perView;
+        const start = firstVisibleIdx + 1;
         const end = Math.min(cards, start + perView - 1);
         carouselRange.textContent = start === end
           ? `Showing ${start} of ${cards}`
@@ -472,7 +525,11 @@
         dot.setAttribute('role', 'tab');
         dot.setAttribute('aria-label', `Page ${i + 1}`);
         dot.addEventListener('click', () => {
-          gridEl.scrollTo({ left: i * getCarouselStep(), behavior: 'smooth' });
+          const currentMax = Math.max(0, gridEl.scrollWidth - gridEl.clientWidth);
+          const targetLeft = i === pages - 1
+            ? currentMax
+            : Math.min(currentMax, i * getCarouselStep());
+          gridEl.scrollTo({ left: targetLeft, behavior: 'smooth' });
         });
         carouselDots.appendChild(dot);
       }
@@ -495,73 +552,46 @@
   }
 
   function renderDialogEnrollmentState(scenario) {
-    if (!briefPrimaryBtn || !briefStateBanner) return;
+    if (!briefPrimaryBtn) return;
     stopActiveTimer();
 
     const enrollment = scenario ? scenario.enrollment : null;
     const status = enrollment ? enrollment.status : '';
 
-    const existingHeaderBadge = briefBadges ? briefBadges.querySelector('[data-dialog-enrollment-badge]') : null;
+    const existingHeaderBadge = document.querySelector('[data-dialog-enrollment-badge]');
     if (existingHeaderBadge) existingHeaderBadge.remove();
 
-    const badgeMeta = getEnrollmentBadgeMeta(enrollment);
-    if (badgeMeta && briefBadges) {
-      const badge = el('span', badgeMeta.className, badgeMeta.label);
-      badge.dataset.dialogEnrollmentBadge = 'true';
-      briefBadges.appendChild(badge);
-    }
+    if (briefBadges && enrollment && status) {
+      const pill = el('span', `dx-num dx-spec-status-pill dx-spec-status-pill--${status}`);
+      pill.dataset.dialogEnrollmentBadge = 'true';
+      pill.appendChild(el('span', `dx-enr-dot dx-enr-dot--${status}`));
 
-    briefStateBanner.innerHTML = '';
-    briefStateBanner.className = 'dx-enrollment-banner';
-
-    if (enrollment && status) {
-      briefStateBanner.hidden = false;
-      briefStateBanner.classList.add(`dx-enrollment-banner--${status}`);
-
+      const labelEl = el('span');
       const stateTitle = status === 'active'
-        ? (enrollment.resumedAt ? 'Simulation Resumed & Active' : 'Simulation Active')
+        ? 'Active'
         : status === 'paused'
-          ? 'Simulation Paused'
-          : 'Simulation Completed';
+          ? 'Paused'
+          : 'Completed';
 
-      briefStateBanner.appendChild(el('strong', null, stateTitle));
-
-      const metaSpan = el('span', 'dx-enrollment-banner-meta');
-      const staticPrefix = [];
-      if (status === 'active') {
-        if (enrollment.resumedAt) {
-          staticPrefix.push(`Resumed ${formatTimestamp(enrollment.resumedAt)}`);
-        } else if (enrollment.startedAt) {
-          staticPrefix.push(`Started ${formatTimestamp(enrollment.startedAt)}`);
+      const updatePillText = () => {
+        const parts = [stateTitle];
+        if (status === 'completed' && enrollment.completedAt) {
+          parts.push(formatTimestamp(enrollment.completedAt));
+        } else {
+          const elapsed = getLiveElapsedSeconds(enrollment);
+          if (status === 'active' || elapsed > 0) {
+            parts.push(formatDuration(elapsed));
+          }
         }
-      } else if (status === 'paused') {
-        if (enrollment.pausedAt) {
-          staticPrefix.push(`Paused ${formatTimestamp(enrollment.pausedAt)}`);
-        }
-      } else if (status === 'completed') {
-        if (enrollment.completedAt) {
-          staticPrefix.push(`Completed ${formatTimestamp(enrollment.completedAt)}`);
-        }
-      }
-
-      const staticSuffix = [];
-      if (enrollment.pauseCount > 0) {
-        staticSuffix.push(enrollment.pauseCount === 1 ? 'Paused 1 time' : `Paused ${enrollment.pauseCount} times`);
-      }
-
-      const updateMetaText = () => {
-        const parts = [...staticPrefix];
-        const elapsed = getLiveElapsedSeconds(enrollment);
-        if (status === 'active' || elapsed > 0) {
-          parts.push(`Active time: ${formatDuration(elapsed)}`);
-        }
-        parts.push(...staticSuffix);
-        metaSpan.textContent = parts.join(' · ');
+        labelEl.textContent = parts.join(' · ');
       };
 
-      updateMetaText();
-      if (metaSpan.textContent) {
-        briefStateBanner.appendChild(metaSpan);
+      updatePillText();
+      pill.appendChild(labelEl);
+      if (briefBoardBtn && briefBoardBtn.parentNode) {
+        briefBoardBtn.parentNode.insertBefore(pill, briefBoardBtn);
+      } else {
+        briefBadges.appendChild(pill);
       }
 
       if (status === 'active' && dialog && dialog.open) {
@@ -570,24 +600,38 @@
             stopActiveTimer();
             return;
           }
-          updateMetaText();
+          updatePillText();
         }, 1000);
       }
-    } else if (!canEnroll) {
-      briefStateBanner.hidden = false;
-      briefStateBanner.classList.add('dx-enrollment-banner--info');
-      briefStateBanner.appendChild(el('strong', null, 'Learner-only enrollment'));
-      briefStateBanner.appendChild(el('span', 'dx-enrollment-banner-meta', 'Administrators and content creators can preview scenarios but do not enroll in learner simulations.'));
-    } else {
-      briefStateBanner.hidden = true;
+    } else if (briefBadges && !canEnroll) {
+      const pill = el('span', 'dx-spec-status-pill dx-spec-status-pill--info');
+      pill.dataset.dialogEnrollmentBadge = 'true';
+      pill.appendChild(el('span', 'dx-enr-dot dx-enr-dot--info'));
+      pill.appendChild(el('span', null, 'Preview Only'));
+      briefBadges.appendChild(pill);
     }
 
     briefPrimaryBtn.classList.remove('is-enrolled-active', 'is-enrolled-paused');
 
+    const isEnrolledLifecycle = canEnroll && (status === 'active' || status === 'paused');
+
     if (briefDropBtn) {
-      const canDrop = canEnroll && (status === 'active' || status === 'paused');
-      briefDropBtn.hidden = !canDrop;
-      briefDropBtn.disabled = !canDrop;
+      briefDropBtn.hidden = !isEnrolledLifecycle;
+      briefDropBtn.disabled = !isEnrolledLifecycle;
+    }
+
+    if (briefPauseBtn) {
+      const canPause = canEnroll && status === 'active';
+      briefPauseBtn.hidden = !canPause;
+      briefPauseBtn.disabled = !canPause;
+    }
+
+    if (briefBoardBtn) {
+      const showBoard = Boolean(canEnroll && scenario && scenario.code && (status === 'active' || status === 'paused' || status === 'completed'));
+      briefBoardBtn.hidden = !showBoard;
+      if (showBoard) {
+        briefBoardBtn.href = `/simulations/${encodeURIComponent(scenario.code)}/board`;
+      }
     }
 
     if (briefWorkspaceBtn) {
@@ -595,7 +639,7 @@
       briefWorkspaceBtn.hidden = !showWorkspace;
       if (showWorkspace) {
         briefWorkspaceBtn.href = `/simulations/${encodeURIComponent(scenario.code)}/workspace`;
-        briefWorkspaceBtn.textContent = status === 'active' ? 'Open Workspace →' : 'Inspect Workspace →';
+        briefWorkspaceBtn.textContent = status === 'active' ? 'Open Workspace' : 'Inspect Workspace';
       }
     }
 
@@ -606,25 +650,21 @@
       return;
     }
 
-    briefPrimaryBtn.hidden = false;
     briefPrimaryBtn.className = 'dx-spec-btn dx-spec-btn--primary';
 
-    if (status === 'active') {
-      briefPrimaryBtn.className = 'dx-spec-btn dx-spec-btn--secondary';
-      briefPrimaryBtn.textContent = 'Pause';
-      briefPrimaryBtn.disabled = false;
-      briefPrimaryBtn.dataset.action = 'pause';
+    if (status === 'active' || status === 'completed') {
+      briefPrimaryBtn.hidden = true;
+      briefPrimaryBtn.disabled = true;
+      briefPrimaryBtn.dataset.action = '';
     } else if (status === 'paused') {
+      briefPrimaryBtn.hidden = false;
       briefPrimaryBtn.textContent = 'Resume Simulation';
       briefPrimaryBtn.disabled = false;
       briefPrimaryBtn.dataset.action = 'resume';
       briefPrimaryBtn.classList.add('is-enrolled-active');
-    } else if (status === 'completed') {
-      briefPrimaryBtn.hidden = true;
-      briefPrimaryBtn.disabled = true;
-      briefPrimaryBtn.dataset.action = '';
     } else {
-      briefPrimaryBtn.textContent = 'Start Simulation →';
+      briefPrimaryBtn.hidden = false;
+      briefPrimaryBtn.textContent = 'Start Simulation';
       briefPrimaryBtn.disabled = false;
       briefPrimaryBtn.dataset.action = 'enroll';
     }
@@ -664,7 +704,7 @@
     if (!res || !res.ok || !res.data || !res.data.enrollment) {
       const msg = (res && res.data && res.data.error) || 'Unable to update simulation state.';
       errorEl.textContent = msg;
-      showQuestToast('State Update Failed', msg, '⚠️');
+      showQuestToast('State Update Failed', msg, '!');
       if (res && res.data && res.data.enrollment && currentModalScenario && currentModalScenario.code === code) {
         currentModalScenario.enrollment = res.data.enrollment;
         renderDialogEnrollmentState(currentModalScenario);
@@ -680,13 +720,13 @@
     }
 
     if (action === 'enroll') {
-      showQuestToast('Quest Started!', `${updated.scenarioTitle} is now active.`, '⚔️');
+      showQuestToast('Simulation Started', `${updated.scenarioTitle} is now active`, '✓');
     } else if (action === 'pause') {
-      showQuestToast('Simulation Paused', `${updated.scenarioTitle} paused. Resume anytime.`, '⏸');
+      showQuestToast('Simulation Paused', `${updated.scenarioTitle} paused`, '⏸');
     } else if (action === 'resume') {
-      showQuestToast('Simulation Resumed!', `${updated.scenarioTitle} is active again.`, '▶');
+      showQuestToast('Simulation Resumed', `${updated.scenarioTitle} is active again`, '▶');
     } else if (action === 'drop') {
-      showQuestToast('Simulation Dropped', `You dropped out of ${updated.scenarioTitle}.`, '✕');
+      showQuestToast('Simulation Dropped', `Dropped ${updated.scenarioTitle}`, '✕');
     }
 
     await fetchCatalog();
@@ -735,12 +775,13 @@
   async function openBrief(code) {
     if (!dialog) return;
     currentModalScenario = null;
+    delete dialog.dataset.difficulty;
     briefBadges.innerHTML = '';
     briefTitle.textContent = 'Loading specification...';
     briefSubtitle.textContent = '';
-    if (briefReward) briefReward.textContent = '';
-    if (briefStateBanner) briefStateBanner.hidden = true;
     if (briefDropBtn) briefDropBtn.hidden = true;
+    if (briefPauseBtn) briefPauseBtn.hidden = true;
+    if (briefBoardBtn) briefBoardBtn.hidden = true;
     if (briefWorkspaceBtn) briefWorkspaceBtn.hidden = true;
     if (briefPrimaryBtn) {
       briefPrimaryBtn.disabled = true;
@@ -762,19 +803,18 @@
 
     const s = res.data.scenario;
     currentModalScenario = s;
+    dialog.dataset.difficulty = (s.difficultyLevel || '').toLowerCase();
+
+    const oldHeaderTicket = briefTitle && briefTitle.parentNode ? briefTitle.parentNode.querySelector('.dx-spec-ticket') : null;
+    if (oldHeaderTicket) oldHeaderTicket.remove();
+    if (briefTitle && briefTitle.parentNode && s.teamContext && s.teamContext.ticketId) {
+      briefTitle.parentNode.insertBefore(el('span', 'dx-id dx-spec-ticket', s.teamContext.ticketId), briefTitle);
+    }
 
     briefBadges.innerHTML = '';
-    if (s.teamContext && s.teamContext.ticketId) {
-      briefBadges.appendChild(el('span', 'dx-mono dx-spec-ticket', s.teamContext.ticketId));
-    }
-    if (s.code) {
-      briefBadges.appendChild(el('span', 'dx-mono dx-spec-code', s.code));
-    }
-    briefBadges.appendChild(createDifficultyBadge(s.difficultyLevel));
 
     briefTitle.textContent = s.title;
     briefSubtitle.textContent = s.roleTrack || '';
-    if (briefReward) briefReward.textContent = `${s.estimatedMinutes} min · +${s.xpReward} XP`;
     renderDialogEnrollmentState(s);
 
     briefBody.innerHTML = '';
@@ -788,14 +828,20 @@
     metaBlock.appendChild(el('h3', 'dx-spec-label', 'Parameters'));
     const kvList = el('dl', 'dx-spec-kv');
     const kvRows = [
-      ['Difficulty', formatDifficulty(s.difficultyLevel)],
-      ['Est. Time', `${s.estimatedMinutes} min`],
-      ['Reward', `+${s.xpReward} XP`]
+      ['Difficulty', formatDifficulty(s.difficultyLevel), ''],
+      ['Est. Time', `${s.estimatedMinutes} min`, ''],
+      ['Reward', `+${s.xpReward} XP`, 'dx-spec-kv-xp']
     ];
-    kvRows.forEach(([k, v]) => {
+    kvRows.forEach(([k, v, extraCls]) => {
       const row = el('div', 'dx-spec-kv-row');
       row.appendChild(el('dt', null, k));
-      row.appendChild(el('dd', 'dx-mono', v));
+      const dd = el('dd', 'dx-num');
+      if (extraCls) {
+        dd.appendChild(el('span', extraCls, v));
+      } else {
+        dd.textContent = v;
+      }
+      row.appendChild(dd);
       kvList.appendChild(row);
     });
     metaBlock.appendChild(kvList);
@@ -819,9 +865,6 @@
       const teamBlock = el('div', 'dx-spec-rail-block');
       teamBlock.appendChild(el('h3', 'dx-spec-label', 'Team & Sprint'));
       teamBlock.appendChild(el('div', 'dx-spec-rail-title', s.teamContext.squadName || 'Engineering team'));
-      if (s.teamContext.leadRole) {
-        teamBlock.appendChild(el('div', 'dx-spec-rail-sub', `Lead: ${s.teamContext.leadRole}`));
-      }
       if (s.teamContext.sprintGoal) {
         teamBlock.appendChild(el('p', 'dx-spec-rail-desc', s.teamContext.sprintGoal));
       }
@@ -834,13 +877,16 @@
       const fileList = el('ul', 'dx-spec-file-list');
       s.starterFiles.forEach(f => {
         const row = el('li', 'dx-spec-file-item');
+        const lead = el('span', 'dx-spec-file-lead');
+        lead.innerHTML = '<svg class="dx-spec-file-ico" width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 2.5h5.2L12.5 5.8v7.7a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M9 2.5V6h3.5" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
         const pathEl = el('span', 'dx-mono dx-spec-file-path', f.virtualPath || '');
         pathEl.title = f.virtualPath || '';
-        row.appendChild(pathEl);
+        lead.appendChild(pathEl);
+        row.appendChild(lead);
         if (f.isReadOnly) {
-          row.appendChild(el('span', 'dx-mono dx-spec-file-tag', 'READ-ONLY'));
+          row.appendChild(el('span', 'dx-id dx-spec-file-tag', 'READ-ONLY'));
         } else if (f.isEntryPoint) {
-          row.appendChild(el('span', 'dx-mono dx-spec-file-tag dx-spec-file-tag--entry', 'ENTRY'));
+          row.appendChild(el('span', 'dx-id dx-spec-file-tag dx-spec-file-tag--entry', 'ENTRY'));
         }
         fileList.appendChild(row);
       });
@@ -853,21 +899,55 @@
     // Right Main Pane: Overview, Functional Requirements, Constraints
     const main = el('div', 'dx-spec-main');
     const brief = s.projectBrief || {};
+    const reqs = Array.isArray(brief.functionalRequirements) ? brief.functionalRequirements : [];
+    const rawConstraints = Array.isArray(brief.constraints) ? brief.constraints : [];
+
+    function appendFormattedText(container, text) {
+      const raw = String(text || '');
+      const regex = /`([^`]+)`/g;
+      let lastIndex = 0;
+      let match;
+      while ((match = regex.exec(raw)) !== null) {
+        if (match.index > lastIndex) {
+          container.appendChild(document.createTextNode(raw.slice(lastIndex, match.index)));
+        }
+        container.appendChild(el('code', 'dx-spec-inline-code', match[1]));
+        lastIndex = regex.lastIndex;
+      }
+      if (lastIndex < raw.length) {
+        container.appendChild(document.createTextNode(raw.slice(lastIndex)));
+      }
+    }
 
     const ovSec = el('section', 'dx-spec-section');
-    ovSec.appendChild(el('h3', 'dx-spec-label', 'Overview'));
+    const ovHead = el('div', 'dx-spec-section-head');
+    ovHead.appendChild(el('h3', 'dx-spec-label', 'Mission Overview'));
+    ovSec.appendChild(ovHead);
+
     if (brief.overview) {
-      ovSec.appendChild(el('p', 'dx-spec-overview', brief.overview));
+      const ovP = el('p', 'dx-spec-overview');
+      appendFormattedText(ovP, brief.overview);
+      ovSec.appendChild(ovP);
     } else {
       ovSec.appendChild(el('p', 'dx-spec-empty', 'No overview provided.'));
     }
+
+    const skills = Array.isArray(s.requiredSkills) ? s.requiredSkills : [];
+    if (skills.length > 0) {
+      const skillsRow = el('div', 'dx-spec-skills-row');
+      skillsRow.appendChild(el('span', 'dx-spec-skills-lbl', 'Focus'));
+      skills.forEach(sk => skillsRow.appendChild(el('span', 'dx-spec-skill-chip', sk)));
+      ovSec.appendChild(skillsRow);
+    }
+    if (briefBadges) {
+      main.appendChild(briefBadges);
+    }
     main.appendChild(ovSec);
 
-    const reqs = Array.isArray(brief.functionalRequirements) ? brief.functionalRequirements : [];
     const reqSec = el('section', 'dx-spec-section');
     const reqHead = el('div', 'dx-spec-section-head');
     reqHead.appendChild(el('h3', 'dx-spec-label', 'Functional Requirements'));
-    reqHead.appendChild(el('span', 'dx-mono dx-spec-count', String(reqs.length)));
+    reqHead.appendChild(el('span', 'dx-num dx-spec-count', String(reqs.length)));
     reqSec.appendChild(reqHead);
 
     if (reqs.length > 0) {
@@ -875,17 +955,23 @@
       reqs.forEach((req, idx) => {
         const row = el('div', 'dx-spec-req-row');
         const idGutter = el('div', 'dx-spec-req-gutter');
-        idGutter.appendChild(el('span', 'dx-mono dx-spec-req-id', req.id || `FR-${String(idx + 1).padStart(2, '0')}`));
+        idGutter.appendChild(el('span', 'dx-id dx-spec-req-id', req.id || `FR-${String(idx + 1).padStart(2, '0')}`));
         row.appendChild(idGutter);
 
         const content = el('div', 'dx-spec-req-content');
         content.appendChild(el('h4', 'dx-spec-req-title', req.title || 'Requirement'));
         if (req.description) {
-          content.appendChild(el('p', 'dx-spec-req-desc', req.description));
+          const descP = el('p', 'dx-spec-req-desc');
+          appendFormattedText(descP, req.description);
+          content.appendChild(descP);
         }
         if (Array.isArray(req.acceptanceCriteria) && req.acceptanceCriteria.length > 0) {
           const ul = el('ul', 'dx-spec-ac-list');
-          req.acceptanceCriteria.forEach(ac => ul.appendChild(el('li', null, ac)));
+          req.acceptanceCriteria.forEach(ac => {
+            const li = el('li');
+            appendFormattedText(li, ac);
+            ul.appendChild(li);
+          });
           content.appendChild(ul);
         }
         row.appendChild(content);
@@ -897,11 +983,10 @@
     }
     main.appendChild(reqSec);
 
-    const rawConstraints = Array.isArray(brief.constraints) ? brief.constraints : [];
     const conSec = el('section', 'dx-spec-section');
     const conHead = el('div', 'dx-spec-section-head');
     conHead.appendChild(el('h3', 'dx-spec-label', 'Constraints'));
-    conHead.appendChild(el('span', 'dx-mono dx-spec-count', String(rawConstraints.length)));
+    conHead.appendChild(el('span', 'dx-num dx-spec-count', String(rawConstraints.length)));
     conSec.appendChild(conHead);
 
     if (rawConstraints.length > 0) {
@@ -912,11 +997,13 @@
         const item = el('li', `dx-spec-constraint-row${c.severity === 'hard' ? ' is-hard' : ''}`);
         const badges = el('div', 'dx-spec-constraint-badges');
         if (c.severity === 'hard') {
-          badges.appendChild(el('span', 'dx-mono dx-spec-badge dx-spec-badge--hard', 'HARD'));
+          badges.appendChild(el('span', 'dx-spec-badge dx-spec-badge--hard', 'HARD'));
         }
-        badges.appendChild(el('span', 'dx-mono dx-spec-badge dx-spec-badge--cat', c.category));
+        badges.appendChild(el('span', 'dx-spec-badge dx-spec-badge--cat', c.category));
         item.appendChild(badges);
-        item.appendChild(el('span', 'dx-spec-constraint-rule', c.rule));
+        const ruleSpan = el('span', 'dx-spec-constraint-rule');
+        appendFormattedText(ruleSpan, c.rule);
+        item.appendChild(ruleSpan);
         conList.appendChild(item);
       });
       conSec.appendChild(conList);
@@ -925,9 +1012,25 @@
     }
     main.appendChild(conSec);
 
+    function syncScrollMask(scroller) {
+      const canScroll = scroller.scrollHeight - scroller.clientHeight > 6;
+      const atTop = scroller.scrollTop <= 4;
+      const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
+      scroller.dataset.scrollTop = String(canScroll && !atTop);
+      scroller.dataset.scrollBottom = String(canScroll && !atBottom);
+    }
+
+    rail.addEventListener('scroll', () => syncScrollMask(rail), { passive: true });
+    main.addEventListener('scroll', () => syncScrollMask(main), { passive: true });
+
     split.appendChild(rail);
     split.appendChild(main);
     briefBody.appendChild(split);
+
+    requestAnimationFrame(() => {
+      syncScrollMask(rail);
+      syncScrollMask(main);
+    });
   }
 
   form.addEventListener('submit', e => {
@@ -995,10 +1098,19 @@
   }
 
   if (heroRandomBtn) {
-    heroRandomBtn.addEventListener('click', () => {
+    heroRandomBtn.addEventListener('click', async () => {
       const visibleCards = Array.from(gridEl.querySelectorAll('.dx-scenario-card:not([hidden])'));
-      const pool = visibleCards.length > 0 ? visibleCards : Array.from(gridEl.querySelectorAll('.dx-scenario-card'));
-      if (pool.length === 0) return;
+      let pool = visibleCards.length > 0 ? visibleCards : Array.from(gridEl.querySelectorAll('.dx-scenario-card'));
+      if (pool.length === 0) {
+        const res = await window.dx.api('GET', '/api/scenarios');
+        const scenarios = res.ok && res.data && Array.isArray(res.data.scenarios) ? res.data.scenarios : [];
+        if (scenarios.length === 0) return;
+        const pick = scenarios[Math.floor(Math.random() * scenarios.length)];
+        if (pick && pick.code) {
+          openBrief(pick.code);
+        }
+        return;
+      }
       const pick = pool[Math.floor(Math.random() * pool.length)];
       if (pick && pick.dataset.code) {
         openBrief(pick.dataset.code);
@@ -1006,7 +1118,84 @@
     });
   }
 
+  let dragPointerDown = false;
+  let dragActive = false;
+  let dragStartX = 0;
+  let dragStartScrollLeft = 0;
+  let suppressNextGridClick = false;
+
+  gridEl.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    if (gridEl.scrollWidth <= gridEl.clientWidth + 4) return;
+    if (e.target instanceof Element && e.target.closest('button, a, input, select, textarea')) return;
+
+    dragPointerDown = true;
+    dragActive = false;
+    dragStartX = e.clientX;
+    dragStartScrollLeft = gridEl.scrollLeft;
+  });
+
+  window.addEventListener('pointermove', e => {
+    if (!dragPointerDown) return;
+    const dx = e.clientX - dragStartX;
+    if (!dragActive && Math.abs(dx) >= 6) {
+      dragActive = true;
+      gridEl.classList.add('is-dragging');
+      const sel = window.getSelection && window.getSelection();
+      if (sel && sel.rangeCount > 0) sel.removeAllRanges();
+    }
+    if (dragActive) {
+      gridEl.scrollLeft = dragStartScrollLeft - dx;
+    }
+  });
+
+  function finishCarouselDrag() {
+    if (!dragPointerDown) return;
+    const wasDragging = dragActive;
+    dragPointerDown = false;
+    dragActive = false;
+
+    if (!wasDragging) return;
+
+    gridEl.classList.remove('is-dragging');
+    suppressNextGridClick = true;
+    setTimeout(() => { suppressNextGridClick = false; }, 0);
+
+    const firstCard = gridEl.querySelector('.dx-scenario-card:not([hidden])');
+    const gap = parseFloat(getComputedStyle(gridEl).gap) || 24;
+    const cardStep = firstCard ? firstCard.offsetWidth + gap : 0;
+    const maxScroll = Math.max(0, gridEl.scrollWidth - gridEl.clientWidth);
+
+    if (cardStep > 0 && maxScroll > 0) {
+      const moved = gridEl.scrollLeft - dragStartScrollLeft;
+      let targetIndex;
+      if (Math.abs(moved) > 40 && Math.abs(moved) < cardStep * 0.5) {
+        targetIndex = moved > 0
+          ? Math.ceil(gridEl.scrollLeft / cardStep)
+          : Math.floor(gridEl.scrollLeft / cardStep);
+      } else {
+        targetIndex = Math.round(gridEl.scrollLeft / cardStep);
+      }
+      const targetLeft = Math.min(maxScroll, Math.max(0, targetIndex * cardStep));
+      gridEl.scrollTo({ left: targetLeft, behavior: 'smooth' });
+    }
+  }
+
+  window.addEventListener('pointerup', finishCarouselDrag);
+  window.addEventListener('pointercancel', finishCarouselDrag);
+
+  gridEl.addEventListener('dragstart', e => {
+    if (dragPointerDown || dragActive) e.preventDefault();
+  });
+
   gridEl.addEventListener('click', e => {
+    if (suppressNextGridClick) {
+      suppressNextGridClick = false;
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+
     const skillBtn = e.target.closest('[data-filter-skill]');
     if (skillBtn) {
       const skill = skillBtn.dataset.filterSkill.toLowerCase();
@@ -1031,13 +1220,67 @@
     const briefBtn = e.target.closest('[data-view-brief]');
     if (briefBtn) {
       openBrief(briefBtn.dataset.viewBrief);
+      return;
+    }
+
+    if (e.target.closest('a, button')) return;
+
+    const card = e.target.closest('.dx-scenario-card');
+    if (card && card.dataset.code) {
+      openBrief(card.dataset.code);
     }
   });
 
   if (briefDropBtn) {
     briefDropBtn.addEventListener('click', () => {
       if (!currentModalScenario) return;
-      runEnrollmentTransition('drop', currentModalScenario.code, briefDropBtn);
+      if (dropConfirmDialog && typeof dropConfirmDialog.showModal === 'function') {
+        if (dropConfirmName) {
+          dropConfirmName.textContent = currentModalScenario.title || 'this simulation';
+        }
+        dropConfirmDialog.showModal();
+        if (dropConfirmCancel) dropConfirmCancel.focus();
+      } else {
+        runEnrollmentTransition('drop', currentModalScenario.code, briefDropBtn);
+      }
+    });
+  }
+
+  if (dropConfirmDialog) {
+    if (dropConfirmCancel) {
+      dropConfirmCancel.addEventListener('click', () => {
+        if (!mutationInFlight) dropConfirmDialog.close();
+      });
+    }
+
+    dropConfirmDialog.addEventListener('click', e => {
+      if (e.target === dropConfirmDialog && !mutationInFlight) {
+        dropConfirmDialog.close();
+      }
+    });
+
+    dropConfirmDialog.addEventListener('cancel', e => {
+      if (mutationInFlight) e.preventDefault();
+    });
+
+    if (dropConfirmSubmit) {
+      dropConfirmSubmit.addEventListener('click', async () => {
+        if (!currentModalScenario || mutationInFlight) return;
+        if (dropConfirmCancel) dropConfirmCancel.disabled = true;
+        try {
+          await runEnrollmentTransition('drop', currentModalScenario.code, dropConfirmSubmit);
+        } finally {
+          if (dropConfirmCancel) dropConfirmCancel.disabled = false;
+          if (dropConfirmDialog.open) dropConfirmDialog.close();
+        }
+      });
+    }
+  }
+
+  if (briefPauseBtn) {
+    briefPauseBtn.addEventListener('click', () => {
+      if (!currentModalScenario) return;
+      runEnrollmentTransition('pause', currentModalScenario.code, briefPauseBtn);
     });
   }
 
@@ -1072,6 +1315,7 @@
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (dialog && dialog.open) return;
+    if (dropConfirmDialog && dropConfirmDialog.open) return;
     if (skillsMenu && !skillsMenu.hidden) return;
     if (carouselNav && carouselNav.hidden) return;
     const target = e.target;

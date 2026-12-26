@@ -6,26 +6,17 @@ namespace devex.Controllers;
 
 [Route("api/scenarios")]
 [RequireAuth]
-public sealed class ScenariosApiController : ControllerBase
+public sealed class ScenariosApiController : DevExApiControllerBase
 {
-    private readonly ScenarioService _scenarioService;
+    private readonly IScenarioService _scenarioService;
     private readonly ILogger<ScenariosApiController> _logger;
 
     public ScenariosApiController(
-        ScenarioService scenarioService,
+        IScenarioService scenarioService,
         ILogger<ScenariosApiController> logger)
     {
         _scenarioService = scenarioService;
         _logger = logger;
-    }
-
-    private static IActionResult JsonError(string message, int statusCode, object? details = null)
-    {
-        object payload = details is not null
-            ? new { error = message, details }
-            : new { error = message };
-
-        return new JsonResult(payload) { StatusCode = statusCode };
     }
 
     /// <summary>

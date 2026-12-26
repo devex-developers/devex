@@ -1,0 +1,189 @@
+@using devex.Models
+@model devex.Models.CompletionCertificateViewModel
+@{
+    ViewData["Title"] = Model.Certificate is not null
+        ? $"{Model.Certificate.TicketId} Completion Certificate"
+        : "Completion Certificate";
+    ViewData["Nav"] = "skills";
+    Layout = "_AppLayout";
+}
+
+<link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/certificate.css" asp-append-version="true" />
+
+<section class="dx-cert-page" id="certificate-root">
+    <nav class="dx-cert-topbar" aria-label="Certificate navigation">
+        <div class="dx-cert-topbar-left">
+            <a class="dx-dash-btn-sub" href="/dashboard/skills">Back</a>
+            @if (Model.Status == CompletedResultLookupStatus.Found && Model.Certificate is not null)
+            {
+                <a class="dx-dash-btn-sub" href="/dashboard/results/@Uri.EscapeDataString(Model.Certificate.ScenarioCode)">Results</a>
+            }
+        </div>
+        @if (Model.Status == CompletedResultLookupStatus.Found && Model.Certificate is not null)
+        {
+            <div class="dx-cert-topbar-right">
+                <button type="button" class="dx-dash-btn-primary" id="cert-print-btn">Print / Save PDF</button>
+            </div>
+        }
+    </nav>
+
+    @if (Model.Status == CompletedResultLookupStatus.NotCompleted)
+    {
+        <section class="dx-panel dx-cert-empty" aria-label="Simulation not yet completed">
+            <h1 class="dx-h2">@(Model.ScenarioTitle ?? Model.ScenarioCode) is still in progress</h1>
+            <p class="dx-muted">
+                Complete all assigned tasks, pass the unit test suite, and merge your simulated pull request to receive your completion summary certificate.
+            </p>
+            <div class="dx-cert-empty-actions">
+                <a class="dx-dash-btn-sub" href="/dashboard/skills">Back to Skills</a>
+                @if (!string.IsNullOrWhiteSpace(Model.ScenarioCode))
+                {
+                    <a class="dx-dash-btn-primary" href="/simulations/@Uri.EscapeDataString(Model.ScenarioCode)/workspace">Open Workspace</a>
+                }
+            </div>
+        </section>
+    }
+    else if (Model.Status != CompletedResultLookupStatus.Found || Model.Certificate is null)
+    {
+        <section class="dx-panel dx-cert-empty" aria-label="Certificate not found">
+            <h1 class="dx-h2">Completion certificate not found</h1>
+            <p class="dx-muted">
+                No completed simulation record was found for your account under this scenario.
+            </p>
+            <a class="dx-dash-btn-primary" href="/dashboard/skills">Back to Skills</a>
+        </section>
+    }
+    else
+    {
+        var cert = Model.Certificate;
+        var completedDateUtc = cert.CompletedAt.ToUniversalTime();
+        var testsText = cert.TotalTests > 0
+            ? $"{cert.PassedTests}/{cert.TotalTests} unit tests passed"
+            : "all evaluation checks verified";
+
+        <article class="dx-cert-canvas" aria-label="Simulation completion certificate">
+            <!-- Geometric Hexagon Backdrop in DevEx Brand Palette -->
+            <svg class="dx-cert-geo" viewBox="0 0 1000 640" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                    <linearGradient id="dxHexNavy" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#07103F" />
+                        <stop offset="100%" stop-color="#0F2E9E" />
+                    </linearGradient>
+                    <linearGradient id="dxHexBlue" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#1A55C8" />
+                        <stop offset="100%" stop-color="#4A8BFF" />
+                    </linearGradient>
+                    <linearGradient id="dxHexSoft" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#E2E9F7" />
+                        <stop offset="100%" stop-color="#F6F8FC" />
+                    </linearGradient>
+                </defs>
+
+                <!-- Top-left subtle logo divider line -->
+                <path d="M 0 116 L 245 116 Q 272 116 286 92 L 340 0" fill="none" stroke="#E4EAF5" stroke-width="1.5" />
+
+                <!-- Top-right dark navy cap -->
+                <path d="M 600 0 L 820 0 L 800 18 Q 792 24 780 24 L 635 24 Q 623 24 615 18 Z" fill="url(#dxHexNavy)" />
+
+                <!-- Left edge large navy rounded hexagon -->
+                <polygon points="-50,185 45,185 115,305 45,425 -50,425" fill="url(#dxHexNavy)" stroke="url(#dxHexNavy)" stroke-width="24" stroke-linejoin="round" />
+
+                <!-- Left upper soft gray triangle -->
+                <polygon points="82,155 152,155 117,214" fill="url(#dxHexSoft)" stroke="url(#dxHexSoft)" stroke-width="12" stroke-linejoin="round" />
+
+                <!-- Left hollow cobalt hexagon -->
+                <polygon points="155,215 215,215 245,267 215,319 155,319 125,267" fill="none" stroke="#1A55C8" stroke-width="7" stroke-linejoin="round" />
+
+                <!-- Left lower soft gray hexagon -->
+                <polygon points="120,355 210,355 255,432 210,509 120,509 75,432" fill="url(#dxHexSoft)" stroke="url(#dxHexSoft)" stroke-width="18" stroke-linejoin="round" />
+
+                <!-- Bottom-left vibrant DevEx blue polygon -->
+                <polygon points="-20,505 56,505 130,645 -20,645" fill="url(#dxHexBlue)" stroke="url(#dxHexBlue)" stroke-width="16" stroke-linejoin="round" />
+
+                <!-- Bottom-center outline peak -->
+                <polyline points="455,645 495,575 535,645" fill="none" stroke="#0B1220" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round" />
+
+                <!-- Right middle soft gray hexagon -->
+                <polygon points="845,255 918,255 955,319 918,383 845,383 808,319" fill="url(#dxHexSoft)" stroke="url(#dxHexSoft)" stroke-width="16" stroke-linejoin="round" />
+
+                <!-- Right edge large navy outline hexagon -->
+                <polygon points="965,335 1065,335 1115,455 1065,575 965,575 900,455" fill="none" stroke="#07103F" stroke-width="12" stroke-linejoin="round" />
+
+                <!-- Bottom-right cobalt blue polygon (tucked cleanly below signature line) -->
+                <polygon points="835,606 935,606 965,650 805,650" fill="url(#dxHexBlue)" stroke="url(#dxHexBlue)" stroke-width="14" stroke-linejoin="round" />
+            </svg>
+
+            <div class="dx-cert-inner">
+                <header class="dx-cert-top">
+                    <div class="dx-cert-brand">
+                        <span class="dx-mark"><img src="~/images/devex-logo.png" alt="DevEx" asp-append-version="true" /></span>
+                        <div class="dx-cert-brand-text">
+                            <strong class="dx-cert-brand-name">DEVEX</strong>
+                            <span class="dx-cert-brand-sub">WORK SIMULATION PLATFORM</span>
+                        </div>
+                    </div>
+
+                    <div class="dx-cert-seal" aria-label="Evaluation seal">
+                        <div class="dx-cert-seal-ring">
+                            <span class="dx-cert-seal-score dx-num">@cert.BestScore</span>
+                            <span class="dx-cert-seal-label">@cert.BestRating</span>
+                        </div>
+                        <span class="dx-cert-seal-ribbon">VERIFIED</span>
+                    </div>
+                </header>
+
+                <div class="dx-cert-center">
+                    <h1 class="dx-cert-title">CERTIFICATE</h1>
+                    <p class="dx-cert-subtitle">Of Completion</p>
+
+                    <p class="dx-cert-presented">This Certificate is Proudly Presented to</p>
+                    <h2 class="dx-cert-name">@cert.LearnerName</h2>
+                    <div class="dx-cert-name-rule" aria-hidden="true"></div>
+
+                    <p class="dx-cert-desc">
+                        For successfully completing <strong>@cert.ScenarioTitle</strong>
+                        as a <strong>@cert.RoleTrack</strong> with @cert.SquadName at @cert.CompanyName, achieving a final score of
+                        <strong class="dx-num">@cert.BestScore/100</strong> with @testsText.
+                    </p>
+                </div>
+
+                <footer class="dx-cert-bottom">
+                    <div class="dx-cert-sig">
+                        <span class="dx-cert-sig-value">
+                            <time datetime="@completedDateUtc.ToString("O")" data-cert-date>@completedDateUtc.ToString("MMM d, yyyy")</time>
+                        </span>
+                        <span class="dx-cert-sig-line" aria-hidden="true"></span>
+                        <span class="dx-cert-sig-caption">DATE</span>
+                    </div>
+
+                    <div class="dx-cert-sig">
+                        <span class="dx-cert-sig-value">DevEx Evaluation Engine</span>
+                        <span class="dx-cert-sig-line" aria-hidden="true"></span>
+                        <span class="dx-cert-sig-caption">ISSUED BY | <span class="dx-id">@cert.CertificateId</span></span>
+                    </div>
+                </footer>
+            </div>
+        </article>
+
+    }
+</section>
+
+@section Scripts {
+    <script>
+        (function () {
+            const printBtn = document.getElementById('cert-print-btn');
+            if (printBtn) {
+                printBtn.addEventListener('click', () => window.print());
+            }
+            document.querySelectorAll('[data-cert-date]').forEach(el => {
+                const iso = el.getAttribute('datetime');
+                if (!iso) return;
+                const d = new Date(iso);
+                if (!Number.isNaN(d.getTime())) {
+                    el.textContent = d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+                }
+            });
+        })();
+    </script>
+}

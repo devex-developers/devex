@@ -7,7 +7,8 @@ public sealed record WorkspaceDraftFileInput(
 
 public sealed record SaveWorkspaceDraftRequest(
     IReadOnlyList<WorkspaceDraftFileInput>? Files,
-    string? Language = null);
+    string? Language = null,
+    Guid? ActiveTaskId = null);
 
 public sealed record WorkspaceDraftFileDto(
     string Path,
@@ -28,7 +29,10 @@ public sealed record WorkspaceDraftSaveResponse(
     string Status,
     string ScenarioCode,
     int SavedFileCount,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    TeamUpdateNotificationDto? TeamUpdate = null,
+    SimulationTaskDto? TaskUpdate = null,
+    bool AutoResumed = false);
 
 public sealed record WorkspaceDraftResetResponse(
     bool Reset,

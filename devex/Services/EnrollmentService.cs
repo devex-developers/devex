@@ -9,13 +9,17 @@ namespace devex.Services;
 /// <summary>
 /// Manages learner simulation enrollment lifecycle states: active, paused, and resumed (FR-07).
 /// </summary>
-public sealed class EnrollmentService
+public sealed class EnrollmentService : IEnrollmentService
 {
     private readonly AppDbContext _db;
+    private readonly TeamFeedService _teamFeed;
+    private readonly SimulationTaskService _taskService;
 
-    public EnrollmentService(AppDbContext db)
+    public EnrollmentService(AppDbContext db, TeamFeedService teamFeed, SimulationTaskService taskService)
     {
         _db = db;
+        _teamFeed = teamFeed;
+        _taskService = taskService;
     }
 
     public static bool TryParseStatusFilter(string? value, out EnrollmentStatus? parsed)
@@ -147,6 +151,25 @@ public sealed class EnrollmentService
                 existing.UpdatedAt = now;
 
                 await _db.SaveChangesAsync(ct);
+                if (_db.Database.IsRelational())
+                {
+                    await _db.SimulatedPullRequests
+                        .Where(p => p.UserId == userId && p.ScenarioId == scenario.Id)
+                        .ExecuteDeleteAsync(ct);
+                }
+                else
+                {
+                    var existingPrs = await _db.SimulatedPullRequests
+                        .Where(p => p.UserId == userId && p.ScenarioId == scenario.Id)
+                        .ToListAsync(ct);
+                    if (existingPrs.Count > 0)
+                    {
+                        _db.SimulatedPullRequests.RemoveRange(existingPrs);
+                        await _db.SaveChangesAsync(ct);
+                    }
+                }
+                await _taskService.EnsureTasksAssignedAsync(userId, existing, scenario, resetExisting: true, ct);
+                await _teamFeed.TryTriggerEnrolledAsync(userId, existing, scenario, clearPriorRun: false, ct);
 
                 return new EnrollmentActionResult(
                     Ok: true,
@@ -208,6 +231,8 @@ public sealed class EnrollmentService
         }
 
         entity.Scenario = scenario;
+        await _taskService.EnsureTasksAssignedAsync(userId, entity, scenario, resetExisting: false, ct);
+        await _teamFeed.TryTriggerEnrolledAsync(userId, entity, scenario, clearPriorRun: false, ct);
 
         return new EnrollmentActionResult(
             Ok: true,
@@ -268,6 +293,7 @@ public sealed class EnrollmentService
         entity.UpdatedAt = now;
 
         await _db.SaveChangesAsync(ct);
+        await _teamFeed.TryTriggerPausedAsync(userId, entity, entity.Scenario, ct);
 
         return new EnrollmentActionResult(
             Ok: true,
@@ -324,6 +350,7 @@ public sealed class EnrollmentService
         entity.UpdatedAt = now;
 
         await _db.SaveChangesAsync(ct);
+        await _teamFeed.TryTriggerResumedAsync(userId, entity, entity.Scenario, ct);
 
         return new EnrollmentActionResult(
             Ok: true,

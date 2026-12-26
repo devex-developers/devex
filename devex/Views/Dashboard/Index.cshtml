@@ -1,5 +1,493 @@
+@using System.Text.Json
+@model devex.Models.DashboardViewModel
 @{
     ViewData["Title"] = "Dashboard";
     ViewData["Nav"] = "dashboard";
     Layout = "_AppLayout";
+
+    var jsonOptions = new JsonSerializerOptions
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
+    var bootstrapJson = JsonSerializer.Serialize(new
+    {
+        activeTab = Model.ActiveTab,
+        progress = Model.Progress,
+        overview = Model.Hub.Overview,
+        channels = Model.Hub.Channels,
+        selectedScenarioCode = Model.Hub.SelectedScenarioCode,
+        messages = Model.Hub.Messages,
+        playerName = Model.PlayerName,
+        playerRole = Model.PlayerRole,
+        playerInitials = Model.PlayerInitials,
+        canPostReports = Model.CanPostReports,
+        canManageEnrollments = Model.CanManageEnrollments
+    }, jsonOptions);
+
+    var prog = Model.Progress;
+    var ov = prog.Overview;
+    var inProgress = prog.InProgressSimulations;
+    var completed = prog.CompletedSimulations;
+    var hasAnyEnrollment = inProgress.Count > 0 || completed.Count > 0;
+
+    var hubOverview = Model.Hub.Overview;
+
+    var preferredScenarioCode = Context.Request.Cookies[devex.Services.ScenarioContextService.CookieName];
+    var primaryActive = (!string.IsNullOrWhiteSpace(preferredScenarioCode)
+        ? inProgress.FirstOrDefault(s =>
+            string.Equals(s.ScenarioCode, preferredScenarioCode.Trim(), StringComparison.OrdinalIgnoreCase))
+        : null)
+        ?? inProgress.FirstOrDefault();
+
+    var playerLevel = 1 + (ov.EarnedXp / 500);
+    var xpInLevel = ov.EarnedXp % 500;
+    var skills = prog.Skills ?? new SkillPerformanceSummaryDto(false, 0, "Not Evaluated", [], []);
+    var recentUpdates = Model.Hub.Messages
+        .OrderByDescending(m => m.CreatedAt)
+        .Take(3)
+        .ToList();
+
+    double? displayAvgScore = ov.CompletedCount > 0 && ov.CompletedAverageScore.HasValue
+        ? ov.CompletedAverageScore
+        : ov.OverallAverageScore;
+    var avgScoreText = displayAvgScore.HasValue ? $"{Math.Round(displayAvgScore.Value)}%" : "—";
+    var activePausedSub = (ov.ActiveCount, ov.PausedCount) switch
+    {
+        (0, 0) => "None started",
+        (_, 0) => "All active",
+        (0, _) => "All paused",
+        _ => $"{ov.ActiveCount} active · {ov.PausedCount} paused"
+    };
+
+    var avgScoreSub = ov.CompletedCount > 0 && ov.CompletedAverageScore.HasValue
+        ? "Completed avg"
+        : ov.OverallAverageScore.HasValue
+            ? "Active attempts"
+            : "No submissions yet";
+
+    static string FormatDuration(int totalSeconds)
+    {
+        if (totalSeconds < 60) return "< 1m";
+        var totalMinutes = totalSeconds / 60;
+        if (totalMinutes < 60) return $"{totalMinutes}m";
+        var hours = totalMinutes / 60;
+        var mins = totalMinutes % 60;
+        return mins > 0 ? $"{hours}h {mins}m" : $"{hours}h";
+    }
+
+    static string FormatDifficulty(string diff) => diff switch
+    {
+        "intermediate" => "Intermediate",
+        "advanced" => "Advanced",
+        _ => "Beginner"
+    };
+
+    static string ScoreTone(int? score) => score switch
+    {
+        >= 85 => "pass",
+        >= 70 => "info",
+        >= 1 => "warn",
+        _ => "neutral"
+    };
+}
+
+<link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
+
+<section class="dx-dash" id="dashboard-root">
+    <!-- Dashboard Hero & Summary Metrics (FR-32) -->
+    <header class="dx-dash-hero">
+        <div class="dx-pixel-strip" aria-hidden="true"></div>
+        <partial name="_HeroSparkles" />
+        <div class="dx-dash-hero-inner">
+            <div class="dx-dash-hero-copy">
+                <h1 class="dx-h1">Welcome, @Model.PlayerName!</h1>
+                <p class="dx-dash-sub">
+                    Monitor your active simulations, review past evaluation results, and stay in sync with your simulated engineering teams.
+                </p>
+                <div class="dx-dash-hero-actions">
+                    <a class="dx-hero-btn dx-hero-btn--primary" href="/simulations">
+                        Browse Simulations
+                    </a>
+                </div>
+            </div>
+
+            <div class="dx-dash-metrics" aria-label="Overall learning progress summary">
+                <div class="dx-dash-metric">
+                    <span class="dx-dash-metric-lbl">In Progress</span>
+                    <span class="dx-dash-metric-val dx-num" id="dash-stat-inprogress">@ov.InProgressCount</span>
+                    <span class="dx-dash-metric-sub" id="dash-stat-active-paused">@activePausedSub</span>
+                </div>
+                <div class="dx-dash-metric">
+                    <span class="dx-dash-metric-lbl">Completed</span>
+                    <span class="dx-dash-metric-val dx-num"><span id="dash-stat-completed">@ov.CompletedCount</span><span class="dx-dash-metric-denom">/ @ov.TotalPublishedScenarios</span></span>
+                    <span class="dx-dash-metric-sub dx-num" id="dash-stat-completion-rate">@(ov.CompletionRatePercent)% completion</span>
+                </div>
+                <div class="dx-dash-metric">
+                    <span class="dx-dash-metric-lbl">Avg. Score</span>
+                    <span class="dx-dash-metric-val dx-num" id="dash-stat-avgscore">@avgScoreText</span>
+                    <span class="dx-dash-metric-sub" id="dash-stat-avgscore-sub">@avgScoreSub</span>
+                </div>
+                <div class="dx-dash-metric">
+                    <span class="dx-dash-metric-lbl">Earned XP</span>
+                    <span class="dx-dash-metric-val dx-num"><span id="dash-stat-xp">@ov.EarnedXp</span><span class="dx-dash-metric-denom">XP</span></span>
+                    <span class="dx-dash-metric-sub dx-num" id="dash-stat-xp-sub" title="@xpInLevel / 500 XP to Level @(playerLevel + 1)">Level @playerLevel</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- OVERVIEW & PAST RESULTS (FR-32, FR-33) -->
+    <div id="dash-panel-overview" class="dx-dash-tab-panel">
+
+        @if (!hasAnyEnrollment)
+        {
+            <section class="dx-panel dx-dash-empty" aria-label="No simulations started">
+                <div class="dx-dash-empty-badge">
+                    <svg width="24" height="24" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M5.8 12.2h4.4M6.5 14.2h3M8 2a4 4 0 0 0-2.4 7.2c.5.4.8 1 .8 1.6h3.2c0-.6.3-1.2.8-1.6A4 4 0 0 0 8 2Z" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                </div>
+                <h2 class="dx-h2">Your progress starts here...</h2>
+                <p class="dx-muted">
+                    Start a simulation and complete your first sprint as part of the workforce.
+                </p>
+                <a class="dx-btn dx-btn--inline" href="/simulations">
+                    Browse Simulations
+                </a>
+            </section>
+        }
+        else
+        {
+            <div class="dx-ov-stack" id="dash-overview-content">
+                <!-- At-a-Glance Insights Row: Skill Snapshot + Current Focus -->
+                <section class="dx-ov-insights" aria-label="Skills and current focus">
+                    <!-- Skill Card -->
+                    <div class="dx-ov-insight-col">
+                        <div class="dx-ov-insight-head">
+                            <div class="dx-ov-head-left">
+                                <h2 class="dx-ov-insight-title">Skills</h2>
+                                @if (skills.HasData)
+                                {
+                                    <span class="dx-num dx-ov-insight-pill">@skills.OverallScore / 100</span>
+                                }
+                                else
+                                {
+                                    <span class="dx-dash-pill-count">Not evaluated</span>
+                                }
+                            </div>
+                        </div>
+
+                        <article class="dx-ov-insight-card">
+                            <div class="dx-ov-skill-list">
+                                @foreach (var metric in skills.CoreSkills)
+                                {
+                                    var tone = metric.DataPoints == 0
+                                        ? "neutral"
+                                        : metric.Score >= 85 ? "pass" : metric.Score >= 60 ? "info" : "warn";
+                                    <div class="dx-ov-skill-item dx-ov-skill-item--@tone">
+                                        <div class="dx-ov-skill-top">
+                                            <span class="dx-ov-skill-name">@metric.Label</span>
+                                            <span class="dx-num dx-ov-skill-val">@(metric.DataPoints > 0 ? $"{metric.Score}%" : "—")</span>
+                                        </div>
+                                        <div class="dx-ov-skill-track" aria-hidden="true">
+                                            <i style="width: @(metric.Score)%"></i>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+
+                            <div class="dx-ov-insight-foot">
+                                <div class="dx-ov-mini-stats">
+                                    <div class="dx-ov-mini-stat">
+                                        <span>Coding time</span>
+                                        <strong class="dx-num">@FormatDuration(ov.TotalElapsedSeconds)</strong>
+                                    </div>
+                                    <div class="dx-ov-mini-stat">
+                                        <span>Tests passed</span>
+                                        <strong class="dx-num">@(ov.TotalSubmissions > 0 ? $"{ov.PassedSubmissions} / {ov.TotalSubmissions} runs" : "No runs yet")</strong>
+                                    </div>
+                                </div>
+                                <a class="dx-ov-insight-link" href="/dashboard/skills">View Skills</a>
+                            </div>
+                        </article>
+                    </div>
+
+                    <!-- Current Focus / Next Up Card -->
+                    <div class="dx-ov-insight-col">
+                        <div class="dx-ov-insight-head">
+                            <div class="dx-ov-head-left">
+                                <h2 class="dx-ov-insight-title">Current Focus</h2>
+                            </div>
+                        </div>
+
+                        <article class="dx-ov-insight-card">
+                            @if (primaryActive is null)
+                            {
+                                <p class="dx-ov-insight-empty">Enroll in a simulation to see your active focus here.</p>
+                            }
+                            else
+                            {
+                                var focusStatus = primaryActive.EnrollmentStatus == "paused" ? "Paused" : "Active";
+                                <div class="dx-ov-focus-body">
+                                    <div>
+                                        <span class="dx-ov-focus-id">@primaryActive.TicketId</span>
+                                        <div class="dx-ov-focus-title">@primaryActive.ScenarioTitle</div>
+                                        <div class="dx-ov-focus-meta">@primaryActive.CompanyName · @focusStatus</div>
+                                    </div>
+                                    <div class="dx-ov-focus-progress">
+                                        <div class="dx-ov-skill-track dx-ov-focus-track" aria-hidden="true">
+                                            <i style="width:@(primaryActive.ProgressPercent)%;"></i>
+                                        </div>
+                                        <div class="dx-ov-focus-pct">
+                                            <strong class="dx-num">@primaryActive.ProgressPercent%</strong> complete
+                                        </div>
+                                    </div>
+                                    <div class="dx-ov-focus-actions">
+                                        <a class="dx-ov-focus-cta" href="/simulations/@Uri.EscapeDataString(primaryActive.ScenarioCode)/workspace">
+                                            @(primaryActive.EnrollmentStatus == "paused" ? $"Resume {primaryActive.TicketId}" : $"Continue {primaryActive.TicketId}")
+                                        </a>
+                                        <a class="dx-ov-insight-link" href="/simulations/@Uri.EscapeDataString(primaryActive.ScenarioCode)/board">View Board</a>
+                                    </div>
+                                </div>
+                            }
+                        </article>
+                    </div>
+                </section>
+
+                <!-- In-Progress Scenarios -->
+                <section class="dx-ov-section" aria-labelledby="ov-active-heading">
+                    <div class="dx-ov-head">
+                        <div class="dx-ov-head-left">
+                            <h2 class="dx-h2" id="ov-active-heading">In-Progress Scenarios</h2>
+                            <span class="dx-num dx-dash-pill-count" id="ov-active-count">@inProgress.Count</span>
+                        </div>
+                        @if (ov.ActiveCount > 0 && ov.PausedCount > 0)
+                        {
+                            <div class="dx-ov-pills" role="group" aria-label="Filter in-progress simulations">
+                                <button type="button" class="dx-ov-pill is-active" data-inprogress-filter="all" aria-pressed="true">All</button>
+                                <button type="button" class="dx-ov-pill" data-inprogress-filter="active" aria-pressed="false">Active</button>
+                                <button type="button" class="dx-ov-pill" data-inprogress-filter="paused" aria-pressed="false">Paused</button>
+                            </div>
+                        }
+                    </div>
+
+                    <div id="ov-inprogress-container">
+                        @if (inProgress.Count == 0)
+                        {
+                            <div class="dx-panel dx-ov-inline-empty">
+                                <div>
+                                    <h3 class="dx-ov-empty-title">No simulations currently in progress</h3>
+                                    <p class="dx-muted">All enrolled sprints are finished. Ready to pick up your next ticket?</p>
+                                </div>
+                                <a class="dx-btn-outline dx-ov-empty-cta" href="/simulations">Explore Catalog</a>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="dx-prog-grid" id="ov-inprogress-grid">
+                                @foreach (var sim in inProgress)
+                                {
+                                    var isPaused = sim.EnrollmentStatus == "paused";
+                                    var statusLabel = isPaused ? "Paused" : "Active";
+                                    var wsUrl = $"/simulations/{Uri.EscapeDataString(sim.ScenarioCode)}/workspace";
+                                    var hasRuns = sim.LatestTotalTests > 0 || sim.BestScore.HasValue || sim.AttemptCount > 0;
+                                    var testsText = sim.LatestTotalTests > 0 ? $"{sim.LatestPassedTests}/{sim.LatestTotalTests}" : "—";
+                                    var scoreText = sim.BestScore.HasValue ? $"{sim.BestScore}/100" : "—";
+                                    var showStage = !string.IsNullOrWhiteSpace(sim.CurrentStageLabel)
+                                        && !string.Equals(sim.CurrentStageLabel.Trim(), "Not started", StringComparison.OrdinalIgnoreCase);
+
+                                    <article class="dx-prog-card dx-prog-card--@sim.EnrollmentStatus" data-sim-status="@sim.EnrollmentStatus" data-sim-code="@sim.ScenarioCode">
+                                        <div class="dx-prog-lead">
+                                            @{
+                                                var ringPct = Math.Clamp(sim.ProgressPercent, 0, 100);
+                                                var ringCircumference = 138.23;
+                                                var ringOffset = ringCircumference * (1 - ringPct / 100.0);
+                                            }
+                                            <div class="dx-prog-ring" aria-hidden="true">
+                                                <svg viewBox="0 0 52 52" width="52" height="52">
+                                                    <circle class="dx-prog-ring-track" cx="26" cy="26" r="22" />
+                                                    <circle class="dx-prog-ring-fill" cx="26" cy="26" r="22"
+                                                            stroke-dasharray="@ringCircumference.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                                                            stroke-dashoffset="@ringOffset.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" />
+                                                </svg>
+                                                <span class="dx-num dx-prog-pct">@sim.ProgressPercent%</span>
+                                            </div>
+
+                                            <div class="dx-prog-body">
+                                                <div class="dx-prog-badges">
+                                                    <span class="dx-prog-ticket">@sim.TicketId</span>
+                                                </div>
+                                                <h3 class="dx-prog-title">
+                                                    <a href="@wsUrl">@sim.ScenarioTitle</a>
+                                                </h3>
+                                                <p class="dx-prog-meta">
+                                                    <span class="dx-prog-org">@sim.CompanyName</span>@if (showStage){<span class="dx-dot">·</span><span class="dx-prog-stage">@sim.CurrentStageLabel</span>}<span class="dx-dot">·</span><time class="dx-dash-time" datetime="@sim.LastActivityAt.ToString("O")" data-time-prefix="Updated ">Updated @sim.LastActivityAt.ToUniversalTime().ToString("MMM d, HH:mm 'UTC'")</time>
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <dl class="dx-prog-stats">
+                                            <div>
+                                                <dt>Difficulty</dt>
+                                                <dd class="dx-prog-diff dx-prog-diff--@sim.DifficultyLevel">@FormatDifficulty(sim.DifficultyLevel)</dd>
+                                            </div>
+                                            <div>
+                                                <dt>Tests</dt>
+                                                <dd class="dx-num">@testsText</dd>
+                                            </div>
+                                            @if (hasRuns && sim.BestScore.HasValue)
+                                            {
+                                                <div>
+                                                    <dt>Best Score</dt>
+                                                    <dd class="dx-num">@scoreText</dd>
+                                                </div>
+                                            }
+                                            <div>
+                                                <dt>Attempts</dt>
+                                                <dd class="dx-num">@sim.AttemptCount</dd>
+                                            </div>
+                                            <div>
+                                                <dt>Duration</dt>
+                                                <dd class="dx-num">@FormatDuration(sim.ElapsedSeconds)</dd>
+                                            </div>
+                                        </dl>
+
+                                        <div class="dx-prog-actions">
+                                            <a class="dx-dash-btn-primary dx-prog-cta" href="@wsUrl">
+                                                Open Workspace
+                                            </a>
+                                        </div>
+                                    </article>
+                                }
+                            </div>
+                        }
+                    </div>
+                </section>
+
+                <!-- Completed Scenarios (FR-32, FR-33) -->
+                <section class="dx-ov-section" aria-labelledby="ov-completed-heading">
+                    <div class="dx-ov-head">
+                        <div class="dx-ov-head-left">
+                            <h2 class="dx-h2" id="ov-completed-heading">Completed Scenarios</h2>
+                            <span class="dx-num dx-dash-pill-count" id="ov-completed-count">@completed.Count</span>
+                        </div>
+                        @if (completed.Count > 1)
+                        {
+                            <div class="dx-ov-pills" role="group" aria-label="Sort completed simulations">
+                                <button type="button" class="dx-ov-pill is-active" data-completed-sort="recent" aria-pressed="true">Most Recent</button>
+                                <button type="button" class="dx-ov-pill" data-completed-sort="score" aria-pressed="false">Highest Score</button>
+                            </div>
+                        }
+                    </div>
+
+                    <div id="ov-completed-container">
+                        @if (completed.Count == 0)
+                        {
+                            <div class="dx-panel dx-ov-inline-empty">
+                                <div>
+                                    <h3 class="dx-ov-empty-title">No completed simulations yet</h3>
+                                    <p class="dx-muted">
+                                        Pass the test suite and merge your pull request to record your final result and unlock full evaluation drill-downs here.
+                                    </p>
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="dx-res-list" id="ov-completed-list">
+                                @foreach (var sim in completed)
+                                {
+                                    var resultUrl = $"/dashboard/results/{Uri.EscapeDataString(sim.ScenarioCode)}";
+                                    var wsUrl = $"/simulations/{Uri.EscapeDataString(sim.ScenarioCode)}/workspace";
+                                    var scoreVal = sim.BestScore ?? sim.LatestScore;
+                                    var tone = ScoreTone(scoreVal);
+                                    var completedAtUtc = (sim.CompletedAt ?? sim.LastActivityAt).ToUniversalTime();
+                                    var completedDate = completedAtUtc.ToString("MMM d, yyyy");
+                                    var testsText = sim.LatestTotalTests > 0 ? $"{sim.LatestPassedTests}/{sim.LatestTotalTests}" : "—";
+
+                                    <article
+                                        class="dx-res-row"
+                                        data-completed-at="@((sim.CompletedAt ?? sim.LastActivityAt).ToUnixTimeMilliseconds())"
+                                        data-best-score="@(scoreVal ?? -1)">
+                                        <div class="dx-res-lead">
+                                            @{
+                                                var scoreRingPct = scoreVal.HasValue ? Math.Clamp(scoreVal.Value, 0, 100) : 0;
+                                                var scoreCircumference = 138.23;
+                                                var scoreOffset = scoreCircumference * (1 - scoreRingPct / 100.0);
+                                            }
+                                            <div class="dx-prog-ring dx-prog-ring--done" aria-label="Best score @(scoreVal.HasValue ? scoreVal + " out of 100" : "not scored")">
+                                                <svg viewBox="0 0 52 52" width="52" height="52" aria-hidden="true">
+                                                    <circle class="dx-prog-ring-track" cx="26" cy="26" r="22" />
+                                                    <circle class="dx-prog-ring-fill" cx="26" cy="26" r="22"
+                                                            stroke-dasharray="@scoreCircumference.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)"
+                                                            stroke-dashoffset="@scoreOffset.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" />
+                                                </svg>
+                                                <span class="dx-num dx-prog-pct">@(scoreVal.HasValue ? $"{scoreVal}%" : "—")</span>
+                                            </div>
+
+                                            <div class="dx-res-info">
+                                                <div class="dx-res-eyebrow">
+                                                    <span class="dx-prog-ticket">@sim.TicketId</span>
+                                                </div>
+                                                <h3 class="dx-res-title">
+                                                    <a href="@resultUrl">@sim.ScenarioTitle</a>
+                                                </h3>
+                                                <p class="dx-res-sub">
+                                                    <span class="dx-prog-org">@sim.CompanyName</span><span class="dx-dot">·</span><time datetime="@completedAtUtc.ToString("O")" data-time-format="date">@completedDate</time>
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <dl class="dx-res-metrics">
+                                            <div>
+                                                <dt>Difficulty</dt>
+                                                <dd class="dx-prog-diff dx-prog-diff--@sim.DifficultyLevel">@FormatDifficulty(sim.DifficultyLevel)</dd>
+                                            </div>
+                                            <div>
+                                                <dt>Tests</dt>
+                                                <dd class="dx-num">@testsText</dd>
+                                            </div>
+                                            <div>
+                                                <dt>Attempts</dt>
+                                                <dd class="dx-num">@sim.AttemptCount</dd>
+                                            </div>
+                                            <div>
+                                                <dt>Duration</dt>
+                                                <dd class="dx-num">@FormatDuration(sim.ElapsedSeconds)</dd>
+                                            </div>
+                                            <div>
+                                                <dt>Rating</dt>
+                                                @{
+                                                    var ratingText = string.IsNullOrWhiteSpace(sim.LatestRating) ? "—" : sim.LatestRating;
+                                                    var ratingTone = ratingText.Trim().ToLowerInvariant() switch
+                                                    {
+                                                        "excellent" or "outstanding" or "pass" or "passed" => "excellent",
+                                                        "good" or "satisfactory" or "fair" => "good",
+                                                        "needs improvement" or "poor" or "fail" or "failed" => "warn",
+                                                        _ => "neutral"
+                                                    };
+                                                }
+                                                <dd class="dx-res-rating dx-res-rating--@ratingTone">@ratingText</dd>
+                                            </div>
+                                        </dl>
+
+                                        <div class="dx-res-actions">
+                                            <a class="dx-dash-btn-primary dx-prog-cta" href="@resultUrl">View Results</a>
+                                        </div>
+                                    </article>
+                                }
+                            </div>
+                        }
+                    </div>
+                </section>
+            </div>
+        }
+    </div>
+</section>
+
+<script type="application/json" id="dashboard-bootstrap">@Html.Raw(bootstrapJson)</script>
+
+@section Scripts {
+    <script src="~/js/dashboard.js" asp-append-version="true"></script>
 }

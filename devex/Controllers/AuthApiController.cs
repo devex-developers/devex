@@ -7,10 +7,12 @@ using Microsoft.AspNetCore.Mvc;
 namespace devex.Controllers;
 
 [Route("api/auth")]
-public sealed class AuthApiController : ControllerBase
+[AutoValidateAntiforgeryToken]
+public sealed class AuthApiController : DevExApiControllerBase
 {
     private readonly NeonAuthService _neonAuth;
-    private readonly DeveloperProfileService _profileService;
+    private readonly IDeveloperProfileService _profileService;
+    private readonly AuthSessionCache _sessionCache;
     private readonly ILogger<AuthApiController> _logger;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -20,21 +22,14 @@ public sealed class AuthApiController : ControllerBase
 
     public AuthApiController(
         NeonAuthService neonAuth,
-        DeveloperProfileService profileService,
+        IDeveloperProfileService profileService,
+        AuthSessionCache sessionCache,
         ILogger<AuthApiController> logger)
     {
         _neonAuth = neonAuth;
         _profileService = profileService;
+        _sessionCache = sessionCache;
         _logger = logger;
-    }
-
-    private static IActionResult JsonError(string message, int statusCode, object? details = null)
-    {
-        object payload = details is not null
-            ? new { error = message, details }
-            : new { error = message };
-
-        return new JsonResult(payload) { StatusCode = statusCode };
     }
 
     /// <summary>
@@ -137,6 +132,7 @@ public sealed class AuthApiController : ControllerBase
                     StatusCodes.Status500InternalServerError);
             }
 
+            _sessionCache.InvalidateRequest(HttpContext);
             return new JsonResult(new
             {
                 message = "Account registered successfully.",
@@ -204,6 +200,12 @@ public sealed class AuthApiController : ControllerBase
 
             if (!signInResult.IsSuccess || signInResult.Data?.User is null)
             {
+                _logger.LogWarning(
+                    "[POST /api/auth/login] Neon Auth sign-in rejected (HTTP {StatusCode}, Code={ErrorCode}, Message={ErrorMessage}, Origin={Origin})",
+                    signInResult.StatusCode,
+                    signInResult.ErrorCode,
+                    signInResult.ErrorMessage,
+                    origin);
                 return JsonError("Invalid email address or password.", StatusCodes.Status401Unauthorized);
             }
 
@@ -224,12 +226,15 @@ public sealed class AuthApiController : ControllerBase
 
             if (!profile.IsActive)
             {
+                _sessionCache.InvalidateRequest(HttpContext);
+                _sessionCache.InvalidateUser(user.Id);
                 try { await _neonAuth.SignOutAsync(HttpContext, ct); } catch { /* ignore */ }
                 return JsonError(
                     "This account has been deactivated by an administrator.",
                     StatusCodes.Status403Forbidden);
             }
 
+            _sessionCache.InvalidateRequest(HttpContext);
             return new JsonResult(new
             {
                 message = "Signed in successfully.",
@@ -262,6 +267,7 @@ public sealed class AuthApiController : ControllerBase
     {
         try
         {
+            _sessionCache.InvalidateRequest(HttpContext);
             var result = await _neonAuth.SignOutAsync(HttpContext, ct);
             if (!result.IsSuccess)
             {
@@ -424,6 +430,11 @@ public sealed class AuthApiController : ControllerBase
     [Route("{**path}")]
     public async Task Proxy(string path, CancellationToken ct)
     {
+        if (!HttpMethods.IsGet(Request.Method))
+        {
+            _sessionCache.InvalidateRequest(HttpContext);
+        }
+
         await _neonAuth.ProxyAsync(HttpContext, path, ct);
     }
 }

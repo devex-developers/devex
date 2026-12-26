@@ -1,0 +1,172 @@
+@using System.Text.Json
+@model devex.Models.AdminUsersViewModel
+@{
+    ViewData["Title"] = "Users";
+    ViewData["Nav"] = "admin-users";
+    Layout = "_AppLayout";
+
+    var jsonOptions = new JsonSerializerOptions
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
+    var bootstrapJson = JsonSerializer.Serialize(new
+    {
+        directory = Model.InitialDirectory,
+        adminUserId = Model.AdminUserId
+    }, jsonOptions);
+
+    var stats = Model.InitialDirectory.Stats;
+}
+
+<link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+
+<section class="dx-adm" id="admin-users-root">
+    <header class="dx-adm-head">
+        <div>
+            <h1 class="dx-h1">Users</h1>
+            <p class="dx-muted">Manage user accounts, platform roles, and active workspace access.</p>
+        </div>
+    </header>
+
+    <div class="dx-adm-kpis" aria-label="Account counts">
+        <div class="dx-adm-kpi">
+            <span class="dx-adm-kpi-lbl">Total</span>
+            <span class="dx-adm-kpi-val dx-num" id="adm-stat-total">@stats.TotalUsers</span>
+            <span class="dx-adm-kpi-sub">Registered accounts</span>
+        </div>
+        <div class="dx-adm-kpi">
+            <span class="dx-adm-kpi-lbl">Learners</span>
+            <span class="dx-adm-kpi-val dx-num" id="adm-stat-learners">@stats.LearnerCount</span>
+            <span class="dx-adm-kpi-sub">Simulation track</span>
+        </div>
+        <div class="dx-adm-kpi">
+            <span class="dx-adm-kpi-lbl">Staff</span>
+            <span class="dx-adm-kpi-val dx-num" id="adm-stat-staff">@(stats.AdminCount + stats.ContentCreatorCount)</span>
+            <span class="dx-adm-kpi-sub">Admins &amp; Creators</span>
+        </div>
+        <div class="dx-adm-kpi">
+            <span class="dx-adm-kpi-lbl">Deactivated</span>
+            <span class="dx-adm-kpi-val dx-num" id="adm-stat-deactivated">@stats.DeactivatedCount</span>
+            <span class="dx-adm-kpi-sub">Restricted access</span>
+        </div>
+    </div>
+
+    <section class="dx-panel" aria-label="User directory">
+        <div class="dx-adm-banner dx-adm-banner--err" id="adm-global-err" role="alert" hidden></div>
+        <div class="dx-adm-banner dx-adm-banner--ok" id="adm-global-ok" role="status" hidden></div>
+
+        <div class="dx-adm-toolbar">
+            <div class="dx-adm-toolbar-left">
+                <div class="dx-adm-search">
+                    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                        <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.7" />
+                        <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                    </svg>
+                    <input type="search" id="adm-search" class="dx-in" placeholder="Search name, email, or username..." aria-label="Search users" autocomplete="off" />
+                </div>
+
+                <div class="dx-adm-pills" role="group" aria-label="Filter by role">
+                    <button type="button" class="dx-adm-pill is-active" data-role-filter="" aria-pressed="true">All</button>
+                    <button type="button" class="dx-adm-pill" data-role-filter="learner" aria-pressed="false">Learners</button>
+                    <button type="button" class="dx-adm-pill" data-role-filter="content_creator" aria-pressed="false">Creators</button>
+                    <button type="button" class="dx-adm-pill" data-role-filter="admin" aria-pressed="false">Admins</button>
+                </div>
+
+                <select id="adm-status-filter" class="dx-in dx-adm-select" aria-label="Filter by status">
+                    <option value="">All statuses</option>
+                    <option value="active">Active</option>
+                    <option value="deactivated">Deactivated</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="dx-adm-table-wrap">
+            <table class="dx-adm-table">
+                <thead>
+                    <tr>
+                        <th>User</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                        <th>Joined</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="adm-users-tbody"></tbody>
+            </table>
+        </div>
+
+        <div class="dx-adm-pager" id="adm-pager" hidden>
+            <span id="adm-pager-info"></span>
+            <div class="dx-adm-row-actions">
+                <button type="button" class="dx-adm-btn-sm" id="adm-prev-page">Previous</button>
+                <button type="button" class="dx-adm-btn-sm" id="adm-next-page">Next</button>
+            </div>
+        </div>
+    </section>
+</section>
+
+<!-- Streamlined Manage Account Dialog -->
+<dialog id="adm-user-dialog" class="dx-adm-dialog" aria-labelledby="adm-dlg-title">
+    <header class="dx-adm-dialog-head">
+        <h2 id="adm-dlg-title">Manage Account</h2>
+        <button type="button" class="dx-adm-dialog-close" id="adm-dlg-close" aria-label="Close">×</button>
+    </header>
+    <form id="adm-edit-account-form" novalidate>
+        <div class="dx-adm-dialog-body">
+            <div class="dx-adm-banner dx-adm-banner--err" id="adm-dlg-err" role="alert" hidden></div>
+            <div class="dx-adm-banner dx-adm-banner--ok" id="adm-dlg-ok" role="status" hidden></div>
+
+            <div class="dx-adm-user-summary" id="adm-dlg-summary"></div>
+
+            <div class="dx-cm-grid2">
+                <div>
+                    <label class="dx-lbl" for="adm-edit-name">Display name</label>
+                    <input type="text" id="adm-edit-name" class="dx-in" maxlength="80" required />
+                </div>
+                <div>
+                    <label class="dx-lbl" for="adm-role-select">Role</label>
+                    <select id="adm-role-select" class="dx-in">
+                        <option value="learner">Learner</option>
+                        <option value="content_creator">Content Creator</option>
+                        <option value="admin">Admin</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="dx-cm-grid2">
+                <div>
+                    <label class="dx-lbl" for="adm-edit-level">Experience level</label>
+                    <select id="adm-edit-level" class="dx-in">
+                        <option value="student">Student</option>
+                        <option value="fresh_graduate">Fresh graduate</option>
+                        <option value="career_shifter">Career shifter</option>
+                        <option value="junior_developer">Junior developer</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="dx-lbl" for="adm-edit-school">School or organization</label>
+                    <input type="text" id="adm-edit-school" class="dx-in" maxlength="120" />
+                </div>
+            </div>
+
+            <p class="dx-hint" id="adm-self-note" style="margin:0" hidden>
+                Role and status changes are disabled on your own admin account.
+            </p>
+        </div>
+
+        <footer class="dx-adm-dialog-foot">
+            <button type="button" class="dx-adm-btn-sm dx-adm-btn-sm--danger" id="adm-toggle-status-btn">Deactivate</button>
+            <div class="dx-adm-row-actions">
+                <button type="button" class="dx-adm-btn-sm" id="adm-dlg-done">Cancel</button>
+                <button type="submit" class="dx-adm-btn-sm dx-adm-btn-sm--primary" id="adm-save-btn">Save changes</button>
+            </div>
+        </footer>
+    </form>
+</dialog>
+
+<script type="application/json" id="admin-users-bootstrap">@Html.Raw(bootstrapJson)</script>
+
+@section Scripts {
+    <script src="~/js/admin-users.js" asp-append-version="true"></script>
+}

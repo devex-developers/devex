@@ -7,4 +7,6 @@ namespace devex.Data.Entities;
 public sealed class NeonAuthUser
 {
     public Guid Id { get; set; }
+    public string? Email { get; set; }
+    public string? Name { get; set; }
 }

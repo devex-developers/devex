@@ -5,13 +5,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace devex.Services;
 
-public sealed class DeveloperProfileService
+public sealed class DeveloperProfileService : IDeveloperProfileService
 {
     private readonly AppDbContext _db;
+    private readonly AuthSessionCache? _sessionCache;
 
-    public DeveloperProfileService(AppDbContext db)
+    public DeveloperProfileService(AppDbContext db, AuthSessionCache? sessionCache = null)
     {
         _db = db;
+        _sessionCache = sessionCache;
     }
 
     public async Task<bool> IsUsernameAvailableAsync(
@@ -137,6 +139,7 @@ public sealed class DeveloperProfileService
         entity.UpdatedAt = DateTimeOffset.UtcNow;
 
         await _db.SaveChangesAsync(ct);
+        _sessionCache?.InvalidateUser(userId);
         return MapToDto(entity);
     }
 
@@ -159,6 +162,7 @@ public sealed class DeveloperProfileService
             .Where(u => u.Id == guid)
             .ExecuteDeleteAsync(ct);
 
+        _sessionCache?.InvalidateUser(userId);
         return deletedProfiles > 0 || deletedAuthUsers > 0;
     }
 
