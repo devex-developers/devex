@@ -1,4 +1,4 @@
-﻿@using devex.Filters
+@using devex.Filters
 @{
     ViewData["Title"] = "Practice the job before you have the job";
     Layout = "_PublicLayout";
@@ -41,15 +41,14 @@
 
 <section class="hm-hero">
     <div class="hm-hero-text">
-        <span class="dx-chip">Simulated work experience for C# and .NET</span>
         <h1>Practice the job before you have the job.</h1>
-        <p>Join a simulated dev squad, work real tickets in your browser, and get feedback from automated tests and team personas.</p>
+        <p>Join a simulated dev squad, work real tickets in your browser, and get feedback on your work.</p>
         <div class="hm-cta">
             @if (isSignedIn)
             {
                 <span>
                     <a class="hm-btn" href="@primaryHref">@primaryLabel</a>
-                    <a class="hm-btn hm-btn--ghost" href="@secondaryHref">@secondaryLabel</a>
+                    <a class="hm-btn hm-btn--accent" href="@secondaryHref">@secondaryLabel</a>
                 </span>
             }
             else
@@ -63,32 +62,40 @@
         <p class="hm-fine">Free to start. Not a job placement or internship.</p>
     </div>
     <div class="hm-hero-art" aria-hidden="true">
-        <div class="hm-float" style="left:40px;top:60px;width:340px">
+        <div class="hm-float hm-float--a">
             <div class="dx-mono hm-cap">Task 3 · Fix the cart total</div>
             <div class="dx-mono hm-tests"><div><b class="dx-pass">PASS</b> Total_EmptyCart_ReturnsZero</div><div><b class="dx-fail">FAIL</b> Total_WithQuantity_ReturnsSum</div></div>
         </div>
-        <div class="hm-float" style="left:170px;top:250px;width:360px">
+        <div class="hm-float hm-float--b">
             <div class="hm-cap">Your assignment · Core HR Systems Squad</div>
             <div class="hm-ft">Daily Payroll &amp; Overtime Engine</div>
             <span class="hm-lvl hm-lvl--beginner">Beginner</span> <span class="dx-chip">+100 XP</span> <span class="dx-chip">45 min</span>
+        </div>
+        <div class="hm-float hm-float--c">
+            <div class="hm-cap">Up next · KahaLogistics</div>
+            <div class="hm-ft">Legacy Order Parser &amp; Inventory Reconciler</div>
+            <span class="hm-lvl hm-lvl--intermediate">Intermediate</span> <span class="dx-chip">+250 XP</span> <span class="dx-chip">60 min</span>
+        </div>
+        <div class="hm-float hm-float--d">
+            <div class="hm-cap">In review · SariCart</div>
+            <div class="hm-ft">Broken Checkout &amp; Promo-Code Controller</div>
+            <span class="hm-lvl hm-lvl--intermediate">Intermediate</span> <span class="dx-chip">+250 XP</span> <span class="dx-chip">60 min</span>
         </div>
     </div>
 </section>
 
 <section class="hm-sec" id="why">
-    <p class="hm-eyebrow">Why DevEx</p>
-    <h2 class="hm-h2">Everything a junior dev team does, without the risk.</h2>
+    <h2 class="hm-h2">Why DevEx?</h2>
     <div class="hm-grid4">
         @foreach (var p in pillars)
         {
-            <article class="hm-pillar hm-tone-@p.Tone"><b>@p.N</b><h3>@p.T</h3><p>@p.D</p></article>
+            <article class="hm-pillar hm-tone-@p.Tone"><h3>@p.T</h3><p>@p.D</p></article>
         }
     </div>
 </section>
 
 <section class="hm-sec" id="how">
-    <p class="hm-eyebrow">How it works</p>
-    <h2 class="hm-h2">From sign-up to your first pull request.</h2>
+    <h2 class="hm-h2">How does it work?</h2>
     <ol class="hm-grid4 hm-steps">
         @for (var i = 0; i < steps.Length; i++)
         {
@@ -98,17 +105,24 @@
 </section>
 
 <section class="hm-sec" id="simulations">
-    <p class="hm-eyebrow">Simulations</p>
-    <h2 class="hm-h2">Start with a built-in scenario.</h2>
+    <h2 class="hm-h2">Start with a scenario.</h2>
     <div class="hm-grid2">
         @foreach (var s in scenarios)
         {
             <article class="hm-scn">
-                <span class="hm-lvl hm-lvl--@s.Level.ToLowerInvariant()">@s.Level</span>
-                <h3>@s.Title</h3>
-                <p class="dx-muted">@s.Company</p>
-                <div>@foreach (var k in s.Skills) { <span class="dx-chip">@k</span> }</div>
-                <p class="hm-meta"><b>@s.Xp XP</b><span>@s.Min min</span></p>
+                <div class="hm-scn-top">
+                    <div class="hm-scn-head">
+                        <h3>@s.Title</h3>
+                        <p class="dx-muted">@s.Company</p>
+                    </div>
+                    <div class="hm-scn-side">
+                        <span class="hm-lvl hm-lvl--@s.Level.ToLowerInvariant()">@s.Level</span>
+                        <span class="hm-scn-min dx-mono">@s.Min min</span>
+                    </div>
+                </div>
+                <div class="hm-scn-foot">
+                    <div class="hm-scn-skills">@foreach (var k in s.Skills) { <span class="dx-chip">@k</span> }</div>
+                </div>
             </article>
         }
     </div>

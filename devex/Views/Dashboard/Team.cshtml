@@ -61,7 +61,7 @@
                 Accept a simulation quest to join a simulated engineering squad. You'll receive sprint kickoffs from your Project Manager, technical guidance from your Senior .NET Lead, automated QA feedback as you run tests, and a live feed to post standup status reports.
             </p>
             <a class="dx-btn dx-btn--inline" href="/simulations">
-                Browse Simulations →
+                Browse Simulations
             </a>
         </section>
     }
@@ -75,41 +75,36 @@
                 <div class="dx-quest-hero-main">
                     <div class="dx-team-header-meta">
                         <span class="dx-id dx-dash-feed-ticket" id="dash-active-ticket">@selectedChannel.TicketId</span>
+                        <span class="dx-team-meta-sep" aria-hidden="true">·</span>
                         <span class="dx-team-header-squad" id="dash-active-squad">@selectedChannel.SquadName</span>
-                        <span class="dx-num dx-team-unread-summary" id="dash-tab-unread" @(hubOverview.TotalUnreadCount > 0 ? "" : "hidden")>@hubOverview.TotalUnreadCount unread</span>
                     </div>
                     <h1 class="dx-h1" id="dash-active-company">@selectedChannel.CompanyName</h1>
                     <p class="dx-quest-sub">
                         Stay aligned with your team through sprint updates.
                     </p>
+                    <div class="dx-hero-actions dx-team-header-actions">
+                        <a class="dx-dash-btn-primary" id="dash-feed-ws-link" href="/simulations/@Uri.EscapeDataString(selectedChannel.ScenarioCode)/workspace">
+                            Open Workspace
+                        </a>
+                        <button
+                            type="button"
+                            class="dx-dash-btn-sub dx-dash-mark-read"
+                            id="dash-mark-read-btn"
+                            @(selectedChannel.UnreadCount > 0 ? "" : "hidden")>
+                            Mark all read
+                        </button>
+                    </div>
                 </div>
 
-                <div class="dx-team-header-actions">
-                <button
-                    type="button"
-                    class="dx-dash-btn-sub dx-dash-mark-read"
-                    id="dash-mark-read-btn"
-                    @(selectedChannel.UnreadCount > 0 ? "" : "hidden")>
-                    Mark all read
-                </button>
-                <button
-                    type="button"
-                    class="dx-dash-btn-sub dx-team-info-toggle"
-                    id="dash-info-toggle"
-                    aria-expanded="true"
-                    aria-controls="dash-team-info-rail"
-                    title="Toggle squad details">
-                    <svg width="14" height="14" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                        <circle cx="8" cy="6.5" r="2.6" stroke="currentColor" stroke-width="1.6" />
-                        <path d="M3 15.8c.5-2.3 2.3-3.8 5-3.8s4.5 1.5 5 3.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-                        <circle cx="14.5" cy="7.5" r="1.9" stroke="currentColor" stroke-width="1.5" />
-                        <path d="M14.5 11.8c1.6 0 2.9.9 3.4 2.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-                    </svg>
-                    <span>Squad</span>
-                </button>
-                <a class="dx-dash-btn-primary" id="dash-feed-ws-link" href="/simulations/@Uri.EscapeDataString(selectedChannel.ScenarioCode)/workspace">
-                    Open Workspace →
-                </a>
+                <div class="dx-dash-metrics" aria-label="Team communication summary">
+                    <div class="dx-dash-metric">
+                        <span class="dx-dash-metric-lbl">Unread Messages</span>
+                        <span class="dx-dash-metric-val dx-num" id="dash-tab-unread">@hubOverview.TotalUnreadCount</span>
+                    </div>
+                    <div class="dx-dash-metric">
+                        <span class="dx-dash-metric-lbl">Squad Members</span>
+                        <span class="dx-dash-metric-val dx-num" id="dash-hero-squad-count">@(selectedChannel.Roster.Count + 1)</span>
+                    </div>
                 </div>
             </div>
         </header>
@@ -120,8 +115,8 @@
             <aside class="dx-team-card dx-team-channels-card" aria-label="Squad channels">
                 <div class="dx-team-card-head">
                     <div class="dx-dash-rail-head" style="padding:0">
-                        <h2 class="dx-dash-rail-lbl">Squad</h2>
-                        <span class="dx-num dx-dash-pill-count">@(selectedChannel.Roster.Count + 1)</span>
+                        <h2 class="dx-dash-rail-lbl">Communication</h2>
+                        <span class="dx-num dx-dash-pill-count" id="dash-comm-count">@(selectedChannel.Roster.Count + 1)</span>
                     </div>
                 </div>
 
@@ -226,6 +221,12 @@
                         }
                     </div>
 
+                    <div class="dx-quick-chips" id="dash-quick-chips" role="group" aria-label="Quick updates" hidden="@(selectedChannel.EnrollmentStatus == "completed" || !Model.CanPostReports)">
+                        <button type="button" class="dx-quick-chip" data-quick-badge="on_track" data-quick-text="Working on the current ticket now.">Working on this ticket</button>
+                        <button type="button" class="dx-quick-chip" data-quick-badge="blocked" data-quick-text="Stuck on a requirement or edge case. Could I get a quick hint?">Need a quick hint</button>
+                        <button type="button" class="dx-quick-chip" data-quick-badge="ready_for_review" data-quick-text="Finished my changes and ready for review.">Ready for review</button>
+                    </div>
+
                     <form id="dash-report-form" class="dx-dash-composer-card" novalidate hidden="@(selectedChannel.EnrollmentStatus == "completed" || !Model.CanPostReports)">
                         <div class="dx-dash-composer-field">
                             <textarea
@@ -233,29 +234,12 @@
                                 id="dash-report-summary"
                                 name="summary"
                                 maxlength="1000"
-                                rows="2"
+                                rows="1"
                                 placeholder="Share a quick status update with your squad..."
                                 required></textarea>
                             <p class="dx-field-error" data-error-for="summary"></p>
                         </div>
 
-                        <div class="dx-dash-blockers-wrap" id="dash-blockers-wrap" hidden>
-                            <label class="dx-dash-blockers-lbl" for="dash-report-blockers">Blockers or questions for Tech Lead</label>
-                            <textarea
-                                class="dx-dash-composer-input dx-dash-composer-input--sm"
-                                id="dash-report-blockers"
-                                name="blockers"
-                                maxlength="600"
-                                rows="2"
-                                placeholder="Describe the failing test, exception, or design question..."></textarea>
-                            <p class="dx-field-error" data-error-for="blockers"></p>
-                        </div>
-
-                        <div class="dx-quick-chips" role="group" aria-label="Quick updates">
-                            <button type="button" class="dx-quick-chip" data-quick-badge="on_track" data-quick-text="Working on the current ticket now.">Working on this ticket</button>
-                            <button type="button" class="dx-quick-chip" data-quick-badge="blocked" data-quick-text="Stuck on a requirement or edge case. Could I get a quick hint?">Need a quick hint</button>
-                            <button type="button" class="dx-quick-chip" data-quick-badge="ready_for_review" data-quick-text="Finished my changes and ready for review.">Ready for review</button>
-                        </div>
                         <p class="dx-field-error" data-error-for="statusBadge"></p>
                         <p class="dx-form-error" role="alert" data-form-error></p>
                         <p class="dx-form-ok" role="status" data-form-ok></p>
@@ -276,9 +260,6 @@
                                         <span class="dx-dash-status-chip dx-dash-status-chip--ready_for_review"><i aria-hidden="true"></i>Ready for Review</span>
                                     </label>
                                 </div>
-                                <button type="button" class="dx-dash-blocker-toggle" id="dash-toggle-blockers">
-                                    + Blockers
-                                </button>
                             </div>
                             <div class="dx-dash-composer-submit">
                                 <span class="dx-dash-char-count" id="dash-summary-count">0 / 1000</span>
@@ -293,11 +274,6 @@
 
             <!-- Card 3: Squad Inspector -->
             <aside class="dx-team-card dx-team-info-card" id="dash-team-info-rail" aria-label="Squad details and roster">
-                <section class="dx-team-info-block" id="dash-active-goal-block" @(string.IsNullOrWhiteSpace(selectedChannel.SprintGoal) ? "hidden" : "")>
-                    <h2 class="dx-dash-rail-lbl">Sprint Goal</h2>
-                    <p class="dx-team-goal-text" id="dash-active-goal">@selectedChannel.SprintGoal</p>
-                </section>
-
                 <section class="dx-team-info-block">
                     <div class="dx-dash-rail-head" style="padding:0">
                         <h2 class="dx-dash-rail-lbl">Squad Roster</h2>

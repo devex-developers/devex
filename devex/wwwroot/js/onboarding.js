@@ -16,13 +16,12 @@
       legacyKey: 'dx.tour.workspace.v1',
       present: () => document.getElementById('workspace-root'),
       steps: [
-        { stage: 'Requirement analysis', sel: '#ws-left-pane', title: 'Spec and active ticket', body: 'Read the overview, requirements, and constraints in Spec. Click any requirement card to set your active ticket so saving code moves it to In Progress. Use Tests and History to verify your work.', place: 'right' },
+        { stage: 'Requirement analysis', sel: '#ws-left-pane', title: 'Spec, tests, and history', body: 'Read the overview, requirements, and constraints in Spec. Use Tests and History to check test results and past submissions.', place: 'right' },
         { stage: 'Task execution', sel: '#ws-editor-stage', title: 'Editor', body: 'Edit the starter files here. Locked files are read-only, and your drafts save automatically.', place: 'left' },
         { stage: 'Task execution', sel: '#ws-run-btn', title: 'Run', body: 'Compile and run the sample harness. Shortcut: Ctrl/Cmd + Enter.', place: 'bottom' },
         { stage: 'Debugging', sel: '#ws-test-btn', title: 'Test', body: 'Run the unit tests. Failed tests show what was expected and what you got. Shortcut: Ctrl/Cmd + Shift + Enter.', place: 'bottom' },
         { stage: 'Debugging', sel: '#ws-console-panel', title: 'Console', body: 'Compiler errors and test output show up here. Start with the first error.', place: 'top' },
         { stage: 'Review', sel: '#ws-pr-top-btn', title: 'Pull request', body: 'Open a pull request for automated code review. Reviews update your tickets automatically, and merging an approved PR moves your sprint tasks to Done.', place: 'bottom' },
-        { stage: 'Progress monitoring', sel: '#ws-board-toggle', title: 'Task board', body: 'Open your Kanban task board slideover to inspect acceptance criteria, check teammate tickets, and track task history without leaving the editor.', place: 'bottom' },
         { stage: 'Progress monitoring', sel: '#ws-team-toggle', title: 'Team', body: 'Check sprint updates from your squad or send a quick status update. Flagging a blocker asks your Tech Lead for a hint.', place: 'bottom' }
       ]
     },
@@ -34,7 +33,7 @@
         { stage: 'Workflow', sel: '#kanban-board', title: 'Track task progress', body: 'Drag your tickets between To Do, In Progress, and In Review once you have saved work in the Workspace. Tickets move to Done automatically when tests pass and your PR is merged.', place: 'top' },
         { stage: 'Progress', sel: '.dx-board-hud', title: 'Track completion', body: 'Your completion bar tracks your learner tickets and updates live as you progress toward merging your PR.', place: 'left' },
         { stage: 'Multiple projects', sel: '#dx-side-switch-btn', title: 'Switch simulations', body: 'Enrolled in more than one simulation? Click Scenarios in the sidebar to jump between your ongoing and completed simulations.', place: 'right' },
-        { stage: 'Next step', sel: '#board-open-workspace', alt: '.dx-board-toolbar', title: 'Code in the workspace', body: 'Open the Workspace to write and test your C# code. You can also open this Kanban board as a slideover right inside the editor.', place: 'bottom' }
+        { stage: 'Next step', sel: '#board-open-workspace', alt: '.dx-board-toolbar', title: 'Code in the workspace', body: 'Open the Workspace to write and test your C# code, then return to this board to track your tickets.', place: 'bottom' }
       ]
     }
   };
@@ -93,7 +92,7 @@
   function hasBlockingOverlay() {
     return Boolean(
       document.querySelector('dialog[open]') ||
-      document.querySelector('.dx-ws-team-drawer.is-open, .dx-ws-pr-drawer.is-open, .dx-ws-board-drawer.is-open, .dx-task-drawer.is-open') ||
+      document.querySelector('.dx-ws-team-drawer.is-open, .dx-ws-pr-drawer.is-open, .dx-task-drawer.is-open') ||
       document.querySelector('#dx-side-switch-menu:not([hidden])') ||
       document.querySelector('.gd-tips.is-open')
     );

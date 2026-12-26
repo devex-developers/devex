@@ -109,14 +109,7 @@
     </section>
 
     <div class="dx-col">
-        @if (p.Role == "learner")
-        {
-            <section class="dx-panel" data-progress>
-                <h2 class="dx-h2">Learning progress</h2>
-                <div data-progress-body><p class="dx-muted">Loading your progress…</p></div>
-            </section>
-        }
-        else
+        @if (p.Role != "learner")
         {
             <section class="dx-panel">
                 <h2 class="dx-h2">Role workspace</h2>
@@ -159,8 +152,4 @@
 
 @section Scripts {
     <script src="~/js/profile.js" asp-append-version="true"></script>
-    @if (p.Role == "learner")
-    {
-        <script src="~/js/profile-progress.js" asp-append-version="true"></script>
-    }
 }

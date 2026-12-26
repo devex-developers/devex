@@ -6,16 +6,6 @@
         : "Completion Certificate";
     ViewData["Nav"] = "skills";
     Layout = "_AppLayout";
-
-    static string FormatDuration(int totalSeconds)
-    {
-        if (totalSeconds < 60) return "< 1m";
-        var totalMinutes = totalSeconds / 60;
-        if (totalMinutes < 60) return $"{totalMinutes}m";
-        var hours = totalMinutes / 60;
-        var mins = totalMinutes % 60;
-        return mins > 0 ? $"{hours}h {mins}m" : $"{hours}h";
-    }
 }
 
 <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
@@ -24,11 +14,10 @@
 <section class="dx-cert-page" id="certificate-root">
     <nav class="dx-cert-topbar" aria-label="Certificate navigation">
         <div class="dx-cert-topbar-left">
-            <a class="dx-dash-btn-sub" href="/dashboard/skills">Back to Skills</a>
-            <a class="dx-dash-btn-sub" href="/dashboard">Dashboard</a>
+            <a class="dx-dash-btn-sub" href="/dashboard/skills">Back</a>
             @if (Model.Status == CompletedResultLookupStatus.Found && Model.Certificate is not null)
             {
-                <a class="dx-dash-btn-sub" href="/dashboard/results/@Uri.EscapeDataString(Model.Certificate.ScenarioCode)">View Full Results</a>
+                <a class="dx-dash-btn-sub" href="/dashboard/results/@Uri.EscapeDataString(Model.Certificate.ScenarioCode)">Results</a>
             }
         </div>
         @if (Model.Status == CompletedResultLookupStatus.Found && Model.Certificate is not null)
@@ -177,62 +166,6 @@
             </div>
         </article>
 
-        <!-- Compact Completion Summary Details (FR-35) -->
-        <section class="dx-cert-summary-grid" aria-label="Completion performance summary">
-            <div class="dx-cert-summary-card">
-                <div class="dx-cert-summary-head">
-                    <h3>Skill Performance Breakdown</h3>
-                    <span class="dx-num dx-cert-summary-meta">Duration: @FormatDuration(cert.ElapsedSeconds)</span>
-                </div>
-                <div class="dx-cert-skills">
-                    @foreach (var sk in cert.SkillBreakdown)
-                    {
-                        <div class="dx-cert-skill-row">
-                            <div class="dx-cert-skill-top">
-                                <strong>@sk.Label</strong>
-                                <div class="dx-cert-skill-meta">
-                                    <span class="dx-cert-prof">@sk.Proficiency</span>
-                                    <span class="dx-num dx-cert-skill-num">@sk.Score/100</span>
-                                </div>
-                            </div>
-                            <div class="dx-cert-skill-bar" aria-hidden="true">
-                                <i style="width: @(sk.Score)%"></i>
-                            </div>
-                        </div>
-                    }
-                </div>
-            </div>
-
-            <div class="dx-cert-summary-card">
-                <div class="dx-cert-summary-head">
-                    <h3>Delivered Requirements</h3>
-                    <span class="dx-id dx-cert-summary-meta">@cert.TicketId</span>
-                </div>
-                @if (cert.DeliveredRequirements.Count > 0)
-                {
-                    <ul class="dx-cert-req-list">
-                        @foreach (var req in cert.DeliveredRequirements)
-                        {
-                            <li>@req</li>
-                        }
-                    </ul>
-                }
-                else
-                {
-                    <p class="dx-muted">All scenario project requirements verified and merged.</p>
-                }
-
-                @if (cert.RequiredSkills.Count > 0)
-                {
-                    <div class="dx-cert-tags">
-                        @foreach (var tag in cert.RequiredSkills)
-                        {
-                            <span class="dx-cert-tag">@tag</span>
-                        }
-                    </div>
-                }
-            </div>
-        </section>
     }
 </section>
 

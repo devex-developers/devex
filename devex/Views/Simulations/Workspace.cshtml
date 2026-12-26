@@ -59,8 +59,6 @@
             </a>
 
             <h1 class="dx-ws-title" title="@Model.Scenario.Title">@Model.Scenario.Title</h1>
-            <span class="dx-id dx-ws-ticket">@Model.Scenario.TeamContext.TicketId</span>
-            <span class="dx-ws-diff dx-ws-diff--@Model.Scenario.DifficultyLevel">@diffLabel</span>
         </div>
 
         <div class="dx-ws-top-center" role="group" aria-label="Code execution and submission">
@@ -103,18 +101,11 @@
         <div class="dx-ws-top-right">
             @if (!Model.IsPreviewMode)
             {
-                @if (Model.TaskProgress is not null)
-                {
-                    <button type="button" class="dx-ws-squad-link" id="ws-board-toggle" aria-expanded="false" aria-controls="ws-board-drawer" title="Open Kanban Task Board">
-                        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                            <rect x="2" y="2.5" width="3.2" height="11" rx="0.8" stroke="currentColor" stroke-width="1.3" />
-                            <rect x="6.4" y="2.5" width="3.2" height="7.5" rx="0.8" stroke="currentColor" stroke-width="1.3" />
-                            <rect x="10.8" y="2.5" width="3.2" height="9.2" rx="0.8" stroke="currentColor" stroke-width="1.3" />
-                        </svg>
-                        <span>Board</span>
-                        <span class="dx-num dx-ws-board-count" id="ws-board-count">@Model.TaskProgress.DoneCount/@Model.TaskProgress.TotalTasks</span>
-                    </button>
-                }
+                var isMerged = string.Equals(Model.PullRequestStatus, "merged", StringComparison.OrdinalIgnoreCase);
+                var topStatusTitle = isMerged ? "Simulation completed" : "Simulation active";
+                var topStatusDot = isMerged ? "dx-enr-dot--completed" : "dx-enr-dot--active";
+                var topStatusText = isMerged ? "Completed" : "Active";
+                <span class="dx-ws-top-active" id="ws-top-status" title="@topStatusTitle"><span class="dx-enr-dot @topStatusDot" id="ws-top-status-dot" aria-hidden="true"></span><span id="ws-top-active-lbl">@topStatusText</span></span>
 
                 <button type="button" class="dx-ws-squad-link" id="ws-team-toggle" aria-expanded="false" aria-controls="ws-team-drawer" title="Open Team Chat &amp; Status Reports">
                     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
@@ -319,11 +310,6 @@
                     </div>
 
                     <div class="dx-ws-history-empty" id="ws-history-empty">
-                        <div class="dx-ws-history-empty-ico" aria-hidden="true">
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-                                <path d="M12 8v4l2.5 2.5M3.05 11a9 9 0 1 1 .5 4m-.5 5v-5h5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
-                            </svg>
-                        </div>
                         <h3 class="dx-ws-history-empty-title">No pushes yet</h3>
                         <p class="dx-ws-history-empty-desc">
                             Open a Pull Request to start logging your work here.
@@ -547,12 +533,11 @@
     <aside class="dx-ws-team-drawer" id="ws-team-drawer" aria-label="Squad team chat and status reports" aria-hidden="true">
         <header class="dx-ws-team-head">
             <div class="dx-ws-team-head-info">
-                <h2 class="dx-ws-team-title" id="ws-team-title">@Model.Scenario.TeamContext.SquadName</h2>
-                <span class="dx-ws-team-sub" id="ws-team-sub">@Model.Scenario.CompanyContext.Name · @Model.Scenario.TeamContext.TicketId</span>
+                <h2 class="dx-ws-team-title" id="ws-team-title">@Model.Scenario.CompanyContext.Name</h2>
             </div>
             <div class="dx-ws-team-head-actions">
                 <button type="button" class="dx-ws-team-action" id="ws-team-mark-read" hidden>Mark all as read</button>
-                <a class="dx-ws-team-action dx-ws-team-hub-link" href="/dashboard/team?scenario=@Uri.EscapeDataString(Model.Scenario.Code)" title="Open full Team Hub">Hub ↗</a>
+                <a class="dx-ws-team-action dx-ws-team-hub-link" href="/dashboard/team?scenario=@Uri.EscapeDataString(Model.Scenario.Code)" title="Open full Team Hub">Team</a>
                 <button type="button" class="dx-ws-team-close" id="ws-team-close" aria-label="Close Team drawer">×</button>
             </div>
         </header>
@@ -573,13 +558,13 @@
                     class="dx-ws-team-input"
                     rows="2"
                     maxlength="1000"
-                    placeholder="Share a quick standup update with your squad..."></textarea>
+                    placeholder="Share a standup update"></textarea>
                 <input
                     type="text"
                     id="ws-team-blockers"
                     class="dx-ws-team-blockers"
                     maxlength="600"
-                    placeholder="Optional blocker or question for your Tech Lead..."
+                    placeholder="Optional blocker or question"
                     hidden />
                 <div class="dx-ws-team-error" id="ws-team-error" role="alert" hidden></div>
                 <div class="dx-ws-team-foot">
@@ -685,186 +670,6 @@
                 </div>
                 <div id="ws-pr-diff-view" hidden></div>
             </div>
-        </div>
-    </aside>
-
-    <div class="dx-ws-board-backdrop" id="ws-board-backdrop" hidden></div>
-    <aside class="dx-ws-board-drawer" id="ws-board-drawer" aria-label="Kanban Task Board" aria-hidden="true">
-        <header class="dx-ws-board-head">
-            <div class="dx-ws-board-head-info">
-                <div class="dx-ws-board-head-row">
-                    <h2 class="dx-ws-board-title">Task Board</h2>
-                    <span class="dx-id dx-ws-board-ticket">@Model.Scenario.TeamContext.TicketId</span>
-                </div>
-                <span class="dx-ws-board-sub" id="ws-board-sub" role="status" aria-live="polite">
-                    @(Model.TaskProgress is not null
-                        ? $"{Model.TaskProgress.DoneCount} of {Model.TaskProgress.TotalTasks} tasks done · {Model.TaskProgress.CompletionPercent}%"
-                        : "Track assigned requirements")
-                </span>
-            </div>
-            <div class="dx-ws-board-head-actions">
-                <a class="dx-ws-board-action" href="/simulations/@Uri.EscapeDataString(Model.Scenario.Code)/board" title="Open full-page Kanban Task Board">Full Board ↗</a>
-                <button type="button" class="dx-ws-board-close" id="ws-board-close" aria-label="Close Task Board drawer">×</button>
-            </div>
-        </header>
-
-        <div class="dx-ws-board-progress" aria-hidden="true">
-            <div class="dx-ws-board-progress-fill" id="ws-board-progress-fill" style="width: @(Model.TaskProgress?.CompletionPercent ?? 0)%"></div>
-        </div>
-
-        <div class="dx-ws-board-body" id="ws-board-body">
-            <div class="dx-ws-board-error" id="ws-board-error" role="alert" hidden></div>
-
-            <div class="dx-ws-board-loading" id="ws-board-loading" hidden aria-live="polite">
-                <div class="dx-ws-board-skel dx-ws-board-skel--bar"></div>
-                <div class="dx-ws-board-skel dx-ws-board-skel--group"></div>
-                <div class="dx-ws-board-skel dx-ws-board-skel--group"></div>
-                <div class="dx-ws-board-skel dx-ws-board-skel--group"></div>
-            </div>
-
-            <div class="dx-ws-board-grid-view" id="ws-board-grid-view">
-                <div class="dx-ws-board-toolbar">
-                    <div class="dx-ws-board-search-wrap">
-                        <svg class="dx-ws-board-search-ico" width="13" height="13" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                            <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.75" />
-                            <path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
-                        </svg>
-                        <input
-                            type="search"
-                            id="ws-board-search"
-                            class="dx-ws-board-search"
-                            placeholder="Filter tasks..."
-                            aria-label="Filter tasks on board"
-                            autocomplete="off" />
-                    </div>
-                    <div class="dx-ws-board-filter-seg" role="group" aria-label="Filter tasks by state">
-                        <button type="button" class="dx-ws-board-filter-btn is-active" data-ws-board-filter="all" aria-pressed="true">All</button>
-                        <button type="button" class="dx-ws-board-filter-btn" data-ws-board-filter="open" aria-pressed="false">Open</button>
-                        <button type="button" class="dx-ws-board-filter-btn" data-ws-board-filter="done" aria-pressed="false">Done</button>
-                    </div>
-                </div>
-
-                <div class="dx-ws-board-groups" id="ws-board-kanban" aria-label="Tasks grouped by status"></div>
-            </div>
-
-            <div class="dx-ws-board-detail-view" id="ws-board-detail-view" hidden>
-                <div class="dx-ws-board-detail-bar">
-                    <button type="button" class="dx-ws-board-back" id="ws-board-detail-back">
-                        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                            <path d="M10 3.5L5.5 8L10 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
-                        <span>All Tasks</span>
-                    </button>
-                    <div class="dx-ws-board-detail-crumb">
-                        <span class="dx-id dx-ws-board-detail-key" id="ws-board-detail-key"></span>
-                        <span class="dx-id dx-ws-task-req" id="ws-board-detail-req"></span>
-                    </div>
-                </div>
-
-                <div class="dx-ws-board-detail-content">
-                    <div class="dx-ws-board-detail-head-block">
-                        <h3 class="dx-ws-board-detail-title" id="ws-board-detail-title"></h3>
-                        <span class="dx-ws-task-subpill" id="ws-board-detail-substatus" hidden></span>
-                    </div>
-
-                    <dl class="dx-ws-board-detail-meta" id="ws-board-detail-meta"></dl>
-
-                    <div class="dx-ws-board-detail-sec">
-                        <div class="dx-ws-board-sec-head">
-                            <h4 class="dx-ws-board-detail-label">Status</h4>
-                            <button type="button" class="dx-ws-board-note-toggle" id="ws-board-note-toggle" aria-expanded="false">+ Add note</button>
-                        </div>
-
-                        <div id="ws-board-detail-status-controls">
-                            <div class="dx-ws-board-status-bar" id="ws-board-detail-status-bar" role="radiogroup" aria-label="Task status">
-                                <button type="button" class="dx-ws-board-status-step" role="radio" aria-checked="false" data-ws-detail-status="todo">
-                                    <svg class="dx-ws-status-svg dx-ws-status-svg--todo" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                                        <circle cx="8" cy="8" r="5.75" stroke="currentColor" stroke-width="1.6" />
-                                    </svg>
-                                    <span>To Do</span>
-                                </button>
-                                <button type="button" class="dx-ws-board-status-step" role="radio" aria-checked="false" data-ws-detail-status="in_progress">
-                                    <svg class="dx-ws-status-svg dx-ws-status-svg--in-progress" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                                        <circle cx="8" cy="8" r="5.75" stroke="currentColor" stroke-width="1.6" />
-                                        <path d="M8 2.25A5.75 5.75 0 0 1 8 13.75Z" fill="currentColor" />
-                                    </svg>
-                                    <span>Progress</span>
-                                </button>
-                                <button type="button" class="dx-ws-board-status-step" role="radio" aria-checked="false" data-ws-detail-status="in_review">
-                                    <svg class="dx-ws-status-svg dx-ws-status-svg--in-review" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                                        <circle cx="8" cy="8" r="5.75" stroke="currentColor" stroke-width="1.6" />
-                                        <circle cx="8" cy="8" r="2.6" fill="currentColor" />
-                                    </svg>
-                                    <span>Review</span>
-                                </button>
-                                <button type="button" class="dx-ws-board-status-step" role="radio" aria-checked="false" data-ws-detail-status="done">
-                                    <svg class="dx-ws-status-svg dx-ws-status-svg--done" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                                        <circle cx="8" cy="8" r="6.5" fill="currentColor" />
-                                        <path d="M5.2 8.2L7.1 10.1L11 6" stroke="var(--bd-check-fg)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
-                                    </svg>
-                                    <span>Done</span>
-                                </button>
-                            </div>
-                            <input
-                                type="text"
-                                id="ws-board-detail-note"
-                                class="dx-ws-board-note-input"
-                                maxlength="280"
-                                placeholder="Optional note for your next status change..."
-                                aria-label="Optional status transition note"
-                                hidden />
-                        </div>
-
-                        <div class="dx-ws-board-readonly-status" id="ws-board-detail-readonly-status" hidden></div>
-                    </div>
-
-                    <section class="dx-ws-board-detail-sec">
-                        <h4 class="dx-ws-board-detail-label">Description</h4>
-                        <p class="dx-ws-board-detail-desc" id="ws-board-detail-desc"></p>
-                    </section>
-
-                    <section class="dx-ws-board-detail-sec" id="ws-board-detail-criteria-sec">
-                        <h4 class="dx-ws-board-detail-label">Acceptance Criteria</h4>
-                        <ul class="dx-ws-board-detail-ac" id="ws-board-detail-criteria"></ul>
-                    </section>
-
-                    <section class="dx-ws-board-detail-sec">
-                        <h4 class="dx-ws-board-detail-label">Status History</h4>
-                        <ol class="dx-ws-board-history" id="ws-board-detail-history"></ol>
-                    </section>
-                </div>
-            </div>
-        </div>
-
-        <!-- Floating Status Picker Popover -->
-        <div class="dx-ws-board-popover" id="ws-board-status-popover" role="menu" aria-label="Change task status" hidden>
-            <button type="button" class="dx-ws-board-popover-item" role="menuitem" data-ws-popover-status="todo">
-                <svg class="dx-ws-status-svg dx-ws-status-svg--todo" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <circle cx="8" cy="8" r="5.75" stroke="currentColor" stroke-width="1.6" />
-                </svg>
-                <span>To Do</span>
-            </button>
-            <button type="button" class="dx-ws-board-popover-item" role="menuitem" data-ws-popover-status="in_progress">
-                <svg class="dx-ws-status-svg dx-ws-status-svg--in-progress" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <circle cx="8" cy="8" r="5.75" stroke="currentColor" stroke-width="1.6" />
-                    <path d="M8 2.25A5.75 5.75 0 0 1 8 13.75Z" fill="currentColor" />
-                </svg>
-                <span>In Progress</span>
-            </button>
-            <button type="button" class="dx-ws-board-popover-item" role="menuitem" data-ws-popover-status="in_review">
-                <svg class="dx-ws-status-svg dx-ws-status-svg--in-review" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <circle cx="8" cy="8" r="5.75" stroke="currentColor" stroke-width="1.6" />
-                    <circle cx="8" cy="8" r="2.6" fill="currentColor" />
-                </svg>
-                <span>In Review</span>
-            </button>
-            <button type="button" class="dx-ws-board-popover-item" role="menuitem" data-ws-popover-status="done">
-                <svg class="dx-ws-status-svg dx-ws-status-svg--done" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <circle cx="8" cy="8" r="6.5" fill="currentColor" />
-                    <path d="M5.2 8.2L7.1 10.1L11 6" stroke="var(--bd-check-fg)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
-                </svg>
-                <span>Done</span>
-            </button>
         </div>
     </aside>
 

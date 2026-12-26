@@ -1039,9 +1039,9 @@ public sealed class LearnerProgressService
             OverallProficiency: "Not Evaluated",
             CoreSkills:
             [
-                new SkillMetricDto("debugging", "Debugging", 0, "Not Evaluated", "Submit code attempts to measure build reliability and defect resolution.", 0),
-                new SkillMetricDto("coding", "Coding", 0, "Not Evaluated", "Run and submit unit tests to measure C# implementation accuracy.", 0),
-                new SkillMetricDto("requirements_analysis", "Requirements Analysis", 0, "Not Evaluated", "Complete scenario tasks and acceptance criteria to measure requirement coverage.", 0)
+                new SkillMetricDto("debugging", "Debugging", 0, "Not Evaluated", "Submit code to score builds and bug fixes.", 0),
+                new SkillMetricDto("coding", "Coding", 0, "Not Evaluated", "Run unit tests to score your C# implementation.", 0),
+                new SkillMetricDto("requirements_analysis", "Requirements Analysis", 0, "Not Evaluated", "Complete tasks to score requirement coverage.", 0)
             ],
             TopicSkills: []);
     }
