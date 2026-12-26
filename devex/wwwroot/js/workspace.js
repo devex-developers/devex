@@ -372,23 +372,15 @@
     const label = teamUpdate.latestAuthorName
       ? `${teamUpdate.latestAuthorName} (${teamUpdate.latestAuthorTitle || 'Team'})`
       : (teamUpdate.latestAuthorTitle || 'Team');
-    msgSpan.innerHTML = `<strong></strong> `;
-    msgSpan.firstChild.textContent = `${label}:`;
+    msgSpan.innerHTML = `<strong style="display:block;margin-bottom:2px"></strong>`;
+    msgSpan.firstChild.textContent = label;
     msgSpan.append(teamUpdate.preview || 'Posted a team update');
-    const link = document.createElement('button');
-    link.type = 'button';
-    link.className = 'dx-ws-toast-link';
-    link.style.background = 'none';
-    link.style.border = '0';
-    link.style.padding = '0';
-    link.style.font = 'inherit';
-    link.style.cursor = 'pointer';
-    link.textContent = 'Open Team';
-    link.addEventListener('click', () => {
+    msgSpan.style.cursor = 'pointer';
+    msgSpan.addEventListener('click', () => {
       hideToast();
       setTeamDrawerOpen(true);
     });
-    toastEl.append(msgSpan, link, createToastCloseBtn());
+    toastEl.append(msgSpan, createToastCloseBtn());
     toastEl.className = 'dx-ws-toast is-nudge';
     toastEl.hidden = false;
     clearTimeout(toastTimer);
