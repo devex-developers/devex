@@ -11,7 +11,7 @@
   overflow: hidden;
   background: radial-gradient(ellipse 90% 80% at 92% 10%, rgba(111, 168, 255, 0.35) 0%, rgba(26, 85, 200, 0) 65%),
     linear-gradient(135deg, #07103F 0%, #0F2E9E 55%, #1E5AE0 100%);
-  box-shadow: 0 16px 36px rgba(15, 46, 158, 0.22);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
   border-bottom: 4px solid #07103F;
 }
 
@@ -165,7 +165,7 @@
 .dx-dash-metric-bar {
   flex: 1;
   height: 4px;
-  border-radius: 999px;
+  border-radius: 4px;
   background: rgba(255, 255, 255, 0.16);
   overflow: hidden;
 }
@@ -173,7 +173,7 @@
 .dx-dash-metric-bar i {
   display: block;
   height: 100%;
-  border-radius: 999px;
+  border-radius: 4px;
   background: linear-gradient(90deg, #60A5FA, #34D399);
   transition: width 0.35s ease;
 }
@@ -338,7 +338,7 @@
   background: #FFFFFF;
   border: 1px solid #DDE3EF;
   border-radius: 16px;
-  box-shadow: 0 1px 0 #E1E6F0, 0 4px 14px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
 }
 
 .dx-team-header-main {
@@ -365,7 +365,7 @@
 .dx-team-header-title {
   margin: 0;
   font-size: 21px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--ink);
   line-height: 1.2;
@@ -380,9 +380,9 @@
 
 .dx-team-unread-summary {
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   padding: 2px 9px;
-  border-radius: 999px;
+  border-radius: 4px;
   background: #E6EEFF;
   color: #143F9A;
 }
@@ -583,7 +583,7 @@
   border: 1px solid #DDE3EF;
   border-radius: 20px;
   overflow: hidden;
-  box-shadow: 0 1px 0 #E1E6F0, 0 8px 26px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
   align-items: stretch;
 }
 
@@ -612,7 +612,7 @@
 
 .dx-dash-rail-lbl {
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.07em;
   color: #64748B;
@@ -621,7 +621,7 @@
 
 .dx-dash-section-title {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink);
   margin: 0;
 }
@@ -729,7 +729,7 @@
 }
 
 .dx-dash-channel.is-active .dx-dash-channel-title {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .dx-dash-channel-meta {
@@ -741,13 +741,13 @@
   min-width: 19px;
   height: 19px;
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: 4px;
   background: var(--blue);
   color: #fff;
   font-family: inherit;
   font-variant-numeric: tabular-nums;
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -798,9 +798,9 @@
 
 .dx-dash-you-tag {
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 600;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: 4px;
   background: #E2E8F0;
   color: #334155;
 }
@@ -813,7 +813,7 @@
   display: grid;
   place-items: center;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   flex-shrink: 0;
   background: #F1F5F9;
   color: #334155;
@@ -896,7 +896,7 @@
 .dx-dash-feed-title {
   margin: 0;
   font-size: 16.5px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.015em;
   color: var(--ink);
 }
@@ -965,7 +965,7 @@
   font-variant-numeric: tabular-nums;
   font-size: 10.5px;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: 4px;
   background: var(--blue);
   color: #fff;
 }
@@ -1046,7 +1046,7 @@
 
 .dx-dash-msg-author strong {
   font-size: 13.5px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink);
 }
 
@@ -1058,9 +1058,9 @@
 
 .dx-dash-status-pill {
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   padding: 1.5px 8px;
-  border-radius: 999px;
+  border-radius: 4px;
 }
 
 .dx-dash-status-pill--on_track {
@@ -1082,7 +1082,7 @@
   font-size: 10.5px;
   font-weight: 600;
   padding: 1px 7px;
-  border-radius: 999px;
+  border-radius: 4px;
   background: #E6EEFF;
   color: #143F9A;
   transition: opacity 0.45s ease;
@@ -1117,7 +1117,7 @@
 .dx-dash-blocker-lbl {
   display: block;
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: #9A3412;
@@ -1444,12 +1444,12 @@
   min-width: 20px;
   height: 20px;
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: 4px;
   background: var(--blue);
   color: #FFFFFF;
   font-variant-numeric: tabular-nums;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1546,7 +1546,7 @@
 .dx-ov-empty-title {
   margin: 0;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink);
 }
 
@@ -1586,7 +1586,7 @@
 
 .dx-prog-card:hover {
   border-color: #CBD5E1;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
 }
 
 .dx-prog-card[hidden] {
@@ -1733,7 +1733,7 @@
   margin-top: 4px;
   height: 5px;
   max-width: 320px;
-  border-radius: 999px;
+  border-radius: 4px;
   background: #E8EEF7;
   overflow: hidden;
 }
@@ -1741,7 +1741,7 @@
 .dx-prog-track i {
   display: block;
   height: 100%;
-  border-radius: 999px;
+  border-radius: 4px;
   background: linear-gradient(90deg, #1A55C8, #4F8CF7);
   transition: width 0.35s ease;
 }
@@ -1885,9 +1885,9 @@
   display: inline-flex;
   align-items: center;
   padding: 3px 9px;
-  border-radius: 999px;
+  border-radius: 4px;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .dx-pr-mini--merged {
@@ -1930,7 +1930,7 @@
 
 .dx-res-row:hover {
   border-color: #CBD5E1;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
 }
 
 .dx-res-lead {
@@ -1979,13 +1979,13 @@
 
 .dx-res-score-num {
   font-size: 19px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
 }
 
 .dx-res-score-cap {
   font-size: 9px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.06em;
   opacity: 0.78;
 }
@@ -2120,7 +2120,7 @@
   flex-direction: column;
   flex: 1;
   gap: 16px;
-  box-shadow: 0 4px 14px rgba(24, 0, 173, 0.14);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
 }
 
 .dx-ov-insight-head {
@@ -2214,7 +2214,7 @@
 .dx-ov-skill-track i {
   display: block;
   height: 100%;
-  border-radius: 999px;
+  border-radius: 4px;
   background: #1800AD;
   transition: transform 0.25s ease;
 }
@@ -2423,7 +2423,7 @@
 
 .dx-ov-update-author strong {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink);
   white-space: nowrap;
 }
@@ -2472,9 +2472,9 @@
   display: inline-flex;
   align-items: center;
   padding: 3px 9px;
-  border-radius: 999px;
+  border-radius: 4px;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .dx-dash .dx-st--active {
@@ -2518,7 +2518,7 @@
 /* Skill Performance Summary (DEVEX-90 / FR-34) */
 .dx-skills-overall-score {
   font-size: 12.5px;
-  font-weight: 700;
+  font-weight: 600;
   color: #143F9A;
   background: #EEF3FC;
   border: 1px solid #D7E4FC;
@@ -2542,7 +2542,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  box-shadow: 0 1px 0 #E1E6F0, 0 4px 14px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
   transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
@@ -2569,7 +2569,7 @@
 .dx-skill-card:hover {
   transform: translateY(-2px);
   border-color: #BDD2FA;
-  box-shadow: 0 12px 28px rgba(20, 40, 100, 0.08);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
 }
 
 .dx-skill-card-head {
@@ -2582,15 +2582,15 @@
 .dx-skill-name {
   margin: 0;
   font-size: 14.5px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink);
 }
 
 .dx-skill-tier {
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   padding: 2.5px 9px;
-  border-radius: 999px;
+  border-radius: 4px;
   background: #F1F5F9;
   color: #475569;
 }
@@ -2621,7 +2621,7 @@
 
 .dx-skill-score {
   font-size: 28px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.03em;
   color: var(--ink);
   line-height: 1;
@@ -2675,7 +2675,7 @@
 .dx-skill-bar i {
   display: block;
   height: 100%;
-  border-radius: 999px;
+  border-radius: 4px;
   background: linear-gradient(90deg, #1A55C8, #60A5FA);
   transition: width 0.35s ease;
 }
@@ -2713,7 +2713,7 @@
 
 .dx-topic-skills-label {
   font-size: 11.5px;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--muted);

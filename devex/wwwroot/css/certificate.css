@@ -51,7 +51,7 @@
     border: 1px solid #DDE3EF;
     border-radius: 16px;
     overflow: hidden;
-    box-shadow: 0 1px 0 #E1E6F0, 0 18px 42px rgba(7, 16, 63, 0.1);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
 }
 
 .dx-cert-geo {
@@ -95,7 +95,7 @@
 
 .dx-cert-brand-name {
     font-size: 16px;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.08em;
     color: #07103F;
     line-height: 1.1;
@@ -103,7 +103,7 @@
 
 .dx-cert-brand-sub {
     font-size: 10px;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: 0.09em;
     color: var(--muted);
 }
@@ -132,14 +132,14 @@
 
 .dx-cert-seal-score {
     font-size: 22px;
-    font-weight: 800;
+    font-weight: 600;
     color: #07103F;
     line-height: 1;
 }
 
 .dx-cert-seal-label {
     font-size: 9px;
-    font-weight: 700;
+    font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: var(--blue);
@@ -153,11 +153,11 @@
 .dx-cert-seal-ribbon {
     margin-top: -10px;
     padding: 3px 12px;
-    border-radius: 999px;
+    border-radius: 4px;
     background: linear-gradient(90deg, #B45309 0%, #D97706 100%);
     color: #FFFFFF;
     font-size: 9px;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.12em;
     box-shadow: 0 2px 6px rgba(180, 83, 9, 0.3);
 }
@@ -175,7 +175,7 @@
 .dx-cert-title {
     margin: 0;
     font-size: 46px;
-    font-weight: 800;
+    font-weight: 600;
     letter-spacing: 0.09em;
     color: #07103F;
     line-height: 1.05;
@@ -225,7 +225,7 @@
 
 .dx-cert-desc strong {
     color: #0B1220;
-    font-weight: 700;
+    font-weight: 600;
 }
 
 /* Bottom Date & Signature Row */
@@ -248,7 +248,7 @@
 
 .dx-cert-sig-value {
     font-size: 13.5px;
-    font-weight: 700;
+    font-weight: 600;
     color: #0B1220;
 }
 
@@ -260,7 +260,7 @@
 
 .dx-cert-sig-caption {
     font-size: 10.5px;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: 0.08em;
     color: #334155;
     text-transform: uppercase;
@@ -281,7 +281,7 @@
     display: flex;
     flex-direction: column;
     gap: 14px;
-    box-shadow: 0 1px 0 #E1E6F0, 0 4px 14px rgba(15, 23, 42, 0.04);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
 }
 
 .dx-cert-summary-head {
@@ -296,7 +296,7 @@
 .dx-cert-summary-head h3 {
     margin: 0;
     font-size: 14px;
-    font-weight: 700;
+    font-weight: 600;
     color: var(--ink);
 }
 
@@ -337,13 +337,13 @@
     font-weight: 600;
     color: #143F9A;
     background: var(--blue-soft);
-    border-radius: 999px;
+    border-radius: 4px;
     padding: 2px 8px;
 }
 
 .dx-cert-skill-num {
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 600;
     color: var(--ink);
 }
 
@@ -357,7 +357,7 @@
 .dx-cert-skill-bar i {
     display: block;
     height: 100%;
-    border-radius: 999px;
+    border-radius: 4px;
     background: linear-gradient(90deg, var(--blue) 0%, var(--ok) 100%);
 }
 

@@ -44,9 +44,9 @@
         : "/simulations";
     var primaryCtaLabel = primaryActive is not null
         ? (primaryActive.EnrollmentStatus == "paused"
-            ? $"Resume →"
-            : $"Continue {primaryActive.TicketId} →")
-        : "Browse Simulations →";
+            ? $"Resume"
+            : $"Continue {primaryActive.TicketId}")
+        : "Browse Simulations";
 
     var playerLevel = 1 + (ov.EarnedXp / 500);
     var xpInLevel = ov.EarnedXp % 500;
@@ -162,7 +162,7 @@
                     Start a simulation and complete your first sprint as part of the workforce.
                 </p>
                 <a class="dx-btn dx-btn--inline" href="/simulations">
-                    Browse Simulations →
+                    Browse Simulations
                 </a>
             </section>
         }
@@ -217,7 +217,7 @@
                                         <strong class="dx-num">@(ov.TotalSubmissions > 0 ? $"{ov.PassedSubmissions} / {ov.TotalSubmissions} runs" : "No runs yet")</strong>
                                     </div>
                                 </div>
-                                <a class="dx-ov-insight-link" href="/dashboard/skills">View Skills →</a>
+                                <a class="dx-ov-insight-link" href="/dashboard/skills">View Skills</a>
                             </div>
                         </article>
                     </div>
@@ -256,7 +256,7 @@
                                         <a class="dx-ov-focus-cta" href="/simulations/@Uri.EscapeDataString(primaryActive.ScenarioCode)/workspace">
                                             @(primaryActive.EnrollmentStatus == "paused" ? $"Resume {primaryActive.TicketId}" : $"Continue {primaryActive.TicketId}")
                                         </a>
-                                        <a class="dx-ov-insight-link" href="/simulations/@Uri.EscapeDataString(primaryActive.ScenarioCode)/board">View Board →</a>
+                                        <a class="dx-ov-insight-link" href="/simulations/@Uri.EscapeDataString(primaryActive.ScenarioCode)/board">View Board</a>
                                     </div>
                                 </div>
                             }
@@ -289,7 +289,7 @@
                                     <h3 class="dx-ov-empty-title">No simulations currently in progress</h3>
                                     <p class="dx-muted">All enrolled sprints are finished. Ready to pick up your next ticket?</p>
                                 </div>
-                                <a class="dx-btn-outline dx-ov-empty-cta" href="/simulations">Explore Catalog →</a>
+                                <a class="dx-btn-outline dx-ov-empty-cta" href="/simulations">Explore Catalog</a>
                             </div>
                         }
                         else

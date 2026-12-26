@@ -76,7 +76,7 @@ html{scroll-behavior:smooth}
 .hm-meta b::before{content:"";width:7px;height:7px;border-radius:2px;background:var(--accent);flex-shrink:0}
 .hm-scn-link{color:var(--blue)!important;font-size:13px;font-weight:600;text-decoration:none}
 .hm-scn-link:hover{text-decoration:underline}
-.hm-scn .hm-lvl{padding:0;border-radius:0;background:none;border:0;font-size:14px;font-weight:700}
+.hm-scn .hm-lvl{padding:0;border-radius:0;background:none;border:0;font-size:14px;font-weight: 600}
 .hm-scn .hm-lvl--beginner{background:none;color:#0B6B42}
 .hm-scn .hm-lvl--intermediate{background:none;color:#7A4B00}
 .hm-scn .hm-lvl--advanced{background:none;color:#B42318}
@@ -86,7 +86,7 @@ html{scroll-behavior:smooth}
 .hm-lvl--advanced{background:#FDE7E4;color:#B42318}
 .hm-banner{margin:80px 64px 0;border-radius:28px;padding:64px 32px;text-align:center;color:#fff;
   background:radial-gradient(ellipse 120% 60% at 50% 120%,rgba(255,189,89,.26) 0%,rgba(24,0,173,0) 70%),linear-gradient(180deg,#0A004D 0%,#1800AD 100%)}
-.hm-banner h2{font-size:40px;line-height:1.15;font-weight:700;letter-spacing:-.025em;color:var(--accent);margin:0 0 14px}
+.hm-banner h2{font-size:40px;line-height:1.15;font-weight: 600;letter-spacing:-.025em;color:var(--accent);margin:0 0 14px}
 .hm-banner p{font-size:17px;color:rgba(255,255,255,.85);margin:0 0 28px}
 .hm-foot{margin-top:64px;padding:28px 64px;border-top:1px solid var(--line-soft);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
 

@@ -4510,7 +4510,6 @@
     boardToggleBtn.addEventListener('click', () => setBoardDrawerOpen(!boardDrawerOpen));
   }
 
-  // Manual ticket selection on requirement cards disabled.
 
   if (boardDetailNoteToggleBtn && boardDetailNoteInput) {
     boardDetailNoteToggleBtn.addEventListener('click', () => {
