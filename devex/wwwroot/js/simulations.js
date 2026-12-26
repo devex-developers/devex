@@ -1111,10 +1111,19 @@
   }
 
   if (heroRandomBtn) {
-    heroRandomBtn.addEventListener('click', () => {
+    heroRandomBtn.addEventListener('click', async () => {
       const visibleCards = Array.from(gridEl.querySelectorAll('.dx-scenario-card:not([hidden])'));
-      const pool = visibleCards.length > 0 ? visibleCards : Array.from(gridEl.querySelectorAll('.dx-scenario-card'));
-      if (pool.length === 0) return;
+      let pool = visibleCards.length > 0 ? visibleCards : Array.from(gridEl.querySelectorAll('.dx-scenario-card'));
+      if (pool.length === 0) {
+        const res = await window.dx.api('GET', '/api/scenarios');
+        const scenarios = res.ok && res.data && Array.isArray(res.data.scenarios) ? res.data.scenarios : [];
+        if (scenarios.length === 0) return;
+        const pick = scenarios[Math.floor(Math.random() * scenarios.length)];
+        if (pick && pick.code) {
+          openBrief(pick.code);
+        }
+        return;
+      }
       const pick = pool[Math.floor(Math.random() * pool.length)];
       if (pick && pick.dataset.code) {
         openBrief(pick.dataset.code);

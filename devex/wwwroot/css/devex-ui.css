@@ -1258,8 +1258,9 @@
   color: #fff;
   position: relative;
   overflow: hidden;
-  background: var(--ink);
-  border: 1px solid rgba(255, 255, 255, .08)
+  background: radial-gradient(ellipse 90% 80% at 92% 10%, rgba(111, 168, 255, 0.35) 0%, rgba(26, 85, 200, 0) 65%),
+    linear-gradient(135deg, #07103F 0%, #0F2E9E 55%, #1E5AE0 100%);
+  border: 1px solid rgba(255, 255, 255, .14)
 }
 
 .dx-pixel-strip {
@@ -1388,21 +1389,23 @@
 }
 
 .dx-quest-hero .dx-h1 {
-  color: #fff
+  color: #fff;
+  font-weight: 600;
+  letter-spacing: -0.025em
 }
 
 .dx-quest-sub {
-  color: #D6E5FF;
+  color: #cbd5e1;
   font-size: 14px;
   margin-top: 6px;
   line-height: 1.55;
-  text-align: justify
+  text-align: left
 }
 
 .dx-hero-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
   margin-top: 16px
 }
@@ -1412,44 +1415,43 @@
   align-items: center;
   gap: 7px;
   height: 36px;
-  padding: 0 15px;
-  border-radius: 11px;
+  padding: 0 14px;
+  border-radius: 8px;
   font: inherit;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
-  transition: background .15s, border-color .15s, transform .12s
+  transition: background .15s, border-color .15s, color .15s
 }
 
 .dx-hero-btn--primary {
-  background: #FDE68A;
-  color: #0B1220;
-  border: 1px solid #F59E0B;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 6px 16px rgba(7, 16, 63, .22)
+  background: #ffbd59;
+  color: #0f172a;
+  border: 1px solid #ffbd59;
+  box-shadow: none
 }
 
 .dx-hero-btn--primary:hover {
-  background: #FEF3C7;
-  transform: translateY(-1px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 8px 20px rgba(7, 16, 63, .28)
+  background: #ffc975;
+  border-color: #ffc975
 }
 
 .dx-hero-btn--primary:active {
-  transform: translateY(0)
+  background: #f5b046
 }
 
 .dx-hero-btn--ghost {
-  background: rgba(255, 255, 255, .12);
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, .22);
-  backdrop-filter: blur(8px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 4px 12px rgba(7, 16, 63, .16)
+  background: rgba(255, 255, 255, .08);
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, .16);
+  box-shadow: none
 }
 
 .dx-hero-btn--ghost:hover {
-  background: rgba(255, 255, 255, .2);
-  border-color: rgba(255, 255, 255, .34);
-  transform: translateY(-1px)
+  background: rgba(255, 255, 255, .14);
+  border-color: rgba(255, 255, 255, .28);
+  color: #fff
 }
 
 .dx-hero-btn--ghost[aria-pressed="true"] {
@@ -1459,61 +1461,61 @@
 }
 
 .dx-hero-btn--paused[aria-pressed="true"] {
-  background: #B45309;
-  border-color: #FBBF24;
+  background: #b91c1c;
+  border-color: #f87171;
   color: #fff
 }
 
 .dx-player-card {
-  min-width: 308px;
+  min-width: 380px;
   background: rgba(7, 16, 63, .44);
-  border: 1px solid rgba(255, 255, 255, .16);
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-top: 2px solid #ffbd59;
   backdrop-filter: blur(10px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 10px 26px rgba(7, 16, 63, .24);
-  border-radius: 18px;
-  padding: 15px 17px;
+  box-shadow: none;
+  border-radius: 12px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  transition: transform .16s ease, border-color .16s ease, background .16s ease
+  transition: border-color .16s ease, background .16s ease
 }
 
 .dx-player-card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(255, 255, 255, .28);
-  background: rgba(7, 16, 63, .54)
+  border-color: rgba(255, 255, 255, .22);
+  background: rgba(7, 16, 63, .52)
 }
 
 .dx-player-top {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 12px
 }
 
 .dx-player-avatar-wrap {
   position: relative;
   flex-shrink: 0;
-  display: block;
+  display: flex;
   text-decoration: none
 }
 
 .dx-player-avatar {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #6FA8FF, #1A55C8);
-  border: 2px solid rgba(255, 255, 255, .45);
+  width: 52px;
+  height: auto;
+  min-height: 52px;
+  border-radius: 8px;
+  background: #1800ad;
+  border: 1px solid rgba(255, 255, 255, .14);
   color: #fff;
   display: grid;
   place-items: center;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 16px;
-  transition: transform .15s, border-color .15s
+  transition: border-color .15s
 }
 
 .dx-player-avatar-wrap:hover .dx-player-avatar {
-  transform: scale(1.05);
-  border-color: #FDE68A
+  border-color: rgba(255, 255, 255, .36)
 }
 
 .dx-avatar-lvl {
@@ -1538,7 +1540,8 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 3px
+  justify-content: space-between;
+  gap: 4px
 }
 
 .dx-player-name-row {
@@ -1550,7 +1553,7 @@
 
 .dx-player-name {
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
   color: #fff !important;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1560,64 +1563,58 @@
 .dx-player-lvl {
   font-variant-numeric: tabular-nums;
   font-size: 11px;
-  font-weight: 700;
-  color: #FDE68A;
-  background: rgba(253, 230, 138, .16);
-  padding: 2px 7px;
-  border-radius: 6px;
+  font-weight: 500;
+  color: #e2e8f0;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, .2);
+  padding: 2px 6px;
+  border-radius: 4px;
   letter-spacing: .02em
 }
 
 .dx-player-role {
   font-size: 12px;
-  color: #BBD8FF
+  color: #cbd5e1
 }
 
 .dx-xp-bar-wrap {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 2px
+  margin-top: 0
 }
 
 .dx-xp-bar {
   flex: 1;
-  height: 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, .16);
+  height: 2px;
+  border-radius: 0;
+  background: #1e293b;
   overflow: hidden
 }
 
 .dx-xp-bar i {
   display: block;
   height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #FDE68A, #F59E0B);
+  border-radius: 0;
+  background: #ffbd59;
   transition: width .35s ease
 }
 
 .dx-xp-bar-lbl {
-  font-size: 10px;
-  font-weight: 700;
-  color: #FDE68A;
-  letter-spacing: .03em;
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: #cbd5e1;
   white-space: nowrap
 }
 
 .dx-player-bounty {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, .14);
-  font-size: 12px;
-  color: #D6E5FF
+  display: none
 }
 
 .dx-player-bounty strong {
-  color: #fff
+  color: #fff;
+  font-weight: 500
 }
 
 .dx-hud-link {
@@ -1681,8 +1678,9 @@
 }
 
 .dx-hud-xp {
-  color: #FDE68A;
-  font-weight: 700
+  color: #ffbd59;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums
 }
 
 .dx-hero-btn:focus-visible,
@@ -1830,7 +1828,7 @@
 }
 
 .dx-seg-tab.is-active {
-  background: var(--ink);
+  background: #1800ad;
   color: #fff
 }
 
@@ -2097,17 +2095,16 @@
   scroll-snap-align: start;
   position: relative;
   overflow: hidden;
-  background: #fff;
-  border: 1px solid #DDE3EF;
-  border-top: 3px solid #94A3B8;
-  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
   display: flex;
   align-items: stretch;
   cursor: pointer;
-  box-shadow: 0 1px 0 #E1E6F0, 0 4px 14px rgba(15, 23, 42, .04);
+  box-shadow: none;
   animation: dx-card-enter .38s cubic-bezier(.2, .7, .3, 1) both;
   animation-delay: calc(var(--card-i, 0) * 45ms);
-  transition: border-color .18s, box-shadow .18s, transform .18s
+  transition: border-color .15s
 }
 
 .dx-scenario-card[hidden] {
@@ -2115,28 +2112,22 @@
 }
 
 .dx-scenario-card.is-pinned,
-.dx-scenario-card.is-enrolled-active {
-  box-shadow: 0 4px 16px rgba(26, 85, 200, .08)
-}
-
-.dx-scenario-card.is-enrolled-paused {
-  box-shadow: 0 4px 16px rgba(217, 119, 6, .08)
-}
-
+.dx-scenario-card.is-enrolled-active,
+.dx-scenario-card.is-enrolled-paused,
 .dx-scenario-card.is-enrolled-completed {
-  box-shadow: 0 4px 16px rgba(15, 122, 75, .08)
+  box-shadow: none
 }
 
 .dx-scenario-card--beginner {
-  border-top-color: #0F7A4B
+  border-top: 3px solid #0F7A4B
 }
 
 .dx-scenario-card--intermediate {
-  border-top-color: #D97706
+  border-top: 3px solid #D97706
 }
 
 .dx-scenario-card--advanced {
-  border-top-color: #B42318
+  border-top: 3px solid #B42318
 }
 
 .dx-carousel-nav {
@@ -2322,32 +2313,51 @@
 }
 
 .dx-scenario-card:hover {
-  box-shadow: 0 14px 32px rgba(20, 40, 100, .1);
-  transform: translateY(-2px)
+  border-color: #cbd5e1;
+  box-shadow: none
 }
 
 .dx-card-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px
+  gap: 10px;
+  margin-top: 4px;
+  margin-bottom: -8px
 }
 
 .dx-card-badges {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  color: #64748b;
+  font-variant-numeric: tabular-nums
+}
+
+.dx-ticket-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #1800ad;
+  white-space: nowrap;
+  flex-shrink: 0
+}
+
+.dx-meta-sep {
+  color: #cbd5e1
 }
 
 .dx-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700
+  padding: 0;
+  border-radius: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #64748b
 }
 
 .dx-pips {
@@ -2396,40 +2406,32 @@
 }
 
 .dx-time-pill {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted)
+  font-size: 13.5px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: #64748b
 }
 
 .dx-xp-pill {
-  position: relative;
-  overflow: hidden;
   display: inline-flex;
   align-items: center;
-  padding: 4px 11px;
-  border-radius: 999px;
-  background: #FEF3C7;
-  color: #92400E;
-  border: 1px solid #FDE68A;
-  font-size: 12px;
-  font-weight: 700;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #64748b;
+  border: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap
 }
 
 .dx-xp-pill::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 40%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .75), transparent);
-  transform: translateX(-120%);
-  pointer-events: none
+  display: none
 }
 
 .dx-scenario-card:hover .dx-xp-pill::after {
-  animation: dx-xp-shine .75s ease
+  animation: none
 }
 
 .dx-ticket-pill {
@@ -2448,12 +2450,12 @@
 }
 
 .dx-card-title {
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: -.015em;
-  line-height: 1.3;
+  font-size: 16.5px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
   margin: 0;
-  color: var(--ink)
+  color: #0f172a
 }
 
 .dx-role-track {
@@ -2464,10 +2466,10 @@
 
 .dx-scenario-overview {
   font-size: 13px;
-  color: var(--muted);
-  line-height: 1.48;
+  color: #475569;
+  line-height: 1.5;
   margin-top: 6px;
-  text-align: justify;
+  text-align: left;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -2478,9 +2480,9 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 14px 0;
-  border-top: 1px solid #EEF1F7;
-  border-bottom: 1px solid #EEF1F7
+  padding: 12px 0;
+  border-top: 1px solid #f1f5f9;
+  border-bottom: 1px solid #f1f5f9
 }
 
 .dx-context-row {
@@ -2502,7 +2504,7 @@
 }
 
 .dx-context-v {
-  color: #26314A;
+  color: #64748b;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2510,44 +2512,51 @@
 }
 
 .dx-context-v strong {
-  color: var(--ink);
-  font-weight: 600
+  color: #475569;
+  font-weight: 500
 }
 
 .dx-dot {
   margin: 0 6px;
-  color: var(--line)
+  color: #cbd5e1
 }
 
 .dx-chips--compact {
   margin-bottom: 0;
-  gap: 8px
+  gap: 0;
+  flex-wrap: wrap
+}
+
+.dx-chips--compact .dx-tag + .dx-tag::before {
+  content: "·";
+  margin: 0 6px;
+  color: #cbd5e1
 }
 
 .dx-tag {
-  border: 1px solid #E1E6F0;
-  background: #F7F9FC;
-  color: #26314A;
-  border-radius: 8px;
-  padding: 5px 11px;
+  border: 0;
+  background: transparent;
+  color: #64748b;
+  border-radius: 0;
+  padding: 0;
   font: inherit;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 400;
   cursor: pointer;
-  transition: background .15s, border-color .15s, color .15s, transform .15s
+  transition: color .15s
 }
 
 .dx-tag:hover {
-  background: var(--blue-soft);
-  border-color: #BDD2FA;
-  color: #143F9A;
-  transform: translateY(-1px)
+  background: transparent;
+  border-color: transparent;
+  color: #0f172a
 }
 
 .dx-tag.is-active {
-  background: var(--blue);
-  border-color: var(--blue);
-  color: #fff
+  background: transparent;
+  border-color: transparent;
+  color: #1800ad;
+  font-weight: 500
 }
 
 .dx-card-foot {
@@ -2613,8 +2622,12 @@
 
 .dx-btn-state-resume {
   background: #0F7A4B;
-  border-radius: 10px;
+  color: #ffffff;
+  border: 1px solid #0F7A4B;
+  border-radius: 8px;
   height: 36px;
+  font-size: 13px;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2622,7 +2635,8 @@
 }
 
 .dx-btn-state-resume:hover {
-  background: #0C633D
+  background: #0C633D;
+  border-color: #0C633D
 }
 
 .dx-source-pill {
@@ -2697,6 +2711,20 @@ a.dx-btn-workspace:hover {
   text-decoration: none !important
 }
 
+.dx-scenario-card.is-enrolled-completed a.dx-btn-workspace {
+  background: #ffbd59;
+  color: #0f172a !important;
+  border: 1px solid #ffbd59;
+  border-radius: 8px;
+  font-weight: 500
+}
+
+.dx-scenario-card.is-enrolled-completed a.dx-btn-workspace:hover {
+  background: #ffc975;
+  border-color: #ffc975;
+  color: #0f172a !important
+}
+
 a.dx-btn-workspace[hidden] {
   display: none !important
 }
@@ -2704,14 +2732,14 @@ a.dx-btn-workspace[hidden] {
 .dx-btn-brief-ghost,
 a.dx-btn-brief-ghost {
   height: 36px;
-  padding: 0 13px;
-  border-radius: 10px;
-  border: 1px solid #DCE3F0;
-  background: #fff;
-  color: var(--ink) !important;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155 !important;
   font: inherit;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -2722,8 +2750,8 @@ a.dx-btn-brief-ghost {
 
 .dx-btn-brief-ghost:hover,
 a.dx-btn-brief-ghost:hover {
-  background: #F3F5F9;
-  border-color: #B7C7E2;
+  background: #f8fafc;
+  border-color: #94a3b8;
   text-decoration: none !important
 }
 

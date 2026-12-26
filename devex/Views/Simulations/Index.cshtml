@@ -64,7 +64,7 @@
                     <span class="dx-player-role">@Model.PlayerRole</span>
                     <div class="dx-xp-bar-wrap" title="Experience earned from completed quests">
                         <div class="dx-xp-bar" aria-hidden="true"><i id="hud-xp-fill" style="width: @(levelProgress)%"></i></div>
-                        <span class="dx-xp-bar-lbl" id="hud-xp-label">@earnedXp XP</span>
+                        <span class="dx-xp-bar-lbl" id="hud-xp-label">@earnedXp / @(playerLevel * 500) XP</span>
                     </div>
                 </div>
             </div>
@@ -199,7 +199,10 @@
                 <div class="dx-quest-content">
                     <div class="dx-card-top">
                         <div class="dx-card-badges">
+                            <span class="dx-id dx-ticket-id">@s.TeamContext.TicketId</span>
+                            <span class="dx-meta-sep" aria-hidden="true">·</span>
                             <span class="dx-badge dx-badge--@s.DifficultyLevel">@diffLabel</span>
+                            <span class="dx-meta-sep" aria-hidden="true">·</span>
                             <span class="dx-time-pill">@s.EstimatedMinutes min</span>
                         </div>
                         <span class="dx-xp-pill">+@s.XpReward XP</span>
@@ -207,7 +210,6 @@
 
                     <div class="dx-card-head">
                         <h2 class="dx-card-title">@s.Title</h2>
-                        <p class="dx-role-track">@s.RoleTrack</p>
                         @if (!string.IsNullOrWhiteSpace(s.Overview))
                         {
                             <p class="dx-scenario-overview">@s.Overview</p>
@@ -227,8 +229,12 @@
                             <span class="dx-context-k">Team</span>
                             <span class="dx-context-v">
                                 <strong>@s.TeamContext.SquadName</strong>
-                                <span class="dx-dot">·</span>
-                                <span class="dx-id dx-ticket-pill">@s.TeamContext.TicketId</span>
+                            </span>
+                        </div>
+                        <div class="dx-context-row">
+                            <span class="dx-context-k">Role</span>
+                            <span class="dx-context-v">
+                                <strong>@s.RoleTrack</strong>
                             </span>
                         </div>
                     </div>
@@ -251,24 +257,21 @@
                                 </button>
                             </div>
                             <div class="dx-card-actions-pri">
-                                <button type="button" class="dx-btn-brief-ghost" data-view-brief="@s.Code">Brief</button>
+                                <button type="button" class="dx-btn-brief-ghost" data-view-brief="@s.Code">Details</button>
                                 <a class="dx-btn-workspace" href="/simulations/@Uri.EscapeDataString(s.Code)/workspace">Continue Coding</a>
                             </div>
                         }
                         else if (Model.CanEnroll && enrollmentStatus == "paused")
                         {
                             <div class="dx-card-actions-pri dx-card-actions-pri--solo">
-                                <button type="button" class="dx-btn-brief-ghost" data-view-brief="@s.Code">Brief</button>
-                                <button type="button" class="dx-btn dx-btn--sm dx-btn-state-resume" data-enrollment-action="resume" data-code="@s.Code">
-                                    <svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2.5 1.7a.75.75 0 0 1 1.13-.65l6.8 4.3a.75.75 0 0 1 0 1.3l-6.8 4.3A.75.75 0 0 1 2.5 10.3V1.7z"/></svg>
-                                    Resume
-                                </button>
+                                <button type="button" class="dx-btn-brief-ghost" data-view-brief="@s.Code">Details</button>
+                                <button type="button" class="dx-btn dx-btn--sm dx-btn-state-resume" data-enrollment-action="resume" data-code="@s.Code">Resume</button>
                             </div>
                         }
                         else if (Model.CanEnroll && enrollmentStatus == "completed")
                         {
                             <div class="dx-card-actions-pri dx-card-actions-pri--solo">
-                                <button type="button" class="dx-btn-brief-ghost" data-view-brief="@s.Code">Brief</button>
+                                <button type="button" class="dx-btn-brief-ghost" data-view-brief="@s.Code">Details</button>
                                 <a class="dx-btn-workspace" href="/dashboard/results/@Uri.EscapeDataString(s.Code)">View Results</a>
                             </div>
                         }
