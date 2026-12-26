@@ -9,7 +9,6 @@
   const searchInput = document.getElementById('board-search');
   const errorEl = document.getElementById('board-error');
   const errorDismissBtn = document.getElementById('board-error-dismiss');
-  const enrollmentPillEl = document.getElementById('board-enrollment-pill');
 
   const progressSummaryEl = document.getElementById('board-progress-summary');
   const progressPctEl = document.getElementById('board-progress-pct');
@@ -205,10 +204,6 @@
     return tasks.filter(t => {
       if (activeOwnerFilter === 'learner' && t.ownerKind !== 'learner') return false;
       if (activeOwnerFilter === 'unassigned' && t.ownerKind !== 'unassigned') return false;
-      if (activeOwnerFilter.startsWith('mate:')) {
-        const personaId = activeOwnerFilter.slice(5);
-        if (t.ownerKind !== 'teammate' || t.assigneePersonaId !== personaId) return false;
-      }
       if (!term) return true;
       const hay = `${t.taskKey || ''} ${t.requirementId || ''} ${t.title || ''} ${t.description || ''}`.toLowerCase();
       return hay.includes(term);
@@ -705,10 +700,6 @@
       updateProgressUi(res.data.progress || computeLocalCounts());
 
       if (res.data.autoResumed) {
-        if (enrollmentPillEl) {
-          enrollmentPillEl.textContent = 'Active';
-          enrollmentPillEl.className = 'dx-board-status-pill dx-board-status-pill--active';
-        }
         if (res.data.teamUpdate && window.dx && typeof window.dx.incrementNavUnreadCount === 'function') {
           window.dx.incrementNavUnreadCount(res.data.teamUpdate.count || 1);
         }
@@ -757,10 +748,6 @@
       updateProgressUi(res.data.progress || computeLocalCounts());
 
       if (res.data.autoResumed) {
-        if (enrollmentPillEl) {
-          enrollmentPillEl.textContent = 'Active';
-          enrollmentPillEl.className = 'dx-board-status-pill dx-board-status-pill--active';
-        }
         if (res.data.teamUpdate && window.dx && typeof window.dx.incrementNavUnreadCount === 'function') {
           window.dx.incrementNavUnreadCount(res.data.teamUpdate.count || 1);
         }

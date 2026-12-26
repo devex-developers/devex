@@ -1206,13 +1206,7 @@
 }
 
 .dx-dash-readonly-note[hidden],
-.dx-dash-composer form[hidden],
-#dash-blockers-wrap,
-#dash-toggle-blockers {
-  display: none !important;
-}
-
-.dx-dash-blockers-wrap[hidden] {
+.dx-dash-composer form[hidden] {
   display: none !important;
 }
 
@@ -1263,14 +1257,6 @@
   background: #F8FAFC;
   border: 1px solid #E2E8F0;
   resize: none;
-}
-
-.dx-dash-blockers-lbl {
-  display: block;
-  font-size: 11.5px;
-  font-weight: 500;
-  color: #475569;
-  margin-bottom: 6px;
 }
 
 .dx-team-page .dx-quick-chips {
@@ -1361,24 +1347,6 @@
   background: #E6EEFF;
   border-color: #93C5FD;
   color: #143F9A;
-}
-
-.dx-dash-blocker-toggle {
-  border: 0;
-  background: transparent;
-  color: #64748B;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 4px 8px;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease;
-}
-
-.dx-dash-blocker-toggle:hover {
-  background: #F1F5FA;
-  color: var(--ink);
 }
 
 .dx-dash-post-btn {

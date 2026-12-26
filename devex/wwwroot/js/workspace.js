@@ -54,7 +54,6 @@
   const fileTabsEl = document.getElementById('ws-file-tabs');
   const readonlyBannerEl = document.getElementById('ws-readonly-banner');
   const filePathEl = document.getElementById('ws-file-path');
-  const saveStateEl = document.getElementById('ws-save-state');
   const headerSaveStateEl = document.getElementById('ws-header-save-state');
   const headerSaveTextEl = document.getElementById('ws-header-save-text');
   const cursorPosEl = document.getElementById('ws-cursor-pos');
@@ -68,7 +67,6 @@
   const teamBackdropEl = document.getElementById('ws-team-backdrop');
   const teamDrawerEl = document.getElementById('ws-team-drawer');
   const teamTitleEl = document.getElementById('ws-team-title');
-  const teamSubEl = document.getElementById('ws-team-sub');
   const teamMarkReadBtn = document.getElementById('ws-team-mark-read');
   const teamCloseBtn = document.getElementById('ws-team-close');
   const teamStreamEl = document.getElementById('ws-team-stream');
@@ -153,55 +151,11 @@
   let prLoaded = false;
   let prData = null;
 
-  const boardToggleBtn = document.getElementById('ws-board-toggle');
-  const boardCountEl = document.getElementById('ws-board-count');
   const activeTicketStorageKey = scenarioCode ? `devex_active_ticket_${scenarioCode}` : '';
-  const boardBackdropEl = document.getElementById('ws-board-backdrop');
-  const boardDrawerEl = document.getElementById('ws-board-drawer');
-  const boardSubEl = document.getElementById('ws-board-sub');
-  const boardCloseBtn = document.getElementById('ws-board-close');
-  const boardProgressFillEl = document.getElementById('ws-board-progress-fill');
-  const boardErrorEl = document.getElementById('ws-board-error');
-  const boardLoadingEl = document.getElementById('ws-board-loading');
-  const boardGridViewEl = document.getElementById('ws-board-grid-view');
-  const boardSearchInput = document.getElementById('ws-board-search');
-  const boardFilterBtns = Array.from(document.querySelectorAll('[data-ws-board-filter]'));
-  const boardKanbanEl = document.getElementById('ws-board-kanban');
-  const boardDetailViewEl = document.getElementById('ws-board-detail-view');
-  const boardDetailBackBtn = document.getElementById('ws-board-detail-back');
-  const boardDetailKeyEl = document.getElementById('ws-board-detail-key');
-  const boardDetailReqEl = document.getElementById('ws-board-detail-req');
-  const boardDetailSubStatusEl = document.getElementById('ws-board-detail-substatus');
-  const boardDetailMetaEl = document.getElementById('ws-board-detail-meta');
-  const boardDetailStatusControlsEl = document.getElementById('ws-board-detail-status-controls');
-  const boardDetailReadonlyStatusEl = document.getElementById('ws-board-detail-readonly-status');
-  const boardDetailStatusBtns = Array.from(document.querySelectorAll('[data-ws-detail-status]'));
-  const boardDetailNoteToggleBtn = document.getElementById('ws-board-note-toggle');
-  const boardDetailNoteInput = document.getElementById('ws-board-detail-note');
-  const boardDetailTitleEl = document.getElementById('ws-board-detail-title');
-  const boardDetailDescEl = document.getElementById('ws-board-detail-desc');
-  const boardDetailCriteriaSecEl = document.getElementById('ws-board-detail-criteria-sec');
-  const boardDetailCriteriaEl = document.getElementById('ws-board-detail-criteria');
-  const boardDetailHistoryEl = document.getElementById('ws-board-detail-history');
-  const specReqCards = Array.from(document.querySelectorAll('.dx-ws-req-card[data-req-id]'));
   let initialUrlTaskFocused = false;
-  const boardPopoverEl = document.getElementById('ws-board-status-popover');
-  const boardPopoverItems = boardPopoverEl
-    ? Array.from(boardPopoverEl.querySelectorAll('[data-ws-popover-status]'))
-    : [];
   const boardEndpoint = `/api/simulations/${encodeURIComponent(scenarioCode)}/tasks`;
-  let boardDrawerOpen = false;
-  let boardLoaded = false;
-  let boardReadOnly = false;
   let boardTasks = [];
-  let boardProgress = bootstrap.taskProgress || null;
   let activeTicketId = '';
-  let activeBoardFilter = 'all';
-  let activeBoardTaskId = null;
-  let draggedBoardTaskId = null;
-  let boardPopoverTaskId = null;
-  let boardPopoverTrigger = null;
-  const expandedBoardAcIds = new Set();
   const historyBadgeEl = document.getElementById('ws-history-badge');
   const revisionBannerEl = document.getElementById('ws-revision-banner');
   const revisionBannerTextEl = document.getElementById('ws-revision-banner-text');
@@ -525,9 +479,6 @@
   }
 
   function setSaveIndicator(state, label, updatedAtIso) {
-    if (saveStateEl) {
-      saveStateEl.textContent = label;
-    }
     if (headerSaveTextEl) {
       headerSaveTextEl.textContent = label;
     }
@@ -2359,7 +2310,7 @@
       renderSubmissionDetail(submission);
       setLeftPaneOpen(true);
       switchLeftTab('history');
-      void loadBoardDrawerData(true);
+      void loadWorkspaceTasks();
 
       const showPostSubmitNotice = () => {
         if (teamUpdate) {
@@ -2721,7 +2672,6 @@
     teamDrawerOpen = Boolean(open);
     if (teamDrawerOpen) {
       if (prDrawerOpen) setPrDrawerOpen(false);
-      if (boardDrawerOpen) setBoardDrawerOpen(false);
       if (window.dxHints) window.dxHints.close(false);
     }
     if (teamDrawerEl) {
@@ -2892,7 +2842,6 @@
     prDrawerOpen = Boolean(open);
     if (prDrawerOpen) {
       if (teamDrawerOpen) setTeamDrawerOpen(false);
-      if (boardDrawerOpen) setBoardDrawerOpen(false);
       if (window.dxHints) window.dxHints.close(false);
     }
     if (prDrawerEl) {
@@ -3461,22 +3410,6 @@
     }
   }
 
-  function setOptimisticBoardInReview() {
-    if (!Array.isArray(boardTasks) || boardTasks.length === 0) return;
-    let changed = false;
-    boardTasks.forEach(t => {
-      if (t.isLearnerEligible !== false && t.status !== 'done') {
-        t.status = 'in_review';
-        t.subStatus = null;
-        changed = true;
-      }
-    });
-    if (changed) {
-      renderActiveTicketBar();
-      renderBoardKanban();
-    }
-  }
-
   async function submitOpenOrPushPr(title, description) {
     setPrError('');
     if (hasUnsavedChanges() || retryAttempt > 0) {
@@ -3490,7 +3423,6 @@
     if (targetBtn) targetBtn.textContent = 'In Review...';
 
     updatePrBadges('in_review');
-    setOptimisticBoardInReview();
     setPrReviewingStage('ci');
 
     const startedAt = Date.now();
@@ -3508,7 +3440,7 @@
       if (!res.ok || !res.data) {
         setPrReviewingStage(null);
         updatePrBadges(prevStatus);
-        void loadBoardDrawerData(true);
+        void loadWorkspaceTasks();
         setPrError((res.data && res.data.error) || 'Failed to update pull request.');
         return;
       }
@@ -3526,7 +3458,7 @@
       if (res.data.submissionHistory && typeof renderHistoryList === 'function') {
         renderHistoryList(res.data.submissionHistory);
       }
-      void loadBoardDrawerData(true);
+      void loadWorkspaceTasks();
       if (res.data.teamUpdate) {
         handleTeamUpdateNudge(res.data.teamUpdate);
       }
@@ -3539,7 +3471,7 @@
       clearTimeout(stageTimer);
       setPrReviewingStage(null);
       updatePrBadges(prevStatus);
-      void loadBoardDrawerData(true);
+      void loadWorkspaceTasks();
       setPrError('Network error while updating pull request.');
     } finally {
       if (targetBtn) {
@@ -3618,7 +3550,7 @@
         }
         renderPullRequest(res.data.pullRequest);
         boardLoaded = false;
-        void loadBoardDrawerData(true);
+        void loadWorkspaceTasks();
         if (res.data.teamUpdate) {
           handleTeamUpdateNudge(res.data.teamUpdate);
         }
@@ -3675,112 +3607,9 @@
     });
   }
 
-  // Slide-Over Linear-Style Task Board Drawer
-  const BOARD_STATUS_META = {
-    todo: { label: 'To Do', accent: 'todo', nextStatus: 'in_progress', nextLabel: 'Start', emptyHint: 'Nothing queued' },
-    in_progress: { label: 'In Progress', accent: 'in-progress', nextStatus: 'in_review', nextLabel: 'Review', emptyHint: 'Drop here to start' },
-    in_review: { label: 'In Review', accent: 'in-review', nextStatus: 'done', nextLabel: 'Done ✓', emptyHint: 'Drop when ready for review' },
-    done: { label: 'Done', accent: 'done', nextStatus: 'todo', nextLabel: 'Reopen ↺', emptyHint: 'Completed tasks appear here' }
-  };
-
-  const BOARD_GROUP_ORDER = ['todo', 'in_progress', 'in_review', 'done'];
-
-  function setBoardError(msg) {
-    if (!boardErrorEl) return;
-    boardErrorEl.textContent = msg || '';
-    boardErrorEl.hidden = !msg;
-  }
-
-  function closeBoardPopover() {
-    if (!boardPopoverEl) return;
-    boardPopoverEl.hidden = true;
-    boardPopoverTaskId = null;
-    if (boardPopoverTrigger) {
-      boardPopoverTrigger.setAttribute('aria-expanded', 'false');
-      boardPopoverTrigger = null;
-    }
-  }
-
-  function openBoardPopover(taskId, triggerBtn) {
-    if (!boardPopoverEl || !triggerBtn) return;
-    const task = findBoardTask(taskId);
-    if (!task) return;
-
-    if (boardPopoverTaskId === taskId && !boardPopoverEl.hidden) {
-      closeBoardPopover();
-      return;
-    }
-
-    closeBoardPopover();
-    boardPopoverTaskId = taskId;
-    boardPopoverTrigger = triggerBtn;
-    triggerBtn.setAttribute('aria-expanded', 'true');
-
-    boardPopoverItems.forEach(item => {
-      item.classList.toggle('is-current', item.dataset.wsPopoverStatus === task.status);
-    });
-
-    boardPopoverEl.hidden = false;
-    const rect = triggerBtn.getBoundingClientRect();
-    const drawerRect = boardDrawerEl.getBoundingClientRect();
-    const popW = boardPopoverEl.offsetWidth || 158;
-    const popH = boardPopoverEl.offsetHeight || 152;
-    const relLeft = rect.left - drawerRect.left;
-    const relBottom = rect.bottom - drawerRect.top;
-    const relTop = rect.top - drawerRect.top;
-    const left = Math.min(drawerRect.width - popW - 10, Math.max(10, relLeft));
-    const top = relBottom + 6 + popH <= drawerRect.height - 10
-      ? relBottom + 6
-      : Math.max(52, relTop - popH - 6);
-    boardPopoverEl.style.left = `${left}px`;
-    boardPopoverEl.style.top = `${top}px`;
-  }
-
-  function isBoardTaskOverdue(task) {
-    if (!task || task.status === 'done' || !task.dueAt) return false;
-    const due = new Date(task.dueAt);
-    return !Number.isNaN(due.getTime()) && due.getTime() < Date.now();
-  }
-
-  function formatBoardShortDue(iso, task) {
-    if (!iso) return '-';
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return iso;
-    if (task && task.status !== 'done') {
-      const diffMs = d.getTime() - Date.now();
-      const absMin = Math.round(Math.abs(diffMs) / 60000);
-      if (diffMs < 0) {
-        if (absMin < 60) return `Overdue ${absMin}m`;
-        const hrs = Math.round(absMin / 60);
-        return hrs < 48 ? `Overdue ${hrs}h` : 'Overdue';
-      }
-      if (absMin < 60) return `Due in ${absMin}m`;
-      const hrs = Math.round(absMin / 60);
-      if (hrs < 24) return `Due in ${hrs}h`;
-    }
-    return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  }
-
-  function updateBoardProgressChrome(progress) {
-    if (!progress) return;
-    boardProgress = progress;
-    if (boardCountEl) {
-      boardCountEl.textContent = `${progress.doneCount}/${progress.totalTasks}`;
-    }
-    if (boardSubEl) {
-      boardSubEl.textContent = `${progress.doneCount} of ${progress.totalTasks} tasks done · ${progress.completionPercent}%`;
-    }
-    if (boardProgressFillEl) {
-      boardProgressFillEl.style.width = `${Math.max(0, Math.min(100, progress.completionPercent || 0))}%`;
-    }
-  }
-
+  // Workspace Task Tracking & Enrollment Status Sync
   function findBoardTask(taskId) {
     return boardTasks.find(t => t.id === taskId) || null;
-  }
-
-  function getLearnerTasks() {
-    return boardTasks.filter(t => t.isLearnerEligible !== false);
   }
 
   function findTaskByIdOrKey(tasks, idOrKey) {
@@ -3822,140 +3651,11 @@
     return (firstOpen || eligible[0]).id;
   }
 
-  function createStatusIconSvg(status) {
-    const ns = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(ns, 'svg');
-    const accent = (BOARD_STATUS_META[status] && BOARD_STATUS_META[status].accent) || 'todo';
-    svg.setAttribute('class', `dx-ws-status-svg dx-ws-status-svg--${accent}`);
-    svg.setAttribute('width', '14');
-    svg.setAttribute('height', '14');
-    svg.setAttribute('viewBox', '0 0 16 16');
-    svg.setAttribute('fill', 'none');
-    svg.setAttribute('aria-hidden', 'true');
-
-    if (status === 'done') {
-      const circle = document.createElementNS(ns, 'circle');
-      circle.setAttribute('cx', '8');
-      circle.setAttribute('cy', '8');
-      circle.setAttribute('r', '6.5');
-      circle.setAttribute('fill', 'currentColor');
-      const check = document.createElementNS(ns, 'path');
-      check.setAttribute('d', 'M5.2 8.2L7.1 10.1L11 6');
-      check.setAttribute('stroke', 'var(--bd-check-fg)');
-      check.setAttribute('stroke-width', '1.75');
-      check.setAttribute('stroke-linecap', 'round');
-      check.setAttribute('stroke-linejoin', 'round');
-      svg.append(circle, check);
-    } else if (status === 'in_progress') {
-      const circle = document.createElementNS(ns, 'circle');
-      circle.setAttribute('cx', '8');
-      circle.setAttribute('cy', '8');
-      circle.setAttribute('r', '5.75');
-      circle.setAttribute('stroke', 'currentColor');
-      circle.setAttribute('stroke-width', '1.6');
-      const half = document.createElementNS(ns, 'path');
-      half.setAttribute('d', 'M8 2.25A5.75 5.75 0 0 1 8 13.75Z');
-      half.setAttribute('fill', 'currentColor');
-      svg.append(circle, half);
-    } else if (status === 'in_review') {
-      const circle = document.createElementNS(ns, 'circle');
-      circle.setAttribute('cx', '8');
-      circle.setAttribute('cy', '8');
-      circle.setAttribute('r', '5.75');
-      circle.setAttribute('stroke', 'currentColor');
-      circle.setAttribute('stroke-width', '1.6');
-      const dot = document.createElementNS(ns, 'circle');
-      dot.setAttribute('cx', '8');
-      dot.setAttribute('cy', '8');
-      dot.setAttribute('r', '2.6');
-      dot.setAttribute('fill', 'currentColor');
-      svg.append(circle, dot);
-    } else {
-      const circle = document.createElementNS(ns, 'circle');
-      circle.setAttribute('cx', '8');
-      circle.setAttribute('cy', '8');
-      circle.setAttribute('r', '5.75');
-      circle.setAttribute('stroke', 'currentColor');
-      circle.setAttribute('stroke-width', '1.6');
-      svg.append(circle);
-    }
-
-    return svg;
-  }
-
-  function renderActiveTicketBar() {
-    const eligible = getLearnerTasks();
-    if (eligible.length > 0 && !eligible.some(t => t.id === activeTicketId)) {
-      activeTicketId = pickDefaultActiveTicket(boardTasks, null);
-    }
-
-    const byReq = new Map();
-    eligible.forEach(t => {
-      if (t.requirementId) byReq.set(String(t.requirementId).toLowerCase(), t);
-    });
-
-    specReqCards.forEach(card => {
-      const reqId = (card.dataset.reqId || '').toLowerCase();
-      const task = byReq.get(reqId) || null;
-      card.classList.remove('is-active-ticket', 'is-ticket-selectable');
-      card.removeAttribute('tabindex');
-      card.removeAttribute('aria-pressed');
-      card.removeAttribute('title');
-
-      const head = card.querySelector('.dx-ws-req-top') || card.querySelector('.dx-ws-req-head');
-      if (!head) return;
-      const metaWrap = head.querySelector('.dx-ws-req-meta');
-      if (metaWrap) metaWrap.remove();
-      const oldActivePill = head.querySelector('.dx-ws-req-active-pill');
-      if (oldActivePill) oldActivePill.remove();
-    });
-  }
-
-  function setActiveTicket(taskId, announce) {
-    activeTicketId = taskId || '';
-    try {
-      if (activeTicketStorageKey && activeTicketId) {
-        sessionStorage.setItem(activeTicketStorageKey, activeTicketId);
-      }
-    } catch {
-      // Ignore storage errors.
-    }
-    renderActiveTicketBar();
-    if (boardLoaded) {
-      renderBoardKanban();
-    }
-  }
-
   function syncTaskFromServer(updatedTask) {
     if (!updatedTask || !updatedTask.id) return;
-    const prev = boardTasks.find(t => t.id === updatedTask.id);
-    const statusChanged = !prev || prev.status !== updatedTask.status;
-
     const idx = boardTasks.findIndex(t => t.id === updatedTask.id);
     if (idx >= 0) boardTasks[idx] = updatedTask;
     else boardTasks.push(updatedTask);
-
-    if (statusChanged) {
-      const eligible = getLearnerTasks();
-      const todoCount = eligible.filter(t => t.status === 'todo').length;
-      const inProgressCount = eligible.filter(t => t.status === 'in_progress').length;
-      const inReviewCount = eligible.filter(t => t.status === 'in_review').length;
-      const doneCount = eligible.filter(t => t.status === 'done').length;
-      const total = eligible.length;
-      updateBoardProgressChrome({
-        totalTasks: total,
-        todoCount,
-        inProgressCount,
-        inReviewCount,
-        doneCount,
-        completionPercent: total > 0 ? Math.round((doneCount / total) * 100) : 0
-      });
-    }
-
-    renderActiveTicketBar();
-    if (boardLoaded) {
-      renderBoardKanban();
-    }
   }
 
   function focusActiveTicketCriteria() {
@@ -3975,711 +3675,31 @@
     setTimeout(() => card.classList.remove('is-ticket-focus'), 1800);
   }
 
-  function matchesBoardFilters(task) {
-    if (!task) return false;
-    if (activeBoardFilter === 'open' && task.status === 'done') return false;
-    if (activeBoardFilter === 'done' && task.status !== 'done') return false;
-
-    const term = (boardSearchInput ? boardSearchInput.value : '').trim().toLowerCase();
-    if (!term) return true;
-    const hay = `${task.taskKey || ''} ${task.requirementId || ''} ${task.title || ''} ${task.description || ''}`.toLowerCase();
-    return hay.includes(term);
-  }
-
-  function buildBoardTaskCard(task) {
-    const meta = BOARD_STATUS_META[task.status] || BOARD_STATUS_META.todo;
-    const criteria = Array.isArray(task.acceptanceCriteria) ? task.acceptanceCriteria : [];
-    const isExpanded = expandedBoardAcIds.has(task.id);
-    const isTeammate = task.ownerKind === 'teammate';
-    const canMove = !boardReadOnly && !isTeammate;
-
-    const card = document.createElement('article');
-    card.className = `dx-ws-task-card${isTeammate ? ' is-teammate' : ''}`;
-    card.draggable = canMove;
-    card.dataset.taskId = task.id;
-    card.dataset.taskStatus = task.status;
-
-    const mainRow = document.createElement('div');
-    mainRow.className = 'dx-ws-task-main-row';
-
-    const ringBtn = document.createElement('button');
-    ringBtn.type = 'button';
-    ringBtn.className = 'dx-ws-task-ring-btn';
-    ringBtn.disabled = !canMove;
-    if (canMove) {
-      ringBtn.dataset.wsStatusMenu = task.id;
-      ringBtn.setAttribute('aria-haspopup', 'menu');
-      ringBtn.setAttribute('aria-expanded', 'false');
-      ringBtn.setAttribute('aria-label', `Change status for ${task.title || task.taskKey}`);
-      ringBtn.title = `Status: ${meta.label} (click to change)`;
-    } else {
-      ringBtn.setAttribute('aria-label', `Status: ${meta.label} (read-only)`);
-      ringBtn.title = isTeammate
-        ? `Assigned to ${task.assigneeName || 'teammate'} · Updates automatically`
-        : `Status: ${meta.label} (read-only)`;
-    }
-    ringBtn.appendChild(createStatusIconSvg(task.status));
-
-    const content = document.createElement('div');
-    content.className = 'dx-ws-task-content';
-
-    const top = document.createElement('div');
-    top.className = 'dx-ws-task-card-top';
-    const keyEl = document.createElement('span');
-    keyEl.className = 'dx-id dx-ws-task-key';
-    keyEl.textContent = task.taskKey || '';
-    const reqPill = document.createElement('span');
-    reqPill.className = 'dx-id dx-ws-task-req';
-    reqPill.textContent = task.requirementId || 'TASK';
-    top.append(keyEl, reqPill);
-
-    if (isTeammate && task.assigneeName) {
-      const mateMeta = document.createElement('span');
-      mateMeta.className = 'dx-ws-task-mate-name';
-      mateMeta.textContent = task.assigneeName;
-      top.appendChild(mateMeta);
-    } else if (!isTeammate && task.id === activeTicketId) {
-      const activeTag = document.createElement('span');
-      activeTag.className = 'dx-ws-task-active-tag';
-      activeTag.textContent = 'Active';
-      activeTag.title = 'Saving code automatically tracks progress on this ticket';
-      top.appendChild(activeTag);
-    }
-
-    if (task.subStatus === 'changes_requested') {
-      const subPill = document.createElement('span');
-      subPill.className = 'dx-ws-task-subpill is-changes';
-      subPill.textContent = 'Changes Requested';
-      top.appendChild(subPill);
-    } else if (task.subStatus === 'blocked') {
-      const subPill = document.createElement('span');
-      subPill.className = 'dx-ws-task-subpill is-blocked';
-      subPill.textContent = 'Blocked';
-      top.appendChild(subPill);
-    }
-
-    if (task.dueAt) {
-      const overdue = isBoardTaskOverdue(task);
-      const duePill = document.createElement('span');
-      duePill.className = `dx-ws-task-pill${overdue ? ' is-overdue' : ''}`;
-      duePill.textContent = formatBoardShortDue(task.dueAt, task);
-      duePill.title = formatFullTime(task.dueAt);
-      top.appendChild(duePill);
-    }
-
-    const titleH = document.createElement('h4');
-    titleH.className = 'dx-ws-task-title';
-    const titleBtn = document.createElement('button');
-    titleBtn.type = 'button';
-    titleBtn.className = 'dx-ws-task-title-btn';
-    titleBtn.dataset.openBoardTask = task.id;
-    titleBtn.textContent = task.title || 'Task';
-    titleH.appendChild(titleBtn);
-
-    const subRow = document.createElement('div');
-    subRow.className = 'dx-ws-task-sub-row';
-
-    if (criteria.length > 0) {
-      const acToggle = document.createElement('button');
-      acToggle.type = 'button';
-      acToggle.className = 'dx-ws-task-ac-toggle';
-      acToggle.dataset.wsAcToggle = task.id;
-      acToggle.setAttribute('aria-expanded', String(isExpanded));
-      const chev = document.createElement('span');
-      chev.className = 'dx-ws-task-ac-chev';
-      chev.setAttribute('aria-hidden', 'true');
-      chev.innerHTML = '<svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M6 3.5L10.5 8L6 12.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-      const lbl = document.createElement('span');
-      lbl.textContent = `${criteria.length} ${criteria.length === 1 ? 'criterion' : 'criteria'}`;
-      acToggle.append(chev, lbl);
-      subRow.appendChild(acToggle);
-    } else {
-      subRow.appendChild(document.createElement('span'));
-    }
-
-    if (canMove) {
-      const quickBtn = document.createElement('button');
-      quickBtn.type = 'button';
-      quickBtn.className = 'dx-ws-task-quick-btn';
-      quickBtn.dataset.wsQuickMove = task.id;
-      quickBtn.dataset.wsTargetStatus = meta.nextStatus;
-      quickBtn.textContent = meta.nextLabel;
-      quickBtn.title = `Move to ${BOARD_STATUS_META[meta.nextStatus].label}`;
-      subRow.appendChild(quickBtn);
-    }
-
-    content.append(top, titleH, subRow);
-
-    if (criteria.length > 0 && isExpanded) {
-      const peek = document.createElement('ul');
-      peek.className = 'dx-ws-task-ac-peek';
-      criteria.forEach(ac => {
-        const li = document.createElement('li');
-        appendInlineCodeText(li, ac);
-        peek.appendChild(li);
-      });
-      content.appendChild(peek);
-    }
-
-    mainRow.append(ringBtn, content);
-    card.appendChild(mainRow);
-
-    return card;
-  }
-
-  function renderBoardKanban() {
-    if (!boardKanbanEl) return;
-    closeBoardPopover();
-    boardKanbanEl.innerHTML = '';
-
-    const visibleStatuses = activeBoardFilter === 'open'
-      ? ['todo', 'in_progress', 'in_review']
-      : activeBoardFilter === 'done'
-        ? ['done']
-        : BOARD_GROUP_ORDER;
-
-    visibleStatuses.forEach(status => {
-      const meta = BOARD_STATUS_META[status];
-      const groupTasks = boardTasks.filter(t => t.status === status && matchesBoardFilters(t));
-
-      const group = document.createElement('section');
-      group.className = `dx-ws-board-group${groupTasks.length === 0 ? ' is-empty' : ''}`;
-      group.dataset.wsCol = status;
-      group.setAttribute('aria-label', `${meta.label} tasks`);
-
-      const head = document.createElement('header');
-      head.className = 'dx-ws-board-group-head';
-      const headLeft = document.createElement('div');
-      headLeft.className = 'dx-ws-board-group-left';
-
-      const ring = createStatusIconSvg(status);
-
-      const title = document.createElement('h3');
-      title.className = 'dx-ws-board-group-title';
-      title.textContent = meta.label;
-
-      const count = document.createElement('span');
-      count.className = 'dx-num dx-ws-board-group-count';
-      count.textContent = String(groupTasks.length);
-
-      headLeft.append(ring, title, count);
-      head.appendChild(headLeft);
-
-      if (groupTasks.length === 0) {
-        const emptyLbl = document.createElement('span');
-        emptyLbl.className = 'dx-ws-board-group-empty-lbl';
-        emptyLbl.textContent = meta.emptyHint;
-        head.appendChild(emptyLbl);
-      }
-
-      group.appendChild(head);
-
-      if (groupTasks.length > 0) {
-        const list = document.createElement('div');
-        list.className = 'dx-ws-board-group-list';
-        groupTasks.forEach(task => list.appendChild(buildBoardTaskCard(task)));
-        group.appendChild(list);
-      }
-
-      group.addEventListener('dragover', e => {
-        if (!draggedBoardTaskId) return;
-        e.preventDefault();
-        if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
-        group.classList.add('is-drag-over');
-      });
-
-      group.addEventListener('dragleave', e => {
-        if (!group.contains(e.relatedTarget)) {
-          group.classList.remove('is-drag-over');
-        }
-      });
-
-      group.addEventListener('drop', e => {
-        e.preventDefault();
-        group.classList.remove('is-drag-over');
-        const taskId = draggedBoardTaskId || (e.dataTransfer && e.dataTransfer.getData('text/plain'));
-        if (taskId) {
-          void moveBoardTaskToStatus(taskId, status);
-        }
-      });
-
-      boardKanbanEl.appendChild(group);
-    });
-  }
-
-  function showBoardGridView() {
-    closeBoardPopover();
-    activeBoardTaskId = null;
-    if (boardDetailNoteInput) {
-      boardDetailNoteInput.value = '';
-      boardDetailNoteInput.hidden = true;
-    }
-    if (boardDetailNoteToggleBtn) {
-      boardDetailNoteToggleBtn.setAttribute('aria-expanded', 'false');
-      boardDetailNoteToggleBtn.textContent = '+ Add note';
-    }
-    if (boardDetailViewEl) boardDetailViewEl.hidden = true;
-    if (boardGridViewEl) boardGridViewEl.hidden = false;
-  }
-
-  function openBoardTaskDetail(taskId) {
-    const task = findBoardTask(taskId);
-    if (!task) return;
-    closeBoardPopover();
-    if (activeBoardTaskId !== task.id && boardDetailNoteInput) {
-      boardDetailNoteInput.value = '';
-      boardDetailNoteInput.hidden = true;
-      if (boardDetailNoteToggleBtn) {
-        boardDetailNoteToggleBtn.setAttribute('aria-expanded', 'false');
-        boardDetailNoteToggleBtn.textContent = '+ Add note';
-      }
-    }
-    activeBoardTaskId = task.id;
-
-    if (boardDetailKeyEl) boardDetailKeyEl.textContent = task.taskKey || '';
-    if (boardDetailReqEl) {
-      boardDetailReqEl.textContent = task.requirementId || '';
-      boardDetailReqEl.hidden = !task.requirementId;
-    }
-    if (boardDetailTitleEl) boardDetailTitleEl.textContent = task.title || 'Task Details';
-
-    if (boardDetailSubStatusEl) {
-      if (task.subStatus === 'changes_requested') {
-        boardDetailSubStatusEl.textContent = 'Changes Requested';
-        boardDetailSubStatusEl.className = 'dx-ws-task-subpill is-changes';
-        boardDetailSubStatusEl.hidden = false;
-      } else if (task.subStatus === 'blocked') {
-        boardDetailSubStatusEl.textContent = 'Blocked';
-        boardDetailSubStatusEl.className = 'dx-ws-task-subpill is-blocked';
-        boardDetailSubStatusEl.hidden = false;
-      } else {
-        boardDetailSubStatusEl.hidden = true;
-      }
-    }
-
-    const isTeammate = task.ownerKind === 'teammate';
-    const canMove = !boardReadOnly && !isTeammate;
-
-    if (boardDetailStatusControlsEl) boardDetailStatusControlsEl.hidden = !canMove;
-    if (boardDetailNoteToggleBtn) boardDetailNoteToggleBtn.hidden = !canMove;
-    if (boardDetailReadonlyStatusEl) {
-      boardDetailReadonlyStatusEl.hidden = canMove;
-      if (!canMove) {
-        const meta = BOARD_STATUS_META[task.status] || BOARD_STATUS_META.todo;
-        boardDetailReadonlyStatusEl.innerHTML = '';
-        const pill = document.createElement('span');
-        pill.className = 'dx-ws-board-readonly-pill';
-        pill.appendChild(createStatusIconSvg(task.status));
-        const lbl = document.createElement('span');
-        lbl.textContent = meta.label;
-        pill.appendChild(lbl);
-        const caption = document.createElement('span');
-        caption.className = 'dx-ws-board-readonly-caption';
-        caption.textContent = isTeammate
-          ? 'Updates automatically with sprint events'
-          : 'Completed simulation · Read-only';
-        boardDetailReadonlyStatusEl.append(pill, caption);
-      }
-    }
-
-    boardDetailStatusBtns.forEach(btn => {
-      const isActive = btn.dataset.wsDetailStatus === task.status;
-      btn.classList.toggle('is-active', isActive);
-      btn.setAttribute('aria-checked', String(isActive));
-      btn.disabled = !canMove;
-    });
-    if (boardDetailNoteInput) {
-      boardDetailNoteInput.disabled = !canMove;
-    }
-
-    if (boardDetailMetaEl) {
-      boardDetailMetaEl.innerHTML = '';
-      const assigneeLabel = isTeammate && task.assigneeName
-        ? task.assigneeName
-        : task.ownerKind === 'unassigned'
-          ? 'Unassigned'
-          : (bootstrap.playerName || 'You');
-
-      const entries = [
-        { label: 'Assignee', value: assigneeLabel, title: assigneeLabel, overdue: false },
-        {
-          label: 'Due',
-          value: task.dueAt ? formatBoardShortDue(task.dueAt, task) : '—',
-          title: task.dueAt ? formatFullTime(task.dueAt) : '',
-          overdue: Boolean(task.dueAt && isBoardTaskOverdue(task))
-        },
-        {
-          label: 'Updated',
-          value: task.statusChangedAt ? formatRelativeTime(task.statusChangedAt) : '—',
-          title: task.statusChangedAt ? formatFullTime(task.statusChangedAt) : '',
-          overdue: false
-        }
-      ];
-
-      entries.forEach(entry => {
-        const cell = document.createElement('div');
-        cell.className = 'dx-ws-board-meta-item';
-        const dt = document.createElement('dt');
-        dt.textContent = entry.label;
-        const dd = document.createElement('dd');
-        dd.textContent = entry.value;
-        if (entry.title) dd.title = entry.title;
-        if (entry.overdue) dd.classList.add('is-overdue');
-        cell.append(dt, dd);
-        boardDetailMetaEl.appendChild(cell);
-      });
-    }
-
-    if (boardDetailDescEl) {
-      boardDetailDescEl.textContent = '';
-      appendInlineCodeText(boardDetailDescEl, task.description || '');
-    }
-
-    if (boardDetailCriteriaEl) {
-      boardDetailCriteriaEl.innerHTML = '';
-      const criteria = Array.isArray(task.acceptanceCriteria) ? task.acceptanceCriteria : [];
-      if (boardDetailCriteriaSecEl) {
-        boardDetailCriteriaSecEl.hidden = criteria.length === 0;
-      }
-      criteria.forEach(ac => {
-        const li = document.createElement('li');
-        appendInlineCodeText(li, ac);
-        boardDetailCriteriaEl.appendChild(li);
-      });
-    }
-
-    if (boardDetailHistoryEl) {
-      boardDetailHistoryEl.innerHTML = '';
-      const history = Array.isArray(task.history) ? task.history : [];
-      if (history.length === 0) {
-        const li = document.createElement('li');
-        li.className = 'dx-ws-board-history-item';
-        li.textContent = 'No status transitions recorded yet.';
-        boardDetailHistoryEl.appendChild(li);
-      } else {
-        history.forEach(item => {
-          const li = document.createElement('li');
-          li.className = 'dx-ws-board-history-item';
-          const top = document.createElement('div');
-          top.className = 'dx-ws-board-history-top';
-          const trans = document.createElement('span');
-          trans.className = 'dx-ws-board-history-trans';
-          const toLbl = (BOARD_STATUS_META[item.toStatus] && BOARD_STATUS_META[item.toStatus].label) || item.toStatus;
-          if (item.fromStatus) {
-            const fromLbl = (BOARD_STATUS_META[item.fromStatus] && BOARD_STATUS_META[item.fromStatus].label) || item.fromStatus;
-            trans.textContent = `${fromLbl} → ${toLbl}`;
-          } else {
-            trans.textContent = `Assigned to ${toLbl}`;
-          }
-          const time = document.createElement('time');
-          time.className = 'dx-num dx-ws-board-history-time';
-          time.dateTime = item.changedAt || '';
-          time.textContent = formatRelativeTime(item.changedAt);
-          time.title = formatFullTime(item.changedAt);
-          top.append(trans, time);
-          li.appendChild(top);
-          if (item.note) {
-            const note = document.createElement('span');
-            note.className = 'dx-ws-board-history-note';
-            note.textContent = item.note;
-            li.appendChild(note);
-          }
-          boardDetailHistoryEl.appendChild(li);
-        });
-      }
-    }
-
-    if (boardGridViewEl) boardGridViewEl.hidden = true;
-    if (boardDetailViewEl) boardDetailViewEl.hidden = false;
-  }
-
-  async function moveBoardTaskToStatus(taskId, targetStatus, note) {
-    const task = findBoardTask(taskId);
-    if (!task || task.status === targetStatus) return;
-
-    setBoardError('');
-    closeBoardPopover();
-    const card = boardKanbanEl && boardKanbanEl.querySelector(`.dx-ws-task-card[data-task-id="${taskId}"]`);
-    if (card) card.classList.add('is-saving');
-
-    const trimmedNote = typeof note === 'string' && note.trim() ? note.trim() : null;
-
-    try {
-      const url = `${boardEndpoint}/${encodeURIComponent(taskId)}/status`;
-      const payload = trimmedNote ? { status: targetStatus, note: trimmedNote } : { status: targetStatus };
-      const res = await window.dx.api('PATCH', url, payload);
-      if (!res.ok || !res.data || !res.data.task) {
-        const msg = (res.data && res.data.error) || 'Could not update task status.';
-        setBoardError(msg);
-        showToast(msg, false);
-        return;
-      }
-
-      const updated = res.data.task;
-      const idx = boardTasks.findIndex(t => t.id === updated.id);
-      if (idx >= 0) boardTasks[idx] = updated;
-      else boardTasks.push(updated);
-
-      if (trimmedNote && boardDetailNoteInput) {
-        boardDetailNoteInput.value = '';
-      }
-
-      updateBoardProgressChrome(res.data.progress);
-      renderBoardKanban();
-      renderActiveTicketBar();
-
-      if (activeBoardTaskId === taskId && boardDetailViewEl && !boardDetailViewEl.hidden) {
-        openBoardTaskDetail(taskId);
-      }
-
-      const lbl = (BOARD_STATUS_META[updated.status] && BOARD_STATUS_META[updated.status].label) || updated.status;
-      showToast(res.data.message || `${updated.taskKey} moved to ${lbl}.`, true);
-    } catch {
-      setBoardError('Network error while updating task status.');
-      showToast('Network error while updating task status.', false);
-    } finally {
-      if (card) card.classList.remove('is-saving');
-    }
-  }
-
-  async function loadBoardDrawerData(silent) {
-    if (isPreviewMode || !boardDrawerEl) return;
-    if (!silent) {
-      setBoardError('');
-      if (!boardLoaded && boardLoadingEl) {
-        boardLoadingEl.hidden = false;
-        if (boardGridViewEl) boardGridViewEl.hidden = true;
-        if (boardDetailViewEl) boardDetailViewEl.hidden = true;
-      }
-    }
-
+  async function loadWorkspaceTasks() {
+    if (isPreviewMode) return;
     try {
       const res = await window.dx.api('GET', boardEndpoint);
-      if (!res.ok || !res.data) {
-        if (!silent) {
-          setBoardError((res.data && res.data.error) || 'Unable to load Kanban task board.');
-          if (boardGridViewEl) boardGridViewEl.hidden = false;
-        }
-        return;
-      }
+      if (!res.ok || !res.data) return;
 
-      boardLoaded = true;
-      boardReadOnly = Boolean(res.data.isReadOnlyArchive || (res.data.enrollment && res.data.enrollment.status === 'completed'));
       if (res.data.enrollment) {
         updateTopEnrollmentStatus(res.data.enrollment.status, res.data.enrollment.elapsedSeconds);
       }
       boardTasks = Array.isArray(res.data.tasks) ? res.data.tasks : [];
       activeTicketId = pickDefaultActiveTicket(boardTasks, res.data.activeTaskId || null);
-      if (res.data.progress) {
-        updateBoardProgressChrome(res.data.progress);
-      }
-      renderActiveTicketBar();
-      renderBoardKanban();
       if (!initialUrlTaskFocused && new URLSearchParams(window.location.search).get('task')) {
         initialUrlTaskFocused = true;
         focusActiveTicketCriteria();
       }
-      if (activeBoardTaskId && boardDetailViewEl && !boardDetailViewEl.hidden) {
-        if (findBoardTask(activeBoardTaskId)) {
-          openBoardTaskDetail(activeBoardTaskId);
-        } else {
-          showBoardGridView();
-        }
-      } else if (!silent && boardGridViewEl) {
-        boardGridViewEl.hidden = false;
-      }
     } catch {
-      if (!silent) {
-        setBoardError('Network error while loading Kanban task board.');
-        if (boardGridViewEl) boardGridViewEl.hidden = false;
-      }
-    } finally {
-      if (!silent && boardLoadingEl) {
-        boardLoadingEl.hidden = true;
-      }
+      // Non-blocking background sync.
     }
   }
-
-  function setBoardDrawerOpen(open) {
-    boardDrawerOpen = Boolean(open);
-    closeBoardPopover();
-    if (boardDrawerOpen) {
-      if (teamDrawerOpen) setTeamDrawerOpen(false);
-      if (prDrawerOpen) setPrDrawerOpen(false);
-      if (window.dxHints) window.dxHints.close(false);
-    }
-    if (boardDrawerEl) {
-      boardDrawerEl.classList.toggle('is-open', boardDrawerOpen);
-      boardDrawerEl.setAttribute('aria-hidden', String(!boardDrawerOpen));
-    }
-    if (boardBackdropEl) {
-      boardBackdropEl.hidden = !boardDrawerOpen;
-    }
-    if (boardToggleBtn) {
-      boardToggleBtn.setAttribute('aria-expanded', String(boardDrawerOpen));
-    }
-    if (boardDrawerOpen) {
-      if (!boardLoaded) {
-        void loadBoardDrawerData(false);
-      } else if (boardDetailViewEl && !boardDetailViewEl.hidden && activeBoardTaskId) {
-        openBoardTaskDetail(activeBoardTaskId);
-      }
-    }
-  }
-
-  if (boardToggleBtn) {
-    boardToggleBtn.addEventListener('click', () => setBoardDrawerOpen(!boardDrawerOpen));
-  }
-
-
-  if (boardDetailNoteToggleBtn && boardDetailNoteInput) {
-    boardDetailNoteToggleBtn.addEventListener('click', () => {
-      const willOpen = boardDetailNoteInput.hidden;
-      boardDetailNoteInput.hidden = !willOpen;
-      boardDetailNoteToggleBtn.setAttribute('aria-expanded', String(willOpen));
-      boardDetailNoteToggleBtn.textContent = willOpen ? 'Hide note' : '+ Add note';
-      if (willOpen) boardDetailNoteInput.focus();
-    });
-  }
-
-  if (boardCloseBtn) {
-    boardCloseBtn.addEventListener('click', () => setBoardDrawerOpen(false));
-  }
-
-  if (boardBackdropEl) {
-    boardBackdropEl.addEventListener('click', () => setBoardDrawerOpen(false));
-  }
-
-  if (boardSearchInput) {
-    boardSearchInput.addEventListener('input', () => renderBoardKanban());
-  }
-
-  boardFilterBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      activeBoardFilter = btn.dataset.wsBoardFilter || 'all';
-      boardFilterBtns.forEach(b => {
-        const on = b === btn;
-        b.classList.toggle('is-active', on);
-        b.setAttribute('aria-pressed', String(on));
-      });
-      renderBoardKanban();
-    });
-  });
-
-  if (boardDetailBackBtn) {
-    boardDetailBackBtn.addEventListener('click', showBoardGridView);
-  }
-
-  boardDetailStatusBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      if (!activeBoardTaskId) return;
-      const note = boardDetailNoteInput ? boardDetailNoteInput.value : '';
-      void moveBoardTaskToStatus(activeBoardTaskId, btn.dataset.wsDetailStatus, note);
-    });
-  });
-
-  boardPopoverItems.forEach(item => {
-    item.addEventListener('click', () => {
-      const targetStatus = item.dataset.wsPopoverStatus;
-      const taskId = boardPopoverTaskId;
-      closeBoardPopover();
-      if (taskId && targetStatus) {
-        void moveBoardTaskToStatus(taskId, targetStatus);
-      }
-    });
-  });
-
-  document.addEventListener('click', e => {
-    if (boardPopoverEl && !boardPopoverEl.hidden && !boardPopoverEl.contains(e.target) && !e.target.closest('[data-ws-status-menu]')) {
-      closeBoardPopover();
-    }
-  });
-
-  const boardBodyEl = document.getElementById('ws-board-body');
-  if (boardBodyEl) {
-    boardBodyEl.addEventListener('scroll', closeBoardPopover, { passive: true });
-  }
-  window.addEventListener('resize', closeBoardPopover);
-
-  if (boardKanbanEl) {
-    boardKanbanEl.addEventListener('click', e => {
-      const statusBtn = e.target.closest('[data-ws-status-menu]');
-      if (statusBtn) {
-        e.stopPropagation();
-        openBoardPopover(statusBtn.dataset.wsStatusMenu, statusBtn);
-        return;
-      }
-
-      const acBtn = e.target.closest('[data-ws-ac-toggle]');
-      if (acBtn) {
-        e.stopPropagation();
-        const tid = acBtn.dataset.wsAcToggle;
-        if (expandedBoardAcIds.has(tid)) expandedBoardAcIds.delete(tid);
-        else expandedBoardAcIds.add(tid);
-        renderBoardKanban();
-        return;
-      }
-
-      const quickBtn = e.target.closest('[data-ws-quick-move]');
-      if (quickBtn) {
-        e.stopPropagation();
-        void moveBoardTaskToStatus(quickBtn.dataset.wsQuickMove, quickBtn.dataset.wsTargetStatus);
-        return;
-      }
-
-      const btn = e.target.closest('[data-open-board-task]');
-      if (btn) {
-        openBoardTaskDetail(btn.dataset.openBoardTask);
-        return;
-      }
-
-      if (e.target.closest('select, option, a, button, input, label')) return;
-      const card = e.target.closest('.dx-ws-task-card');
-      if (card && card.dataset.taskId) {
-        openBoardTaskDetail(card.dataset.taskId);
-      }
-    });
-
-    boardKanbanEl.addEventListener('dragstart', e => {
-      const card = e.target.closest('.dx-ws-task-card');
-      if (!card) return;
-      closeBoardPopover();
-      draggedBoardTaskId = card.dataset.taskId;
-      card.classList.add('is-dragging');
-      if (e.dataTransfer) {
-        e.dataTransfer.effectAllowed = 'move';
-        e.dataTransfer.setData('text/plain', draggedBoardTaskId);
-      }
-    });
-
-    boardKanbanEl.addEventListener('dragend', e => {
-      const card = e.target.closest('.dx-ws-task-card');
-      if (card) card.classList.remove('is-dragging');
-      draggedBoardTaskId = null;
-      boardKanbanEl.querySelectorAll('.dx-ws-board-group.is-drag-over').forEach(g => {
-        g.classList.remove('is-drag-over');
-      });
-    });
-  }
-
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && boardDrawerOpen) {
-      if (boardPopoverEl && !boardPopoverEl.hidden) {
-        closeBoardPopover();
-      } else if (boardDetailViewEl && !boardDetailViewEl.hidden) {
-        showBoardGridView();
-      } else {
-        setBoardDrawerOpen(false);
-      }
-    }
-  });
 
   let tourSavedLayout = null;
   document.addEventListener('dx:close-drawers', e => {
     const except = e.detail && e.detail.except;
     if (except !== 'team' && teamDrawerOpen) setTeamDrawerOpen(false);
     if (except !== 'pr' && prDrawerOpen) setPrDrawerOpen(false);
-    if (except !== 'board' && boardDrawerOpen) setBoardDrawerOpen(false);
   });
   document.addEventListener('dx:tour-start', () => {
     if (!workbenchEl || !consolePanelEl) return;
@@ -4728,8 +3748,8 @@
   renderFileTabs();
   const hydrationPromise = hydrateInitialDrafts();
   void loadSubmissionHistory();
-  if (!isPreviewMode && boardDrawerEl) {
-    void loadBoardDrawerData(true);
+  if (!isPreviewMode) {
+    void loadWorkspaceTasks();
   }
   initMonaco(hydrationPromise);
 })();

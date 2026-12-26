@@ -266,131 +266,6 @@
     text-transform: uppercase;
 }
 
-/* Secondary Completion Summary Grid (below the certificate sheet) */
-.dx-cert-summary-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-}
-
-.dx-cert-summary-card {
-    background: #FFFFFF;
-    border: 1px solid #DDE3EF;
-    border-radius: 16px;
-    padding: 18px 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
-}
-
-.dx-cert-summary-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid #EAEEF6;
-}
-
-.dx-cert-summary-head h3 {
-    margin: 0;
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--ink);
-}
-
-.dx-cert-summary-meta {
-    font-size: 12px;
-    color: var(--muted);
-}
-
-.dx-cert-skills {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
-.dx-cert-skill-row {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-}
-
-.dx-cert-skill-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    font-size: 13px;
-    color: var(--ink);
-}
-
-.dx-cert-skill-meta {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.dx-cert-prof {
-    font-size: 11px;
-    font-weight: 600;
-    color: #143F9A;
-    background: var(--blue-soft);
-    border-radius: 4px;
-    padding: 2px 8px;
-}
-
-.dx-cert-skill-num {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--ink);
-}
-
-.dx-cert-skill-bar {
-    height: 6px;
-    border-radius: 999px;
-    background: #E4EAF4;
-    overflow: hidden;
-}
-
-.dx-cert-skill-bar i {
-    display: block;
-    height: 100%;
-    border-radius: 4px;
-    background: linear-gradient(90deg, var(--blue) 0%, var(--ok) 100%);
-}
-
-.dx-cert-req-list {
-    margin: 0;
-    padding-left: 18px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    font-size: 13px;
-    color: #26314A;
-    line-height: 1.5;
-}
-
-.dx-cert-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: auto;
-    padding-top: 8px;
-    border-top: 1px solid #EAEEF6;
-}
-
-.dx-cert-tag {
-    font-size: 11.5px;
-    font-weight: 600;
-    color: #26314A;
-    background: #F4F7FC;
-    border: 1px solid #DDE3EF;
-    border-radius: 8px;
-    padding: 3px 9px;
-}
-
 @media (max-width: 860px) {
     .dx-cert-canvas {
         aspect-ratio: auto;
@@ -414,10 +289,6 @@
         padding: 0 12px;
         flex-wrap: wrap;
         justify-content: center;
-    }
-
-    .dx-cert-summary-grid {
-        grid-template-columns: 1fr;
     }
 }
 
@@ -445,7 +316,6 @@
 
     .dx-side,
     .dx-cert-topbar,
-    .dx-cert-summary-grid,
     .dx-tour-fab,
     .dx-tips-fab,
     .gd-tour,

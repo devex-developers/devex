@@ -35,8 +35,6 @@
   const clearBtn = document.getElementById('catalog-clear');
   const emptyResetBtn = document.getElementById('catalog-empty-reset');
   const countEl = document.getElementById('catalog-count');
-  const activeCountEl = document.getElementById('catalog-active-count');
-  const pausedCountEl = document.getElementById('catalog-paused-count');
   const heroRandomBtn = document.getElementById('hero-random-quest');
   const heroActiveNum = document.getElementById('hero-active-num');
   const heroPausedNum = document.getElementById('hero-paused-num');
@@ -44,7 +42,6 @@
   const hudXpFill = document.getElementById('hud-xp-fill');
   const hudXpLabel = document.getElementById('hud-xp-label');
   const hudPlayerLvl = document.getElementById('hud-player-lvl');
-  const hudAvatarLvl = document.getElementById('hud-avatar-lvl');
   const xpEl = document.getElementById('catalog-xp');
   const errorEl = document.getElementById('catalog-error');
   const gridEl = document.getElementById('catalog-grid');
@@ -52,16 +49,13 @@
   const carouselHead = document.querySelector('.dx-carousel-head');
   const carouselViewport = document.getElementById('carousel-viewport');
   const carouselRange = document.getElementById('carousel-range');
-  const carouselHint = document.getElementById('carousel-hint');
   const carouselPage = document.getElementById('carousel-page');
 
   const dialog = document.getElementById('brief-dialog');
   const briefTitle = document.getElementById('brief-title');
   const briefSubtitle = document.getElementById('brief-subtitle');
   const briefBadges = document.getElementById('brief-badges');
-  const briefStateBanner = document.getElementById('brief-state-banner');
   const briefBody = document.getElementById('brief-body');
-  const briefReward = document.getElementById('brief-reward');
   const briefDropBtn = document.getElementById('brief-drop-btn');
   const briefPauseBtn = document.getElementById('brief-pause-btn');
   const briefBoardBtn = document.getElementById('brief-board-btn');
@@ -264,8 +258,6 @@
   function updateEnrollmentHud(activeCount, pausedCount, earnedXp) {
     if (heroActiveNum) heroActiveNum.textContent = `(${activeCount})`;
     if (heroPausedNum) heroPausedNum.textContent = `(${pausedCount})`;
-    if (activeCountEl) activeCountEl.textContent = `★ ${activeCount} Active`;
-    if (pausedCountEl) pausedCountEl.textContent = `⏸ ${pausedCount} Paused`;
 
     const xp = Math.max(0, Number(earnedXp) || 0);
     const level = 1 + Math.floor(xp / 500);
@@ -274,7 +266,6 @@
     if (hudXpFill) hudXpFill.style.width = `${levelProgress}%`;
     if (hudXpLabel) hudXpLabel.textContent = `${xp} / ${level * 500} XP`;
     if (hudPlayerLvl) hudPlayerLvl.textContent = `LVL ${level}`;
-    if (hudAvatarLvl) hudAvatarLvl.textContent = String(level);
     if (xpEl) xpEl.textContent = `${xpToNext} XP to LVL ${level + 1}`;
   }
 
@@ -476,7 +467,6 @@
     const pages = Math.max(1, Math.ceil(cards / perView));
 
     if (carouselHead) carouselHead.hidden = cards === 0;
-    if (carouselHint) carouselHint.hidden = cards <= perView;
 
     const maxScroll = Math.max(0, gridEl.scrollWidth - gridEl.clientWidth);
     const hasPrev = gridEl.scrollLeft > 4;
@@ -624,9 +614,6 @@
     briefPrimaryBtn.classList.remove('is-enrolled-active', 'is-enrolled-paused');
 
     const isEnrolledLifecycle = canEnroll && (status === 'active' || status === 'paused');
-    if (briefReward) {
-      briefReward.hidden = isEnrolledLifecycle;
-    }
 
     if (briefDropBtn) {
       briefDropBtn.hidden = !isEnrolledLifecycle;
@@ -792,8 +779,6 @@
     briefBadges.innerHTML = '';
     briefTitle.textContent = 'Loading specification...';
     briefSubtitle.textContent = '';
-    if (briefReward) briefReward.textContent = '';
-    if (briefStateBanner) briefStateBanner.hidden = true;
     if (briefDropBtn) briefDropBtn.hidden = true;
     if (briefPauseBtn) briefPauseBtn.hidden = true;
     if (briefBoardBtn) briefBoardBtn.hidden = true;
@@ -830,7 +815,6 @@
 
     briefTitle.textContent = s.title;
     briefSubtitle.textContent = s.roleTrack || '';
-    if (briefReward) briefReward.textContent = `${s.estimatedMinutes} min · +${s.xpReward} XP`;
     renderDialogEnrollmentState(s);
 
     briefBody.innerHTML = '';
