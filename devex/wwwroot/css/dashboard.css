@@ -134,7 +134,7 @@
   font-size: 28px;
   font-weight: 600;
   letter-spacing: -0.025em;
-  color: #FFFFFF;
+  color: #FFBD59;
   line-height: 1.05;
   display: inline-flex;
   align-items: baseline;
@@ -153,7 +153,7 @@
   font-weight: 500;
   text-transform: none;
   letter-spacing: 0;
-  color: #FFBD59;
+  color: #FFFFFF;
 }
 
 .dx-dash-metric-prog {
@@ -2625,6 +2625,38 @@
   letter-spacing: -0.03em;
   color: var(--ink);
   line-height: 1;
+}
+
+.dx-skill-card--pass .dx-skill-score {
+  color: var(--ok);
+}
+
+.dx-skill-card--info .dx-skill-score {
+  color: var(--blue);
+}
+
+.dx-skill-card--warn .dx-skill-score {
+  color: #B45309;
+}
+
+.dx-skill-card--neutral .dx-skill-score {
+  color: #64748B;
+}
+
+.dx-skills-scorecard-tier--advanced {
+  color: #34D399;
+}
+
+.dx-skills-scorecard-tier--proficient {
+  color: #60A5FA;
+}
+
+.dx-skills-scorecard-tier--developing {
+  color: #FBBF24;
+}
+
+.dx-skills-scorecard-tier--beginner {
+  color: #CBD5E1;
 }
 
 .dx-skill-score-cap {

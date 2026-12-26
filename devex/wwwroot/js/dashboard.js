@@ -356,7 +356,7 @@
     const wsUrl = `/simulations/${encodeURIComponent(ch.scenarioCode)}/workspace`;
     if (feedWsLinkEl) {
       feedWsLinkEl.href = wsUrl;
-      feedWsLinkEl.textContent = 'Open Workspace →';
+      feedWsLinkEl.textContent = 'Open Workspace';
     }
 
     if (!rosterListEl) return;

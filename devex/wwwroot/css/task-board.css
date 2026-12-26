@@ -122,9 +122,14 @@
     box-shadow: none;
 }
 
-.dx-board-hero .dx-board-hud-summary,
-.dx-board-hero .dx-board-hud-pct {
+.dx-board-hero .dx-board-hud-summary {
     color: rgba(255, 255, 255, 0.92);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+.dx-board-hero .dx-board-hud-pct {
+    color: #ffbd59;
     font-weight: 500;
     font-variant-numeric: tabular-nums;
 }
@@ -163,17 +168,17 @@
 }
 
 .dx-board-hero .dx-board-actions .dx-hero-btn--util {
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(15, 23, 66, 0.42);
     border: 1px solid rgba(255, 255, 255, 0.22);
     border-radius: 8px;
-    color: rgba(255, 255, 255, 0.92);
+    color: #FFFFFF;
     font-weight: 500;
     box-shadow: none;
 }
 
 .dx-board-hero .dx-board-actions .dx-hero-btn--util:hover,
 .dx-board-hero .dx-board-actions .dx-hero-btn--util[aria-expanded="true"] {
-    background: rgba(255, 255, 255, 0.16);
+    background: rgba(15, 23, 66, 0.58);
     border-color: rgba(255, 255, 255, 0.34);
     color: #FFFFFF;
 }

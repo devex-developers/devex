@@ -65,7 +65,7 @@
 
                 <div class="dx-skills-scorecard-meta">
                     <span class="dx-skills-scorecard-lbl">Overall Proficiency</span>
-                    <strong class="dx-skills-scorecard-tier">@skills.OverallProficiency</strong>
+                    <strong class="dx-skills-scorecard-tier dx-skills-scorecard-tier--@(skills.OverallProficiency.ToLowerInvariant().Replace(" ", "-"))">@skills.OverallProficiency</strong>
                     <div class="dx-skills-scorecard-stats dx-num">
                         <span>@completed.Count @(completed.Count == 1 ? "Certificate" : "Certificates")</span>
                         <span class="dx-skills-scorecard-dot" aria-hidden="true">·</span>
@@ -169,32 +169,48 @@
                     var certUrl = $"/dashboard/results/{Uri.EscapeDataString(sim.ScenarioCode)}/certificate";
                     var resultUrl = $"/dashboard/results/{Uri.EscapeDataString(sim.ScenarioCode)}";
                     var completedUtc = (sim.CompletedAt ?? sim.LastActivityAt).ToUniversalTime();
-                    var scoreVal = sim.BestScore ?? sim.LatestScore ?? 100;
+                    var scoreVal = Math.Clamp(sim.BestScore ?? sim.LatestScore ?? 100, 0, 100);
+                    const double certCirc = 150.796;
+                    var certOffset = (certCirc * (1.0 - (scoreVal / 100.0))).ToString("0.##", CultureInfo.InvariantCulture);
 
                     <article class="dx-cert-list-row">
                         <div class="dx-cert-list-lead">
-                            <div class="dx-res-score dx-res-score--pass" aria-label="Score @scoreVal out of 100">
-                                <span class="dx-num dx-res-score-num">@scoreVal</span>
-                                <span class="dx-res-score-cap">/ 100</span>
+                            <div class="dx-cert-ring-wrap" aria-label="Score @scoreVal percent">
+                                <svg class="dx-cert-ring" viewBox="0 0 56 56" width="54" height="54" aria-hidden="true">
+                                    <circle class="dx-cert-ring-track" cx="28" cy="28" r="24" />
+                                    <circle class="dx-cert-ring-fill" cx="28" cy="28" r="24" stroke-dasharray="150.796" stroke-dashoffset="@certOffset" />
+                                </svg>
+                                <span class="dx-num dx-cert-ring-val">@(scoreVal)%</span>
                             </div>
                             <div class="dx-cert-list-info">
-                                <div class="dx-res-eyebrow">
-                                    <span class="dx-id dx-dash-ticket">@sim.TicketId</span>
-                                    <span class="dx-badge dx-badge--@sim.DifficultyLevel">@FormatDifficulty(sim.DifficultyLevel)</span>
-                                    <span class="dx-xp-pill">+@sim.XpReward XP</span>
-                                </div>
+                                <span class="dx-id dx-cert-ticket">@sim.TicketId</span>
                                 <h3 class="dx-res-title">
                                     <a href="@certUrl">@sim.ScenarioTitle</a>
                                 </h3>
                                 <p class="dx-res-sub">
-                                    @sim.CompanyName - Completed <time datetime="@completedUtc.ToString("O")" data-skill-date>@completedUtc.ToString("MMM d, yyyy")</time>
+                                    @sim.CompanyName · <time datetime="@completedUtc.ToString("O")" data-skill-date>@completedUtc.ToString("MMM d, yyyy")</time>
                                 </p>
+                            </div>
+                        </div>
+
+                        <div class="dx-cert-metrics">
+                            <div class="dx-cert-metric">
+                                <span class="dx-cert-metric-lbl">Difficulty</span>
+                                <span class="dx-cert-metric-val dx-cert-metric-val--@sim.DifficultyLevel">@FormatDifficulty(sim.DifficultyLevel)</span>
+                            </div>
+                            <div class="dx-cert-metric">
+                                <span class="dx-cert-metric-lbl">Score</span>
+                                <span class="dx-cert-metric-val dx-num">@scoreVal/100</span>
+                            </div>
+                            <div class="dx-cert-metric">
+                                <span class="dx-cert-metric-lbl">XP</span>
+                                <span class="dx-cert-metric-val dx-num">+@sim.XpReward</span>
                             </div>
                         </div>
 
                         <div class="dx-res-actions">
                             <a class="dx-dash-btn-sub" href="@resultUrl">View Results</a>
-                            <a class="dx-dash-btn-primary" href="@certUrl">View Certificate</a>
+                            <a class="dx-cert-btn-primary" href="@certUrl">View Certificate</a>
                         </div>
                     </article>
                 }

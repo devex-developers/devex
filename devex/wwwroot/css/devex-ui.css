@@ -1564,10 +1564,10 @@
 .dx-player-lvl {
   font-variant-numeric: tabular-nums;
   font-size: 11px;
-  font-weight: 500;
-  color: #e2e8f0;
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, .2);
+  font-weight: 600;
+  color: #0f172a;
+  background: #FFBD59;
+  border: 1px solid #FFBD59;
   padding: 2px 6px;
   border-radius: 4px;
   letter-spacing: .02em
@@ -2452,7 +2452,7 @@
 
 .dx-card-title {
   font-size: 16.5px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: -0.015em;
   line-height: 1.35;
   margin: 0;
@@ -2528,7 +2528,7 @@
   flex-wrap: wrap
 }
 
-.dx-chips--compact .dx-tag + .dx-tag::before {
+.dx-chips--compact .dx-tag+.dx-tag::before {
   content: "·";
   margin: 0 6px;
   color: #cbd5e1
@@ -2696,19 +2696,21 @@ a.dx-btn-workspace {
   gap: 6px;
   height: 36px;
   padding: 0 13px;
-  border-radius: 10px;
-  background: var(--ink);
-  color: #fff !important;
+  border-radius: 8px;
+  background: #ffbd59;
+  border: 1px solid #ffbd59;
+  color: #0f172a !important;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   text-decoration: none !important;
   white-space: nowrap;
-  transition: background .14s ease
+  transition: background .14s ease, border-color .14s ease
 }
 
 a.dx-btn-workspace:hover {
-  background: #1A2540;
-  color: #fff !important;
+  background: #ffc975;
+  border-color: #ffc975;
+  color: #0f172a !important;
   text-decoration: none !important
 }
 
@@ -2827,38 +2829,70 @@ a.dx-btn-brief-ghost:hover {
 
 .dx-spec-ticket,
 .dx-spec-code {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, .14);
-  color: #E8F0FF;
-  border: 1px solid rgba(255, 255, 255, .2)
+  font-size: 12.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  border: 0
+}
+
+.dx-spec-main .dx-spec-ticket,
+.dx-spec-main .dx-spec-code {
+  color: #475569
+}
+
+.dx-spec-main .dx-spec-status-pill {
+  color: #0F172A
+}
+
+.dx-dialog-actions .dx-spec-status-pill {
+  color: #0F172A;
+  margin-right: 8px
+}
+
+.dx-spec-main .dx-spec-badges {
+  margin-bottom: 12px
+}
+
+.dx-spec-main .dx-spec-badges:empty {
+  display: none
+}
+
+.dx-spec-main .dx-pips {
+  display: none
 }
 
 .dx-spec-status-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11.5px;
-  font-weight: 600;
-  padding: 2.5px 10px;
-  border-radius: 999px;
-  background: rgba(7, 16, 63, .42);
-  color: #EFF6FF;
-  border: 1px solid rgba(255, 255, 255, .22);
-  backdrop-filter: blur(6px)
+  font-size: 12.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.88);
+  border: 0;
+  backdrop-filter: none
 }
 
 .dx-spec-status-pill .dx-enr-dot {
-  width: 7px;
-  height: 7px
+  width: 6px;
+  height: 6px;
+  box-shadow: none
 }
 
 .dx-spec-modal-head .dx-diff {
-  background: rgba(255, 255, 255, .16);
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, .22)
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  border: 0;
+  padding: 0;
+  font-size: 12.5px;
+  font-weight: 500
 }
 
 .dx-dialog[data-difficulty="beginner"] .dx-spec-modal-head .dx-diff {
@@ -3651,12 +3685,12 @@ a.dx-btn-brief-ghost:hover {
   display: flex;
   align-items: center;
   gap: 12px;
-  background: #07103F;
-  color: #fff;
-  border: 1px solid rgba(253, 230, 138, .36);
-  border-radius: 16px;
-  padding: 14px 14px 14px 18px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 18px 40px rgba(7, 16, 63, .35);
+  background: #FFFFFF;
+  color: #0F172A;
+  border: 1px solid #D5DCE8;
+  border-radius: 12px;
+  padding: 12px 12px 12px 16px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
   max-width: 380px
 }
 
@@ -3672,10 +3706,10 @@ a.dx-btn-brief-ghost:hover {
 .dx-toast-close {
   width: 24px;
   height: 24px;
-  border-radius: 7px;
+  border-radius: 6px;
   border: 0;
   background: transparent;
-  color: rgba(255, 255, 255, .68);
+  color: #64748B;
   font: inherit;
   font-size: 16px;
   line-height: 1;
@@ -3689,40 +3723,42 @@ a.dx-btn-brief-ghost:hover {
 }
 
 .dx-toast-close:hover {
-  background: rgba(255, 255, 255, .14);
-  color: #fff
+  background: #F1F5F9;
+  color: #0F172A
 }
 
 .dx-toast-close:focus-visible {
-  outline: 2px solid rgba(253, 230, 138, .8);
+  outline: 2px solid var(--blue);
   outline-offset: 1px
 }
 
 .dx-quest-toast.is-show {
-  animation: dx-dialog-pop .25s cubic-bezier(.2, .7, .3, 1)
+  animation: dx-dialog-pop .2s cubic-bezier(.2, .7, .3, 1)
 }
 
 .dx-toast-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: rgba(253, 230, 138, .18);
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #F1F5F9;
+  color: #334155;
   display: grid;
   place-items: center;
-  font-size: 16px;
+  font-size: 13px;
   flex-shrink: 0
 }
 
 .dx-quest-toast strong {
   display: block;
-  font-size: 14px;
-  color: #FDE68A
+  font-size: 13px;
+  font-weight: 600;
+  color: #0F172A
 }
 
 .dx-quest-toast p {
   margin: 2px 0 0;
   font-size: 12px;
-  color: #D6E5FF
+  color: #475569
 }
 
 @container (min-width:1320px) {
@@ -3795,26 +3831,31 @@ a.dx-btn-brief-ghost:hover {
 .dx-stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  gap: 8px;
   margin-bottom: 16px;
   text-align: center
 }
 
 .dx-stat {
-  background: #F3F5F9;
-  border-radius: 14px;
-  padding: 12px 6px
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 12px 8px
 }
 
 .dx-stat b {
   display: block;
-  font-size: 24px;
-  letter-spacing: -.02em
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.02em;
+  color: #0F172A
 }
 
 .dx-stat span {
   font-size: 12px;
-  color: var(--muted)
+  font-weight: 500;
+  color: #64748B
 }
 
 .dx-enr {
@@ -3823,50 +3864,66 @@ a.dx-btn-brief-ghost:hover {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px
+  gap: 0
 }
 
 .dx-enr li {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
-  font-size: 14px
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid #F1F5F9;
+  font-size: 13.5px
+}
+
+.dx-enr li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0
 }
 
 .dx-enr a {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap
+  white-space: nowrap;
+  color: #0F172A;
+  font-weight: 500;
+  text-decoration: none
+}
+
+.dx-enr a:hover {
+  color: var(--blue);
+  text-decoration: underline
 }
 
 .dx-st {
   flex-shrink: 0;
-  padding: 4px 10px;
-  border-radius: 999px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
   font-size: 12px;
-  font-weight: 700
+  font-weight: 500
 }
 
 .dx-st--active {
-  background: #E6EEFF;
-  color: #143F9A
+  background: transparent;
+  color: var(--blue)
 }
 
 .dx-st--paused {
-  background: #FFF1D6;
-  color: #8A5200
+  background: transparent;
+  color: #B45309
 }
 
 .dx-st--completed {
-  background: #E3F6EC;
-  color: #0B6B42
+  background: transparent;
+  color: #0F7A4B
 }
 
 .dx-st--dropped {
-  background: #EEF1F6;
-  color: #566178
+  background: transparent;
+  color: #64748B
 }
 
 .dx-topbar {
@@ -4056,9 +4113,9 @@ a.dx-btn-brief-ghost:hover {
   left: 0;
   right: 0;
   background: #FFFFFF;
-  border: 1px solid #D5DCE8;
-  border-radius: 12px;
-  box-shadow: 0 14px 32px rgba(11, 18, 32, 0.14);
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
   z-index: 80;
   overflow: hidden;
 }
@@ -4071,36 +4128,36 @@ a.dx-btn-brief-ghost:hover {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px;
-  padding: 6px;
-  border-bottom: 1px solid #EEF1F7;
-  background: #FAFBFD;
+  padding: 5px;
+  border-bottom: 1px solid #F1F5F9;
+  background: #F8FAFC;
 }
 
 .dx-side-switch-tab {
   height: 26px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: 6px;
   background: transparent;
-  color: #475569;
+  color: #64748B;
   font: inherit;
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
 }
 
 .dx-side-switch-tab.is-active {
-  background: #FFFFFF;
-  border-color: #D5DCE8;
-  color: var(--blue);
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #FFFFFF;
 }
 
 .dx-side-switch-list {
   max-height: 240px;
   overflow-y: auto;
-  padding: 6px;
+  padding: 8px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 
 .dx-side-switch-opt {
@@ -4110,20 +4167,20 @@ a.dx-btn-brief-ghost:hover {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 9px;
-  border-radius: 8px;
+  padding: 10px 12px;
+  border-radius: 6px;
   text-align: left;
   cursor: pointer;
-  color: var(--ink);
+  color: #0F172A;
   font: inherit;
 }
 
 .dx-side-switch-opt:hover {
-  background: #F3F6FB;
+  background: #F8FAFC;
 }
 
 .dx-side-switch-opt.is-active {
-  background: #EEF4FF;
+  background: #F1F5F9;
 }
 
 .dx-side-switch-dot {
@@ -4157,8 +4214,8 @@ a.dx-btn-brief-ghost:hover {
 
 .dx-side-switch-opt-ticket {
   font-size: 10.5px;
-  font-weight: 700;
-  color: #475569;
+  font-weight: 600;
+  color: var(--blue);
 }
 
 .dx-side-switch-opt-badge {

@@ -2677,8 +2677,18 @@
 
       teamChannelData = res.data;
       const ch = res.data.channel;
-      if (teamTitleEl) teamTitleEl.textContent = ch.squadName || 'Team Channel';
-      if (teamSubEl) teamSubEl.textContent = `${ch.companyName || ''} · ${ch.ticketId || scenarioCode}`;
+      if (teamTitleEl) teamTitleEl.textContent = ch.companyName || ch.squadName || 'Team Channel';
+      const activeLblEl = document.getElementById('ws-top-active-lbl');
+      if (activeLblEl && typeof ch.elapsedSeconds === 'number' && ch.elapsedSeconds > 0) {
+        const hrs = Math.floor(ch.elapsedSeconds / 3600);
+        const mins = Math.floor((ch.elapsedSeconds % 3600) / 60);
+        const secs = ch.elapsedSeconds % 60;
+        activeLblEl.textContent = hrs > 0
+          ? `Active · ${hrs}h ${mins}m`
+          : mins > 0
+            ? `Active · ${mins}m ${secs}s`
+            : `Active · ${secs}s`;
+      }
       updateSquadBadge(ch.unreadCount);
       if (teamComposerEl) {
         teamComposerEl.hidden = ch.enrollmentStatus === 'completed';
@@ -3869,69 +3879,21 @@
     specReqCards.forEach(card => {
       const reqId = (card.dataset.reqId || '').toLowerCase();
       const task = byReq.get(reqId) || null;
-      const isSelected = Boolean(task && task.id === activeTicketId);
-      card.classList.toggle('is-active-ticket', isSelected);
-      card.classList.toggle('is-ticket-selectable', Boolean(task));
-
-      if (task) {
-        card.setAttribute('tabindex', '0');
-        card.setAttribute('aria-pressed', String(isSelected));
-        card.title = isSelected
-          ? `Active ticket (${task.taskKey}). Saving code automatically tracks progress here.`
-          : `Click to set ${task.taskKey} as your active ticket. Saving code moves it to In Progress.`;
-      } else {
-        card.removeAttribute('tabindex');
-        card.removeAttribute('aria-pressed');
-        card.removeAttribute('title');
-      }
+      card.classList.remove('is-active-ticket', 'is-ticket-selectable');
+      card.removeAttribute('tabindex');
+      card.removeAttribute('aria-pressed');
+      card.removeAttribute('title');
 
       const head = card.querySelector('.dx-ws-req-top') || card.querySelector('.dx-ws-req-head');
       if (!head) return;
-      let metaWrap = head.querySelector('.dx-ws-req-meta');
-      if (!task) {
-        if (metaWrap) metaWrap.remove();
-        return;
-      }
-      if (!metaWrap) {
-        metaWrap = document.createElement('span');
-        metaWrap.className = 'dx-ws-req-meta';
-        head.appendChild(metaWrap);
-      }
-
-      const meta = BOARD_STATUS_META[task.status] || BOARD_STATUS_META.todo;
-      const label = task.subStatus === 'changes_requested'
-        ? 'Changes Requested'
-        : task.subStatus === 'blocked'
-          ? 'Blocked'
-          : meta.label;
-      const stateCls = task.subStatus === 'changes_requested'
-        ? 'is-changes'
-        : task.subStatus === 'blocked'
-          ? 'is-blocked'
-          : `is-${task.status}`;
-
-      metaWrap.innerHTML = '';
-      if (isSelected) {
-        const activePill = document.createElement('span');
-        activePill.className = 'dx-ws-req-active-pill';
-        activePill.innerHTML = '<i aria-hidden="true"></i>Active';
-        metaWrap.appendChild(activePill);
-      } else if (task.status !== 'done') {
-        const cue = document.createElement('span');
-        cue.className = 'dx-ws-req-set-cue';
-        cue.textContent = 'Set active';
-        metaWrap.appendChild(cue);
-      }
-
-      const statusEl = document.createElement('span');
-      statusEl.className = `dx-ws-req-status ${stateCls}`;
-      statusEl.textContent = label;
-      metaWrap.appendChild(statusEl);
+      const metaWrap = head.querySelector('.dx-ws-req-meta');
+      if (metaWrap) metaWrap.remove();
+      const oldActivePill = head.querySelector('.dx-ws-req-active-pill');
+      if (oldActivePill) oldActivePill.remove();
     });
   }
 
   function setActiveTicket(taskId, announce) {
-    const prevId = activeTicketId;
     activeTicketId = taskId || '';
     try {
       if (activeTicketStorageKey && activeTicketId) {
@@ -3943,12 +3905,6 @@
     renderActiveTicketBar();
     if (boardLoaded) {
       renderBoardKanban();
-    }
-    if (announce && activeTicketId && activeTicketId !== prevId) {
-      const task = findBoardTask(activeTicketId);
-      if (task) {
-        showToast(`Active ticket set to ${task.taskKey}. Saving code will track progress here.`, true);
-      }
     }
   }
 
@@ -4554,21 +4510,7 @@
     boardToggleBtn.addEventListener('click', () => setBoardDrawerOpen(!boardDrawerOpen));
   }
 
-  specReqCards.forEach(card => {
-    const activateCard = () => {
-      const reqId = (card.dataset.reqId || '').toLowerCase();
-      if (!reqId) return;
-      const match = getLearnerTasks().find(t => String(t.requirementId || '').toLowerCase() === reqId);
-      if (match) setActiveTicket(match.id, true);
-    };
-    card.addEventListener('click', activateCard);
-    card.addEventListener('keydown', e => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        activateCard();
-      }
-    });
-  });
+  // Manual ticket selection on requirement cards disabled.
 
   if (boardDetailNoteToggleBtn && boardDetailNoteInput) {
     boardDetailNoteToggleBtn.addEventListener('click', () => {

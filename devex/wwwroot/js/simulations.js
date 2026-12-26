@@ -295,7 +295,16 @@
 
     const top = el('div', 'dx-card-top');
     const badges = el('div', 'dx-card-badges');
+    if (s.teamContext && s.teamContext.ticketId) {
+      badges.appendChild(el('span', 'dx-id dx-ticket-id', s.teamContext.ticketId));
+      const sep1 = el('span', 'dx-meta-sep', '·');
+      sep1.setAttribute('aria-hidden', 'true');
+      badges.appendChild(sep1);
+    }
     badges.appendChild(el('span', `dx-badge dx-badge--${s.difficultyLevel}`, formatDifficulty(s.difficultyLevel)));
+    const sep2 = el('span', 'dx-meta-sep', '·');
+    sep2.setAttribute('aria-hidden', 'true');
+    badges.appendChild(sep2);
     badges.appendChild(el('span', 'dx-time-pill', `${s.estimatedMinutes} min`));
 
     top.appendChild(badges);
@@ -304,7 +313,6 @@
 
     const head = el('div', 'dx-card-head');
     head.appendChild(el('h2', 'dx-card-title', s.title));
-    head.appendChild(el('p', 'dx-role-track', s.roleTrack));
     if (s.overview) {
       head.appendChild(el('p', 'dx-scenario-overview', s.overview));
     }
@@ -325,10 +333,15 @@
     tRow.appendChild(el('span', 'dx-context-k', 'Team'));
     const tVal = el('span', 'dx-context-v');
     tVal.appendChild(el('strong', null, s.teamContext.squadName));
-    tVal.appendChild(el('span', 'dx-dot', '·'));
-    tVal.appendChild(el('span', 'dx-id dx-ticket-pill', s.teamContext.ticketId));
     tRow.appendChild(tVal);
     strip.appendChild(tRow);
+
+    const rRow = el('div', 'dx-context-row');
+    rRow.appendChild(el('span', 'dx-context-k', 'Role'));
+    const rVal = el('span', 'dx-context-v');
+    rVal.appendChild(el('strong', null, s.roleTrack || ''));
+    rRow.appendChild(rVal);
+    strip.appendChild(rRow);
 
     content.appendChild(strip);
 
@@ -356,7 +369,7 @@
       sec.appendChild(pauseBtn);
 
       const pri = el('div', 'dx-card-actions-pri');
-      const briefBtn = el('button', 'dx-btn-brief-ghost', 'Brief');
+      const briefBtn = el('button', 'dx-btn-brief-ghost', 'Details');
       briefBtn.type = 'button';
       briefBtn.dataset.viewBrief = s.code;
       pri.appendChild(briefBtn);
@@ -369,7 +382,7 @@
       foot.appendChild(pri);
     } else if (canEnroll && status === 'paused') {
       const pri = el('div', 'dx-card-actions-pri dx-card-actions-pri--solo');
-      const briefBtn = el('button', 'dx-btn-brief-ghost', 'Brief');
+      const briefBtn = el('button', 'dx-btn-brief-ghost', 'Details');
       briefBtn.type = 'button';
       briefBtn.dataset.viewBrief = s.code;
       pri.appendChild(briefBtn);
@@ -384,7 +397,7 @@
       foot.appendChild(pri);
     } else if (canEnroll && status === 'completed') {
       const pri = el('div', 'dx-card-actions-pri dx-card-actions-pri--solo');
-      const briefBtn = el('button', 'dx-btn-brief-ghost', 'Brief');
+      const briefBtn = el('button', 'dx-btn-brief-ghost', 'Details');
       briefBtn.type = 'button';
       briefBtn.dataset.viewBrief = s.code;
       pri.appendChild(briefBtn);
@@ -571,7 +584,7 @@
     const enrollment = scenario ? scenario.enrollment : null;
     const status = enrollment ? enrollment.status : '';
 
-    const existingHeaderBadge = briefBadges ? briefBadges.querySelector('[data-dialog-enrollment-badge]') : null;
+    const existingHeaderBadge = document.querySelector('[data-dialog-enrollment-badge]');
     if (existingHeaderBadge) existingHeaderBadge.remove();
 
     if (briefBadges && enrollment && status) {
@@ -601,7 +614,11 @@
 
       updatePillText();
       pill.appendChild(labelEl);
-      briefBadges.appendChild(pill);
+      if (briefBoardBtn && briefBoardBtn.parentNode) {
+        briefBoardBtn.parentNode.insertBefore(pill, briefBoardBtn);
+      } else {
+        briefBadges.appendChild(pill);
+      }
 
       if (status === 'active' && dialog && dialog.open) {
         activeTimerInterval = setInterval(() => {
@@ -651,7 +668,7 @@
       briefWorkspaceBtn.hidden = !showWorkspace;
       if (showWorkspace) {
         briefWorkspaceBtn.href = `/simulations/${encodeURIComponent(scenario.code)}/workspace`;
-        briefWorkspaceBtn.textContent = status === 'active' ? 'Open Workspace →' : 'Inspect Workspace →';
+        briefWorkspaceBtn.textContent = status === 'active' ? 'Open Workspace' : 'Inspect Workspace';
       }
     }
 
@@ -732,13 +749,13 @@
     }
 
     if (action === 'enroll') {
-      showQuestToast('Simulation Started', `${updated.scenarioTitle} is now active.`, '✓');
+      showQuestToast('Simulation Started', `${updated.scenarioTitle} is now active`, '✓');
     } else if (action === 'pause') {
-      showQuestToast('Simulation Paused', `${updated.scenarioTitle} paused. Resume anytime.`, '⏸');
+      showQuestToast('Simulation Paused', `${updated.scenarioTitle} paused`, '⏸');
     } else if (action === 'resume') {
-      showQuestToast('Simulation Resumed', `${updated.scenarioTitle} is active again.`, '▶');
+      showQuestToast('Simulation Resumed', `${updated.scenarioTitle} is active again`, '▶');
     } else if (action === 'drop') {
-      showQuestToast('Simulation Dropped', `You dropped out of ${updated.scenarioTitle}.`, '✕');
+      showQuestToast('Simulation Dropped', `Dropped ${updated.scenarioTitle}`, '✕');
     }
 
     await fetchCatalog();
@@ -819,14 +836,13 @@
     currentModalScenario = s;
     dialog.dataset.difficulty = (s.difficultyLevel || '').toLowerCase();
 
+    const oldHeaderTicket = briefTitle && briefTitle.parentNode ? briefTitle.parentNode.querySelector('.dx-spec-ticket') : null;
+    if (oldHeaderTicket) oldHeaderTicket.remove();
+    if (briefTitle && briefTitle.parentNode && s.teamContext && s.teamContext.ticketId) {
+      briefTitle.parentNode.insertBefore(el('span', 'dx-id dx-spec-ticket', s.teamContext.ticketId), briefTitle);
+    }
+
     briefBadges.innerHTML = '';
-    if (s.teamContext && s.teamContext.ticketId) {
-      briefBadges.appendChild(el('span', 'dx-id dx-spec-ticket', s.teamContext.ticketId));
-    }
-    if (s.code) {
-      briefBadges.appendChild(el('span', 'dx-id dx-spec-code', s.code));
-    }
-    briefBadges.appendChild(createDifficultyBadge(s.difficultyLevel));
 
     briefTitle.textContent = s.title;
     briefSubtitle.textContent = s.roleTrack || '';
@@ -954,6 +970,9 @@
       skillsRow.appendChild(el('span', 'dx-spec-skills-lbl', 'Focus'));
       skills.forEach(sk => skillsRow.appendChild(el('span', 'dx-spec-skill-chip', sk)));
       ovSec.appendChild(skillsRow);
+    }
+    if (briefBadges) {
+      main.appendChild(briefBadges);
     }
     main.appendChild(ovSec);
 
