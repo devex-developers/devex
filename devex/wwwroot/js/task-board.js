@@ -216,37 +216,16 @@
 
   function renderOwnerStrip() {
     if (!ownerFilterEl) return;
-    const seenMates = new Map();
-    tasks.forEach(t => {
-      if (t.ownerKind === 'teammate' && t.assigneePersonaId && !seenMates.has(t.assigneePersonaId)) {
-        seenMates.set(t.assigneePersonaId, {
-          id: t.assigneePersonaId,
-          name: t.assigneeName || 'Teammate',
-          initials: t.assigneeInitials || 'TM'
-        });
-      }
-    });
 
     const buttons = [
       { key: 'all', label: 'All', title: 'All squad tickets' },
       { key: 'learner', label: 'You', title: `Assigned to ${playerName}` },
       { key: 'unassigned', label: 'Unassigned', title: 'Unassigned backlog tickets' }
     ];
-    seenMates.forEach(mate => {
-      buttons.push({
-        key: `mate:${mate.id}`,
-        label: mate.initials,
-        title: `Assigned to ${mate.name} (read-only)`,
-        isAvatar: true,
-        isMate: true
-      });
-    });
 
     ownerFilterEl.innerHTML = buttons.map(b => {
       const activeCls = activeOwnerFilter === b.key ? ' is-active' : '';
-      const avatarCls = b.isAvatar ? ' dx-owner-chip--avatar' : '';
-      const mateCls = b.isMate ? ' is-mate' : '';
-      return `<button type="button" class="dx-owner-chip${avatarCls}${mateCls}${activeCls}" data-owner-filter="${escapeHtml(b.key)}" title="${escapeHtml(b.title)}" aria-pressed="${activeOwnerFilter === b.key}">${escapeHtml(b.label)}</button>`;
+      return `<button type="button" class="dx-owner-chip${activeCls}" data-owner-filter="${escapeHtml(b.key)}" title="${escapeHtml(b.title)}" aria-pressed="${activeOwnerFilter === b.key}">${escapeHtml(b.label)}</button>`;
     }).join('');
   }
 
@@ -366,10 +345,6 @@
         const savingCls = inFlightIds.has(task.id) ? ' is-saving' : '';
         const mateCls = isMate ? ' is-teammate' : '';
         const overdueCls = isOverdue(task) ? ' is-overdue' : '';
-        const criteriaCount = Array.isArray(task.acceptanceCriteria) ? task.acceptanceCriteria.length : 0;
-        const criteriaPill = criteriaCount > 0
-          ? `<span class="dx-task-ac-pill">${criteriaCount === 1 ? '1 criterion' : `${criteriaCount} criteria`}</span>`
-          : '';
         const firstName = isMate && task.assigneeName
           ? String(task.assigneeName).trim().split(/\s+/)[0]
           : 'Teammate';
@@ -392,7 +367,6 @@
             <div class="dx-task-tags">
               ${subStatusHtml(task.subStatus)}
               <span class="dx-id dx-task-req-pill">${escapeHtml(task.requirementId)}</span>
-              ${criteriaPill}
               <span class="dx-task-due${overdueCls}" title="Deadline">Due ${escapeHtml(formatDateTime(task.dueAt))}</span>
             </div>
             <div class="dx-task-card-foot">
@@ -532,7 +506,7 @@
       topRow.appendChild(title);
       left.appendChild(topRow);
 
-      if (item.summary) {
+      if (item.summary && item.summary !== 'Assigned on scenario enrollment') {
         const note = document.createElement('span');
         note.className = 'dx-history-note';
         note.textContent = item.summary;

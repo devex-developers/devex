@@ -93,33 +93,29 @@ else
             <div class="dx-quest-hero-main">
                 <div class="dx-board-breadcrumb">
                     <span class="dx-id dx-board-eyebrow">@scenario.TeamContext.TicketId</span>
-                    <span class="dx-board-status-pill dx-board-status-pill--@enrollment.Status" id="board-enrollment-pill">@enrollmentLabel</span>
-                    <span class="dx-badge dx-badge--@scenario.DifficultyLevel">@diffLabel</span>
-                    <span class="dx-board-squad-meta">@scenario.TeamContext.SquadName · @scenario.CompanyContext.Name</span>
                 </div>
                 <h1 class="dx-h1">@scenario.Title</h1>
                 <p class="dx-quest-sub">
                     Manage your sprint tasks from backlog to completion and jump straight into the workspace whenever you're ready to code.
                 </p>
+                <div class="dx-hero-actions dx-board-actions">
+                    <a class="dx-board-btn dx-board-btn--primary" id="board-open-workspace" href="/simulations/@Uri.EscapeDataString(scenario.Code)/workspace">
+                        Open Workspace
+                    </a>
+                </div>
             </div>
 
             <div class="dx-board-header-right">
-            <div class="dx-board-hud" aria-label="Project progress">
-                <div class="dx-board-hud-top">
-                    <span class="dx-board-hud-summary" id="board-progress-summary" role="status" aria-live="polite">
-                        @progress.DoneCount of @progress.TotalTasks tasks done
-                    </span>
-                    <span class="dx-num dx-board-hud-pct" id="board-progress-pct">@progress.CompletionPercent%</span>
-                </div>
-                <div class="dx-board-hud-track" role="progressbar" id="board-progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@progress.CompletionPercent" aria-label="Scenario task completion">
-                    <i id="board-progress-fill" style="width: @(progress.CompletionPercent)%"></i>
-                </div>
-            </div>
-
-            <div class="dx-hero-actions dx-board-actions">
-                <a class="dx-board-btn dx-board-btn--primary" id="board-open-workspace" href="/simulations/@Uri.EscapeDataString(scenario.Code)/workspace">
-                    Open Workspace →
-                </a>
+                <div class="dx-board-hud" aria-label="Project progress">
+                    <div class="dx-board-hud-top">
+                        <span class="dx-board-hud-summary" id="board-progress-summary" role="status" aria-live="polite">
+                            @progress.DoneCount of @progress.TotalTasks tasks done
+                        </span>
+                        <span class="dx-num dx-board-hud-pct" id="board-progress-pct">@progress.CompletionPercent%</span>
+                    </div>
+                    <div class="dx-board-hud-track" role="progressbar" id="board-progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@progress.CompletionPercent" aria-label="Scenario task completion">
+                        <i id="board-progress-fill" style="width: @(progress.CompletionPercent)%"></i>
+                    </div>
                 </div>
             </div>
         </div>
@@ -167,7 +163,10 @@ else
         </div>
     }
 
-    <p class="dx-form-error dx-board-error" id="board-error" role="alert"></p>
+    <div class="dx-board-error-banner" role="alert">
+        <p class="dx-form-error dx-board-error" id="board-error"></p>
+        <button type="button" class="dx-board-error-dismiss" onclick="var e = document.getElementById('board-error'); if (e) e.textContent = '';">Dismiss</button>
+    </div>
 
     <section class="dx-kanban" id="kanban-board" aria-label="Kanban task board">
         @foreach (var col in columns)
@@ -278,15 +277,7 @@ else
     data-player-initials="@initials"
     hidden>
     <header class="dx-task-drawer-head">
-        <div class="dx-jira-modal-crumb">
-            <span class="dx-id dx-task-drawer-key" id="task-modal-key"></span>
-            <span class="dx-id dx-task-req-pill" id="task-modal-req"></span>
-        </div>
-
         <div class="dx-jira-modal-head-actions">
-            <a class="dx-spec-btn dx-spec-btn--primary dx-jira-modal-ws-btn" id="task-modal-workspace-link" href="/simulations/@Uri.EscapeDataString(scenario.Code)/workspace">
-                Open Workspace →
-            </a>
             <button type="button" class="dx-jira-close-btn" id="task-modal-close" aria-label="Close ticket details">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                     <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
@@ -297,8 +288,20 @@ else
 
     <div class="dx-task-drawer-body">
         <div class="dx-task-drawer-title-block">
-            <span class="dx-task-drawer-parent dx-id">@scenario.TeamContext.TicketId · @scenario.TeamContext.SquadName</span>
-            <h2 class="dx-task-drawer-title" id="task-modal-title">Ticket Details</h2>
+            <div class="dx-task-drawer-title-main">
+                <div class="dx-jira-modal-crumb">
+                    <span class="dx-id dx-task-drawer-key" id="task-modal-key"></span>
+                    <span class="dx-meta-sep" aria-hidden="true">·</span>
+                    <span class="dx-id dx-task-req-pill" id="task-modal-req"></span>
+                </div>
+                <h2 class="dx-task-drawer-title" id="task-modal-title">Ticket Details</h2>
+            </div>
+            <div class="dx-task-drawer-title-actions">
+                <a class="dx-spec-btn dx-spec-btn--primary dx-jira-modal-ws-btn" id="task-modal-workspace-link" href="/simulations/@Uri.EscapeDataString(scenario.Code)/workspace">
+                    Open Workspace
+                </a>
+                <button type="button" class="dx-drawer-action-btn dx-drawer-action-btn--block" id="task-modal-block-btn" hidden>Flag as blocked</button>
+            </div>
         </div>
 
         <div class="dx-task-drawer-controls">
@@ -327,7 +330,6 @@ else
                 <span class="dx-task-subbadge" id="task-modal-substatus" hidden></span>
                 <button type="button" class="dx-drawer-action-btn dx-drawer-action-btn--claim" id="task-modal-claim-btn" hidden>Assign to me</button>
                 <button type="button" class="dx-drawer-action-btn dx-drawer-action-btn--neutral" id="task-modal-unassign-btn" hidden>Unassign</button>
-                <button type="button" class="dx-drawer-action-btn dx-drawer-action-btn--block" id="task-modal-block-btn" hidden>Flag as blocked</button>
             </div>
         </div>
 

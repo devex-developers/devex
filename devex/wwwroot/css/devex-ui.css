@@ -1358,6 +1358,7 @@
   align-items: center;
   gap: 24px;
   flex-wrap: wrap;
+  min-height: 210px;
   padding: 18px 32px 28px
 }
 
