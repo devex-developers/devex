@@ -220,10 +220,6 @@ else
                                     <span class="dx-task-subbadge dx-task-subbadge--blocked">Blocked</span>
                                 }
                                 <span class="dx-id dx-task-req-pill">@task.RequirementId</span>
-                                @if (task.AcceptanceCriteria.Count > 0)
-                                {
-                                    <span class="dx-task-ac-pill">@task.AcceptanceCriteria.Count @(task.AcceptanceCriteria.Count == 1 ? "criterion" : "criteria")</span>
-                                }
                                 <span class="dx-task-due @(isOverdue ? "is-overdue" : "")" data-due-iso="@task.DueAt.ToString("O")" title="Deadline">
                                     Due <span data-due-text>@task.DueAt.ToString("MMM dd, HH:mm") UTC</span>
                                 </span>
