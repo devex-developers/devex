@@ -39,18 +39,9 @@
             string.Equals(s.ScenarioCode, preferredScenarioCode.Trim(), StringComparison.OrdinalIgnoreCase))
         : null)
         ?? inProgress.FirstOrDefault();
-    var primaryCtaUrl = primaryActive is not null
-        ? $"/simulations/{Uri.EscapeDataString(primaryActive.ScenarioCode)}/workspace"
-        : "/simulations";
-    var primaryCtaLabel = primaryActive is not null
-        ? (primaryActive.EnrollmentStatus == "paused"
-            ? $"Resume"
-            : $"Continue {primaryActive.TicketId}")
-        : "Browse Simulations";
 
     var playerLevel = 1 + (ov.EarnedXp / 500);
     var xpInLevel = ov.EarnedXp % 500;
-    var xpLevelPct = (int)Math.Round(xpInLevel * 100.0 / 500.0);
     var skills = prog.Skills ?? new SkillPerformanceSummaryDto(false, 0, "Not Evaluated", [], []);
     var recentUpdates = Model.Hub.Messages
         .OrderByDescending(m => m.CreatedAt)

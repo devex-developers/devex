@@ -56,6 +56,7 @@
   const typingTextEl = document.getElementById('dash-typing-text');
 
   const readonlyNoteEl = document.getElementById('dash-readonly-note');
+  const quickChipsEl = document.getElementById('dash-quick-chips');
   const reportForm = document.getElementById('dash-report-form');
   const summaryEl = document.getElementById('dash-report-summary');
   const summaryCountEl = document.getElementById('dash-summary-count');
@@ -101,10 +102,15 @@
     }
     if (tabUnreadBadge) {
       const label = unread > 99 ? '99+' : String(unread);
+      const isKpiMetric = tabUnreadBadge.classList.contains('dx-dash-metric-val');
       tabUnreadBadge.textContent = tabUnreadBadge.classList.contains('dx-team-unread-summary')
         ? `${label} unread`
         : label;
-      tabUnreadBadge.hidden = unread <= 0;
+      if (!isKpiMetric) {
+        tabUnreadBadge.hidden = unread <= 0;
+      } else {
+        tabUnreadBadge.hidden = false;
+      }
     }
     const recentUnreadPill = document.getElementById('ov-recent-unread-pill');
     if (recentUnreadPill) {
@@ -131,7 +137,7 @@
     }
     if (statCompletedEl) statCompletedEl.textContent = String(prog.completedCount || 0);
     if (statCompletionRateEl) {
-      statCompletionRateEl.textContent = `${prog.completionRatePercent || 0}%`;
+      statCompletionRateEl.textContent = `${prog.completionRatePercent || 0}% completion`;
     }
     const statCompletionBarEl = document.getElementById('dash-stat-completion-bar');
     if (statCompletionBarEl) {
@@ -156,7 +162,8 @@
     const xpPct = Math.round(((xp % 500) * 100) / 500);
     if (statXpEl) statXpEl.textContent = String(xp);
     if (statXpSubEl) {
-      statXpSubEl.textContent = `Lvl ${lvl}`;
+      statXpSubEl.textContent = `Level ${lvl}`;
+      statXpSubEl.title = `${xp % 500} / 500 XP to Level ${lvl + 1}`;
     }
     const statXpBarEl = document.getElementById('dash-stat-xp-bar');
     if (statXpBarEl) {
@@ -360,8 +367,13 @@
     }
 
     if (!rosterListEl) return;
+    const squadTotal = String((ch.roster || []).length + 1);
     const rosterCountEl = document.getElementById('dash-roster-count');
-    if (rosterCountEl) rosterCountEl.textContent = String((ch.roster || []).length + 1);
+    if (rosterCountEl) rosterCountEl.textContent = squadTotal;
+    const heroSquadCountEl = document.getElementById('dash-hero-squad-count');
+    if (heroSquadCountEl) heroSquadCountEl.textContent = squadTotal;
+    const commCountEl = document.getElementById('dash-comm-count');
+    if (commCountEl) commCountEl.textContent = squadTotal;
     rosterListEl.innerHTML = '';
     (ch.roster || []).forEach(member => {
       const li = document.createElement('li');
@@ -562,6 +574,7 @@
 
     const canCompose = Boolean(state.canPostReports) && ch.enrollmentStatus !== 'completed';
     if (readonlyNoteEl) readonlyNoteEl.hidden = canCompose;
+    if (quickChipsEl) quickChipsEl.hidden = !canCompose;
     if (reportForm) reportForm.hidden = !canCompose;
   }
 
@@ -951,10 +964,16 @@
     const summary = document.getElementById('dash-report-summary');
     const badge = chip.dataset.quickBadge || 'on_track';
     const text = chip.dataset.quickText || '';
-    if (summary) summary.value = text;
+    if (summary) {
+      summary.value = text;
+      summary.dispatchEvent(new Event('input', { bubbles: true }));
+    }
     const radio = document.querySelector(`input[name="statusBadge"][value="${badge}"]`);
-    if (radio) radio.checked = true;
-    const form = chip.closest('form');
-    if (form && typeof form.requestSubmit === 'function') form.requestSubmit();
+    if (radio) {
+      radio.checked = true;
+      radio.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    const form = document.getElementById('dash-report-form') || chip.closest('form');
+    if (form && !form.hidden && typeof form.requestSubmit === 'function') form.requestSubmit();
   });
 })();

@@ -101,7 +101,11 @@
         <div class="dx-ws-top-right">
             @if (!Model.IsPreviewMode)
             {
-                <span class="dx-ws-top-active" title="Simulation active"><span class="dx-enr-dot dx-enr-dot--active" aria-hidden="true"></span><span id="ws-top-active-lbl">Active</span></span>
+                var isMerged = string.Equals(Model.PullRequestStatus, "merged", StringComparison.OrdinalIgnoreCase);
+                var topStatusTitle = isMerged ? "Simulation completed" : "Simulation active";
+                var topStatusDot = isMerged ? "dx-enr-dot--completed" : "dx-enr-dot--active";
+                var topStatusText = isMerged ? "Completed" : "Active";
+                <span class="dx-ws-top-active" id="ws-top-status" title="@topStatusTitle"><span class="dx-enr-dot @topStatusDot" id="ws-top-status-dot" aria-hidden="true"></span><span id="ws-top-active-lbl">@topStatusText</span></span>
 
                 <button type="button" class="dx-ws-squad-link" id="ws-team-toggle" aria-expanded="false" aria-controls="ws-team-drawer" title="Open Team Chat &amp; Status Reports">
                     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">

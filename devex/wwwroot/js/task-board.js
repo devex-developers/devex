@@ -8,6 +8,7 @@
   const ownerFilterEl = document.getElementById('board-owner-filter');
   const searchInput = document.getElementById('board-search');
   const errorEl = document.getElementById('board-error');
+  const errorDismissBtn = document.getElementById('board-error-dismiss');
   const enrollmentPillEl = document.getElementById('board-enrollment-pill');
 
   const progressSummaryEl = document.getElementById('board-progress-summary');
@@ -870,6 +871,12 @@
   if (modalUnassignBtn) {
     modalUnassignBtn.addEventListener('click', () => {
       if (openTaskId) void callOwnershipAction(openTaskId, 'unassign');
+    });
+  }
+
+  if (errorDismissBtn && errorEl) {
+    errorDismissBtn.addEventListener('click', () => {
+      errorEl.textContent = '';
     });
   }
 

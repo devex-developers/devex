@@ -72,10 +72,15 @@
     const tone = statusTone(attempt.status);
     updateScoreRing(attempt.score, tone);
 
-    if (scoreValEl) scoreValEl.textContent = String(attempt.score);
+    if (scoreValEl) scoreValEl.textContent = `${attempt.score}%`;
     if (scoreAttemptEl) {
+      const totalAttempts = Array.isArray(state.attempts) && state.attempts.length > 0
+        ? state.attempts.length
+        : attempt.attemptNumber;
       const isFinal = attempt.attemptNumber === state.latestAttemptNumber;
-      scoreAttemptEl.textContent = `Attempt #${attempt.attemptNumber}${isFinal ? ' · Final' : ''}`;
+      scoreAttemptEl.textContent = isFinal
+        ? (totalAttempts === 1 ? '1 attempt' : `${totalAttempts} attempts`)
+        : `Attempt #${attempt.attemptNumber} of ${totalAttempts}`;
     }
     if (scoreRatingEl) scoreRatingEl.textContent = attempt.rating || 'Evaluated';
     if (scoreTestsEl) {
@@ -187,10 +192,6 @@
       const failed = tests.filter(t => !t.passed);
       const passed = tests.filter(t => t.passed);
       const sec = h('div', 'dx-dr-subsec');
-      const shead = h('div', 'dx-dr-subsec-head');
-      shead.appendChild(h('h3', 'dx-dr-subsec-title', 'Test Results'));
-      shead.appendChild(h('span', 'dx-num dx-dash-pill-count', `${passed.length} / ${tests.length} passed`));
-      sec.appendChild(shead);
 
       if (failed.length > 0) {
         const ul = h('ul', 'dx-dr-test-list');
@@ -202,9 +203,12 @@
         const det = h('details', 'dx-dr-details');
         det.open = failed.length === 0;
         const suffix = `${passed.length} passed ${passed.length === 1 ? 'test' : 'tests'}`;
-        const sum = h('summary', '', `${det.open ? 'Hide' : 'Show'} ${suffix}`);
+        const sum = h('summary', '');
+        sum.innerHTML = '<svg class="dx-dr-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
+        const labelNode = document.createTextNode(`${det.open ? 'Hide' : 'Show'} ${suffix}`);
+        sum.appendChild(labelNode);
         det.addEventListener('toggle', () => {
-          sum.textContent = `${det.open ? 'Hide' : 'Show'} ${suffix}`;
+          labelNode.textContent = `${det.open ? 'Hide' : 'Show'} ${suffix}`;
         });
         det.appendChild(sum);
         const ul = h('ul', 'dx-dr-test-list');
@@ -450,7 +454,7 @@
       updateScoreRing(currentAttempt.score, statusTone(currentAttempt.status));
     }));
   } else if (ringFill) {
-    const initialScore = Number(scoreValEl?.textContent) || 0;
+    const initialScore = Number.parseInt(scoreValEl?.textContent || '0', 10) || 0;
     ringFill.style.strokeDasharray = String(RING_CIRCUMFERENCE);
     ringFill.style.strokeDashoffset = String(RING_CIRCUMFERENCE);
     requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -485,13 +489,15 @@
     });
   }
 
-  // Wire initial details toggle text updates for server-rendered details
+  // Wire initial details toggle text updates for server-rendered details without removing chevron SVG
   document.querySelectorAll('#dr-eval-body .dx-dr-details').forEach(det => {
     const sum = det.querySelector('summary');
     if (!sum) return;
-    const base = sum.textContent.replace(/^(Hide|Show)\s+/i, '');
+    const textNode = Array.from(sum.childNodes).find(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim().length > 0);
+    if (!textNode) return;
+    const base = textNode.textContent.trim().replace(/^(Hide|Show)\s+/i, '');
     det.addEventListener('toggle', () => {
-      sum.textContent = `${det.open ? 'Hide' : 'Show'} ${base}`;
+      textNode.textContent = `${det.open ? 'Hide' : 'Show'} ${base}`;
     });
   });
 })();

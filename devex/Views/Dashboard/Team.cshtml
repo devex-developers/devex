@@ -103,7 +103,7 @@
                     </div>
                     <div class="dx-dash-metric">
                         <span class="dx-dash-metric-lbl">Squad Members</span>
-                        <span class="dx-dash-metric-val dx-num">@(selectedChannel.Roster.Count + 1)</span>
+                        <span class="dx-dash-metric-val dx-num" id="dash-hero-squad-count">@(selectedChannel.Roster.Count + 1)</span>
                     </div>
                 </div>
             </div>
@@ -116,7 +116,7 @@
                 <div class="dx-team-card-head">
                     <div class="dx-dash-rail-head" style="padding:0">
                         <h2 class="dx-dash-rail-lbl">Communication</h2>
-                        <span class="dx-num dx-dash-pill-count">@(selectedChannel.Roster.Count + 1)</span>
+                        <span class="dx-num dx-dash-pill-count" id="dash-comm-count">@(selectedChannel.Roster.Count + 1)</span>
                     </div>
                 </div>
 
@@ -221,7 +221,7 @@
                         }
                     </div>
 
-                    <div class="dx-quick-chips" role="group" aria-label="Quick updates" hidden="@(selectedChannel.EnrollmentStatus == "completed" || !Model.CanPostReports)">
+                    <div class="dx-quick-chips" id="dash-quick-chips" role="group" aria-label="Quick updates" hidden="@(selectedChannel.EnrollmentStatus == "completed" || !Model.CanPostReports)">
                         <button type="button" class="dx-quick-chip" data-quick-badge="on_track" data-quick-text="Working on the current ticket now.">Working on this ticket</button>
                         <button type="button" class="dx-quick-chip" data-quick-badge="blocked" data-quick-text="Stuck on a requirement or edge case. Could I get a quick hint?">Need a quick hint</button>
                         <button type="button" class="dx-quick-chip" data-quick-badge="ready_for_review" data-quick-text="Finished my changes and ready for review.">Ready for review</button>

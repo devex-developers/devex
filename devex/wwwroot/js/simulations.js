@@ -272,7 +272,7 @@
     const xpToNext = 500 - (xp % 500);
     const levelProgress = Math.round(((xp % 500) / 500) * 100);
     if (hudXpFill) hudXpFill.style.width = `${levelProgress}%`;
-    if (hudXpLabel) hudXpLabel.textContent = `${xp} XP`;
+    if (hudXpLabel) hudXpLabel.textContent = `${xp} / ${level * 500} XP`;
     if (hudPlayerLvl) hudPlayerLvl.textContent = `LVL ${level}`;
     if (hudAvatarLvl) hudAvatarLvl.textContent = String(level);
     if (xpEl) xpEl.textContent = `${xpToNext} XP to LVL ${level + 1}`;
@@ -369,11 +369,6 @@
       sec.appendChild(pauseBtn);
 
       const pri = el('div', 'dx-card-actions-pri');
-      const briefBtn = el('button', 'dx-btn-brief-ghost', 'Details');
-      briefBtn.type = 'button';
-      briefBtn.dataset.viewBrief = s.code;
-      pri.appendChild(briefBtn);
-
       const ideLink = el('a', 'dx-btn-workspace', 'Continue Coding');
       ideLink.href = `/simulations/${encodeURIComponent(s.code)}/workspace`;
       pri.appendChild(ideLink);
@@ -382,26 +377,15 @@
       foot.appendChild(pri);
     } else if (canEnroll && status === 'paused') {
       const pri = el('div', 'dx-card-actions-pri dx-card-actions-pri--solo');
-      const briefBtn = el('button', 'dx-btn-brief-ghost', 'Details');
-      briefBtn.type = 'button';
-      briefBtn.dataset.viewBrief = s.code;
-      pri.appendChild(briefBtn);
-
-      const resumeBtn = el('button', 'dx-btn dx-btn--sm dx-btn-state-resume');
+      const resumeBtn = el('button', 'dx-btn dx-btn--sm dx-btn-state-resume', 'Resume');
       resumeBtn.type = 'button';
       resumeBtn.dataset.enrollmentAction = 'resume';
       resumeBtn.dataset.code = s.code;
-      resumeBtn.innerHTML = '<svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M2.5 1.7a.75.75 0 0 1 1.13-.65l6.8 4.3a.75.75 0 0 1 0 1.3l-6.8 4.3A.75.75 0 0 1 2.5 10.3V1.7z"/></svg>Resume';
       pri.appendChild(resumeBtn);
 
       foot.appendChild(pri);
     } else if (canEnroll && status === 'completed') {
       const pri = el('div', 'dx-card-actions-pri dx-card-actions-pri--solo');
-      const briefBtn = el('button', 'dx-btn-brief-ghost', 'Details');
-      briefBtn.type = 'button';
-      briefBtn.dataset.viewBrief = s.code;
-      pri.appendChild(briefBtn);
-
       const resultsLink = el('a', 'dx-btn-workspace', 'View Results');
       resultsLink.href = `/dashboard/results/${encodeURIComponent(s.code)}`;
       pri.appendChild(resultsLink);

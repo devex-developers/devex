@@ -3,7 +3,7 @@
 .fbm{--f-bg:#fff;--f-card:#F7F9FD;--f-border:#E1E6F0;--f-fg:#0B1220;--f-body:#33405A;--f-muted:#566178;--f-track:#E3E9F5;--f-code:#F3F5F9;--f-ink:#0B1220;
   --f-pass:#0B6B42;--f-pass-bg:#E3F6EC;--f-warn:#8A5200;--f-warn-bg:#FFF1D6;--f-fail:#B42318;--f-fail-bg:#FDE7E4;--f-info:#143F9A;--f-info-bg:#E6EEFF;--f-accent:#1A55C8;
   width:min(760px,calc(100vw - 32px));max-height:min(90vh,880px);padding:0;border:0;border-radius:28px;background:var(--f-bg);color:var(--f-fg);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, .05);font-family:"DM Sans",system-ui,sans-serif;overflow:hidden}
+  box-shadow: 0 24px 64px rgba(8, 20, 80, .34);font-family:"DM Sans",system-ui,sans-serif;overflow:hidden}
 .fbm[open]{display:flex;flex-direction:column}
 .fbm::backdrop{background:rgba(8,14,32,.6);backdrop-filter:blur(3px)}
 .dx-ws:not(.is-editor-light) .fbm{--f-bg:#232323;--f-card:#2E2E2E;--f-border:#3E3E3E;--f-fg:#EFF1F6;--f-body:#D4D4D4;--f-muted:#A8A8A8;--f-track:#3C3C3C;--f-code:#1C1C1C;--f-ink:#EFF1F6;
@@ -21,7 +21,7 @@
 .fbm-pill--pass{color:#0B6B42}.fbm-pill--warn{color:#8A5200}.fbm-pill--fail{color:#B42318}
 
 /* floating white score card */
-.fbm-score{display:flex;align-items:center;gap:18px;flex-shrink:0;padding:18px 22px;border-radius:20px;background:#fff;color:#0B1220;box-shadow: 0 1px 2px rgba(15, 23, 42, .05)
+.fbm-score{display:flex;align-items:center;gap:18px;flex-shrink:0;padding:18px 22px;border-radius:20px;background:#fff;color:#0B1220;box-shadow: 0 1px 2px rgba(15, 23, 42, .05)}
 .fbm-ring{position:relative;width:104px;height:104px;flex-shrink:0}
 .fbm-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
 .fbm-ring circle{fill:none;stroke-width:10}
@@ -67,7 +67,7 @@
 .fbm-chip--partial{background:var(--f-warn-bg);color:var(--f-warn)}
 .fbm-chip--fail{background:var(--f-fail-bg);color:var(--f-fail)}
 .fbm-chip--info{background:var(--f-info-bg);color:var(--f-info)}
-.fbm-test,.fbm-diag{padding:14px 16px;border-radius:16px;background:var(--f-bg);box-shadow: 0 1px 2px rgba(15, 23, 42, .05)
+.fbm-test,.fbm-diag{padding:14px 16px;border-radius:16px;background:var(--f-bg);box-shadow: 0 1px 2px rgba(15, 23, 42, .05)}
 .fbm-diag .fbm-detail{margin-top:8px}
 .fbm-test-name{font-size:14px;font-weight:600;word-break:break-word}
 .fbm-cat{margin-left:auto;font-size:12px;color:var(--f-muted)}
@@ -80,7 +80,7 @@
 
 /* footer: outline pills + dark primary pill, as on the auth and profile pages */
 .fbm-foot{display:flex;justify-content:flex-end;gap:10px;padding:16px 28px;border-top:1px solid var(--f-border);background:var(--f-bg)}
-.fbm-btn{height:46px;padding:0 24px;border-radius: 4px;font:inherit;font-weight:600;font-size:15px;cursor:pointer}
+.fbm-btn{height:46px;padding:0 24px;border-radius: 8px;font:inherit;font-weight:600;font-size:15px;cursor:pointer}
 .fbm-btn--ghost{border:1px solid #8792A8;background:transparent;color:var(--f-fg)}
 .fbm-btn--ghost:hover{background:var(--f-card)}
 .fbm-btn--primary{border:0;background:var(--f-ink);color:var(--f-bg)}

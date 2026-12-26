@@ -2634,6 +2634,42 @@
     teamStreamEl.scrollTop = teamStreamEl.scrollHeight;
   }
 
+  function updateTopEnrollmentStatus(status, elapsedSeconds) {
+    const statusWrap = document.getElementById('ws-top-status');
+    const statusDot = document.getElementById('ws-top-status-dot');
+    const activeLblEl = document.getElementById('ws-top-active-lbl');
+    if (!activeLblEl) return;
+
+    const normalized = String(status || 'active').toLowerCase();
+    const stateLabel = normalized === 'completed'
+      ? 'Completed'
+      : normalized === 'paused'
+        ? 'Paused'
+        : 'Active';
+    const dotClass = normalized === 'completed'
+      ? 'dx-enr-dot--completed'
+      : normalized === 'paused'
+        ? 'dx-enr-dot--paused'
+        : 'dx-enr-dot--active';
+
+    if (statusWrap) statusWrap.title = `Simulation ${stateLabel.toLowerCase()}`;
+    if (statusDot) statusDot.className = `dx-enr-dot ${dotClass}`;
+
+    if (typeof elapsedSeconds === 'number' && elapsedSeconds > 0) {
+      const hrs = Math.floor(elapsedSeconds / 3600);
+      const mins = Math.floor((elapsedSeconds % 3600) / 60);
+      const secs = elapsedSeconds % 60;
+      const dur = hrs > 0
+        ? `${hrs}h ${mins}m`
+        : mins > 0
+          ? `${mins}m ${secs}s`
+          : `${secs}s`;
+      activeLblEl.textContent = `${stateLabel} · ${dur}`;
+    } else {
+      activeLblEl.textContent = stateLabel;
+    }
+  }
+
   async function loadTeamDrawerChannel() {
     if (!teamStreamEl) return;
     if (!teamChannelData) {
@@ -2670,17 +2706,7 @@
       teamChannelData = res.data;
       const ch = res.data.channel;
       if (teamTitleEl) teamTitleEl.textContent = ch.companyName || ch.squadName || 'Team Channel';
-      const activeLblEl = document.getElementById('ws-top-active-lbl');
-      if (activeLblEl && typeof ch.elapsedSeconds === 'number' && ch.elapsedSeconds > 0) {
-        const hrs = Math.floor(ch.elapsedSeconds / 3600);
-        const mins = Math.floor((ch.elapsedSeconds % 3600) / 60);
-        const secs = ch.elapsedSeconds % 60;
-        activeLblEl.textContent = hrs > 0
-          ? `Active · ${hrs}h ${mins}m`
-          : mins > 0
-            ? `Active · ${mins}m ${secs}s`
-            : `Active · ${secs}s`;
-      }
+      updateTopEnrollmentStatus(ch.enrollmentStatus, ch.elapsedSeconds);
       updateSquadBadge(ch.unreadCount);
       if (teamComposerEl) {
         teamComposerEl.hidden = ch.enrollmentStatus === 'completed';
@@ -4439,6 +4465,9 @@
 
       boardLoaded = true;
       boardReadOnly = Boolean(res.data.isReadOnlyArchive || (res.data.enrollment && res.data.enrollment.status === 'completed'));
+      if (res.data.enrollment) {
+        updateTopEnrollmentStatus(res.data.enrollment.status, res.data.enrollment.elapsedSeconds);
+      }
       boardTasks = Array.isArray(res.data.tasks) ? res.data.tasks : [];
       activeTicketId = pickDefaultActiveTicket(boardTasks, res.data.activeTaskId || null);
       if (res.data.progress) {

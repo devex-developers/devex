@@ -6,16 +6,6 @@
         : "Completion Certificate";
     ViewData["Nav"] = "skills";
     Layout = "_AppLayout";
-
-    static string FormatDuration(int totalSeconds)
-    {
-        if (totalSeconds < 60) return "< 1m";
-        var totalMinutes = totalSeconds / 60;
-        if (totalMinutes < 60) return $"{totalMinutes}m";
-        var hours = totalMinutes / 60;
-        var mins = totalMinutes % 60;
-        return mins > 0 ? $"{hours}h {mins}m" : $"{hours}h";
-    }
 }
 
 <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
