@@ -875,6 +875,10 @@
         cancelTypingIndicator();
         typingTextEl.textContent = `${data.teamReply.authorName} (${data.teamReply.authorTitle}) is typing...`;
         typingEl.hidden = false;
+        const stream = typingEl.previousElementSibling;
+        if (stream) {
+          stream.scrollTop = stream.scrollHeight;
+        }
         typingTimer = setTimeout(() => {
           typingTimer = null;
           typingEl.hidden = true;
